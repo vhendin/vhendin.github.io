@@ -4,8 +4,11 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { EGG, SHOP, TEXT } from './data.js';
-import { eggsPerSecond, henCost, nestCost, nestRoom, nextArea } from './state.js';
+import { ADDONS, COOP_LEVELS, EGG, SHOP, TEXT } from './data.js';
+import {
+    addonCost, coopCost, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing, nextArea, totalCapacity,
+    upgradeBlock, upgradeCost,
+} from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
 
@@ -68,11 +71,12 @@ function portraitCanvas() {
 /* ---------- the interface ---------- */
 
 export function createUI(root, state, sprites, actions) {
-    // Top bar: money, basket, feed.
+    // Top bar: money, basket, feed, hens / coop seats.
     const bar = el('header', 'topbar');
-    const pesos = stat(bar, '💰', 'Pesos');
+    const pesos = stat(bar, '💰', 'Colombian pesos', 'COP');
     const eggs = stat(bar, '🥚', 'Eggs in the basket');
     const feed = stat(bar, '🌽', 'Feed (raciones)');
+    const hens = stat(bar, '🐔', 'Hens / seats in coops');
     const rate = el('div', 'rate');
     bar.append(rate);
 
@@ -89,20 +93,23 @@ export function createUI(root, state, sprites, actions) {
     const items = [
         {
             ...SHOP.hen,
-            meta: () => `${state.hens} hens`,
+            meta: () => {
+                const waiting = state.hens - housedHens(state);
+                return `${state.hens} hens · ${waiting ? `${waiting} waiting for a seat` : 'all have a seat'}`;
+            },
             price: () => henCost(state),
             buy: actions.buyHen,
         },
         {
-            ...SHOP.nest,
-            meta: () => `${state.nests} nests · ${nestRoom(state) > 0 ? `room for ${nestRoom(state)} more` : 'no room left'}`,
-            price: () => nestCost(state),
-            blocked: () => (nestRoom(state) <= 0 ? 'Sin espacio' : ''),
-            buy: actions.buyNest,
+            ...SHOP.coop,
+            meta: () => `${state.coops.length} ${state.coops.length === 1 ? 'coop' : 'coops'} · ${coopRoom(state) > 0 ? `room for ${coopRoom(state)} more` : 'no room left'}`,
+            price: () => coopCost(state),
+            blocked: () => (coopRoom(state) <= 0 ? 'Sin espacio' : ''),
+            buy: actions.buyCoop,
         },
         {
             ...SHOP.feed,
-            meta: () => `${state.feed} raciones left`,
+            meta: () => `${formatNumber(state.feed)} raciones left · ${formatNumber(Math.ceil(feedPerSecond(state) * 60))} per minute`,
             price: () => SHOP.feed.cost,
             buy: actions.buyFeed,
         },
@@ -115,6 +122,22 @@ export function createUI(root, state, sprites, actions) {
             buy: actions.buyArea,
         },
     ].map((item) => shopRow(shop, item));
+
+    // One button per coop, opening its upgrade panel (same as tapping it on the farm).
+    const coopList = el('div', 'coop-list');
+    shop.children[2].after(coopList);
+    let coopButtons = '';
+    function updateCoopList() {
+        const key = state.coops.map((c) => c.level).join();
+        if (key === coopButtons) return;
+        coopButtons = key;
+        coopList.replaceChildren(...state.coops.map((coop, i) => {
+            const btn = el('button', 'coop-chip', `${i + 1}. ${COOP_LEVELS[coop.level].name} ›`);
+            btn.type = 'button';
+            btn.addEventListener('click', () => openCoop(i));
+            return btn;
+        }));
+    }
 
     layout.append(farm, shop);
 
@@ -183,20 +206,25 @@ export function createUI(root, state, sprites, actions) {
         setText(eggs, formatNumber(state.eggs));
         setText(feed, formatNumber(state.feed));
         feed.parentElement.classList.toggle('warn', state.feed < 10);
+        setText(hens, `${state.hens}/${totalCapacity(state)}`);
+        hens.parentElement.classList.toggle('warn', housedHens(state) < state.hens);
         setText(rate, `${eggsPerSecond(state).toFixed(2).replace('.', ',')} eggs/s`);
         setText(sellBtn, state.eggs > 0
-            ? `Vender ${formatNumber(state.eggs)} huevos · ${formatPesos(state.eggs * EGG.price)}`
+            ? `Vender ${formatNumber(state.eggs)} huevos · ${formatPesos(state.eggs * EGG.price)} COP`
             : 'Vender huevos (basket empty)');
         sellBtn.classList.toggle('empty', state.eggs === 0);
         for (const row of items) row.update();
+        updateCoopList();
+        coopPanel?.update();
     }
 
-    function stat(parent, icon, title) {
+    function stat(parent, icon, title, unit = '') {
         const box = el('div', 'stat');
         box.title = title;
         box.append(el('span', 'icon', icon));
         const value = el('span', 'value', '0');
         box.append(value);
+        if (unit) box.append(el('span', 'unit', unit));
         parent.append(box);
         return value;
     }
@@ -214,6 +242,7 @@ export function createUI(root, state, sprites, actions) {
         row.append(text, btn);
         parent.append(row);
         return {
+            row,
             update() {
                 if (item.dynamic) {
                     const def = item.dynamic();
@@ -223,12 +252,94 @@ export function createUI(root, state, sprites, actions) {
                     setText(desc, def.desc);
                 }
                 setText(meta, item.meta());
+                meta.hidden = !meta.textContent;
                 const blocked = item.blocked?.() || '';
                 const price = item.price();
                 setText(btn, blocked || formatPesos(price));
                 btn.disabled = !!blocked || state.pesos < price;
+                row.classList.toggle('owned', blocked.startsWith('✓'));
             },
         };
+    }
+
+    /* ---------- coop panel: upgrade + add-ons for one coop ---------- */
+
+    let coopPanel = null;
+
+    function openCoop(i) {
+        coopPanel?.close();
+        const coop = state.coops[i];
+        const backdrop = el('div', 'dialog-backdrop');
+        const card = el('div', 'dialog card coop-panel');
+        const close = el('button', 'close', '✕');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Close');
+        const pic = el('canvas', 'coop-pic');
+        const title = el('h2');
+        const info = el('p', 'meta');
+        card.append(close, pic, title, info);
+
+        const upgrade = {
+            name: '',
+            desc: '',
+            meta: () => '',
+            price: () => upgradeCost(state, i),
+            blocked: () => upgradeBlock(state, i),
+            buy: () => actions.upgradeCoop(i),
+        };
+        const upgradeRow = shopRow(card, upgrade);
+        const upgradeName = upgradeRow.row.querySelector('h3');
+        const upgradeDesc = upgradeRow.row.querySelector('.desc');
+        card.append(el('h3', 'addons-title', 'Add-ons'));
+        const addonRows = ADDONS.map((addon) => shopRow(card, {
+            ...addon,
+            meta: () => (coop.level < (addon.minLevel || 0) ? 'Needs walls: upgrade to a Gallinerito first' : ''),
+            price: () => addonCost(coop, addon),
+            blocked: () => (coop.addons.includes(addon.id) ? '✓ Tiene' : coop.level < (addon.minLevel || 0) ? 'Bloqueado' : ''),
+            buy: () => actions.buyAddon(i, addon.id),
+        }));
+
+        backdrop.append(card);
+        document.body.append(backdrop);
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) panel.close(); });
+        close.addEventListener('click', () => panel.close());
+        const onKey = (e) => { if (e.key === 'Escape') panel.close(); };
+        document.addEventListener('keydown', onKey);
+
+        let drawnLevel = -1;
+        const panel = {
+            update() {
+                const level = COOP_LEVELS[coop.level];
+                if (drawnLevel !== coop.level) {
+                    drawnLevel = coop.level;
+                    const img = sprites[level.sprite].idle;
+                    pic.width = img.width;
+                    pic.height = img.height;
+                    pic.style.width = `${img.width * 3}px`;
+                    const ctx = pic.getContext('2d');
+                    ctx.imageSmoothingEnabled = false;
+                    ctx.drawImage(img, 0, 0);
+                }
+                setText(title, `${level.name} · nivel ${coop.level + 1}`);
+                const living = housing(state).filter((h) => h === i).length;
+                setText(info, `${living}/${level.cap} hens · laying ×${coopRest(coop).toFixed(2).replace('.', ',')}`);
+                const next = COOP_LEVELS[coop.level + 1];
+                setText(upgradeName, next ? `Mejorar: ${next.name}` : 'Fully upgraded');
+                setText(upgradeDesc, next
+                    ? `Holds ${next.cap} hens, laying ×${next.rest.toFixed(2).replace('.', ',')} before add-ons.${next.big ? ' Only fits a big slot (El Gallinero).' : ''}`
+                    : 'This is as fancy as a chicken house gets. For now.');
+                upgradeRow.update();
+                for (const row of addonRows) row.update();
+            },
+            close() {
+                document.removeEventListener('keydown', onKey);
+                backdrop.remove();
+                coopPanel = null;
+            },
+        };
+        coopPanel = panel;
+        panel.update();
+        close.focus();
     }
 
     /* ---------- intro dialog (first visit) ---------- */
@@ -258,5 +369,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, intro };
+    return { sceneHost, update, say, intro, openCoop };
 }

@@ -9,10 +9,10 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, YARD } from './data.js';
+import { AREA_W, AREAS, COOP_LEVELS, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { hasArea, nestSlots } from './state.js';
+import { coopSlots, hasArea } from './state.js';
 import { WORLD_W } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -198,12 +198,17 @@ export function createScene(host, sprites, world, { onTap }) {
 
         ctx.save();
         ctx.translate(-cam, 0);
-        for (const [x, y] of nestSlots(state).slice(0, state.nests)) drawSprite(ctx, sprites.nest.idle, x, y);
-
-        // Hens and eggs, sorted by their feet so nearer things overlap farther ones.
+        // Coops, hens and eggs, sorted by their feet so nearer things overlap farther ones.
         const things = [];
+        const slots = coopSlots(state);
+        state.coops.forEach((coop, i) => {
+            const img = coopSprite(coop);
+            const { x, y } = slots[i];
+            things.push([y - 0.5, img, x, y, false]);
+            if (coop.addons.includes('flag')) things.push([y - 0.4, sprites.flag.idle, x + img.width / 2 - 8, y - img.height + 3, false]);
+        });
         for (const hen of world.hens) {
-            if (hen.x < cam - 16 || hen.x > cam + viewW + 16) continue;
+            if (hen.mode === 'inside' || hen.x < cam - 16 || hen.x > cam + viewW + 16) continue;
             let frame = hen.mode === 'sit' ? 'sit' : frameAt(ANIM.hen, time, hen.anim);
             let bob = 0;
             if (hen.mode === 'walk' || hen.mode === 'toNest') {
@@ -226,9 +231,20 @@ export function createScene(host, sprites, world, { onTap }) {
         updateOverlay();
     }
 
+    const coopSprite = (coop) => sprites[COOP_LEVELS[coop.level].sprite].idle;
+
+    /** Index of the coop drawn under a tap (world px), or -1. */
+    function coopAt(x, y) {
+        const slots = coopSlots(state);
+        return state.coops.findIndex((coop, i) => {
+            const img = coopSprite(coop);
+            return Math.abs(x - slots[i].x) <= img.width / 2 && y <= slots[i].y && y >= slots[i].y - img.height;
+        });
+    }
+
     resize();
     rebuild();
-    return { draw, rebuild, float, panTo, element: wrap };
+    return { draw, rebuild, float, panTo, centerOn: (x) => panTo(x - viewW / 2), coopAt, element: wrap };
 }
 
 /* ---------- static layers ---------- */

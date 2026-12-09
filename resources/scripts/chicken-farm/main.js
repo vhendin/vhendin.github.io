@@ -1,12 +1,13 @@
 /*
  * The Egg Finca — entry point.
- * ?sprites opens the sprite gallery; otherwise the game boots: load the save,
+ * ?sprites opens the sprite gallery; ?nointro skips David's intro dialog.
+ * Otherwise the game boots: load the save,
  * build the UI and scene, then run a fixed-step simulation (TICK_MS) with
  * rendering on every animation frame. Autosaves on a timer and when the tab
  * is hidden or closed.
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, EGG, TEXT, TICK_MS } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, COOP_LEVELS, EGG, TEXT, TICK_MS } from './data.js';
 import { renderGallery } from './render.js';
 import { createScene } from './scene.js';
 import { buildSprites } from './sprites.js';
@@ -31,20 +32,32 @@ function startGame() {
     let resetting = false;
 
     // Warnings fire once, then stay quiet until the problem is fixed.
-    const warned = { hungry: false, yardFull: false };
+    const warned = { hungry: false, yardFull: false, homeless: false };
 
     const ui = createUI(root, state, sprites, {
         sell() {
             if (state.eggs === 0) return ui.say(TEXT.soldNothing, 'worried');
             const count = state.eggs;
             const pesos = S.sellAll(state);
-            ui.say(`Sold ${formatNumber(count)} eggs to the neighbour: ${formatPesos(pesos)}. ¡Bacano!`);
+            ui.say(`Sold ${formatNumber(count)} eggs to the neighbour: ${formatPesos(pesos)} pesos. ¡Bacano!`);
         },
         buyHen() {
-            if (S.buyHen(state)) syncHens(world);
+            if (S.buyHen(state)) syncHens(world, true);
         },
-        buyNest() {
-            S.buyNest(state);
+        buyCoop() {
+            if (!S.buyCoop(state)) return;
+            warned.homeless = false;
+            const slot = S.coopSlots(state)[state.coops.length - 1];
+            scene.centerOn(slot.x);
+        },
+        upgradeCoop(i) {
+            if (!S.upgradeCoop(state, i)) return;
+            warned.homeless = false;
+            const level = COOP_LEVELS[state.coops[i].level];
+            ui.say(TEXT.upgraded(level.name, level.cap), 'surprised');
+        },
+        buyAddon(i, id) {
+            S.buyAddon(state, i, id);
         },
         buyFeed() {
             if (S.buyFeed(state)) warned.hungry = false;
@@ -77,6 +90,11 @@ function startGame() {
             if (state.groundEggs.length < EGG.groundCap) warned.yardFull = false;
             return;
         }
+        const coop = scene.coopAt(x, y);
+        if (coop >= 0) {
+            ui.openCoop(coop);
+            return;
+        }
         const area = AREAS[Math.floor(x / AREA_W)];
         if (area && !S.hasArea(state, area.id)) {
             ui.say(area.soon ? TEXT.areaSoon(area.name) : TEXT.areaLocked(area.name, formatPesos(area.cost)));
@@ -92,6 +110,10 @@ function startGame() {
             if (event.type === 'hungry' && !warned.hungry) {
                 warned.hungry = true;
                 ui.say(TEXT.hungry, 'worried', 7000);
+            }
+            if (event.type === 'homeless' && !warned.homeless) {
+                warned.homeless = true;
+                ui.say(TEXT.homeless, 'worried', 8000);
             }
             if (event.type === 'yardFull' && !warned.yardFull) {
                 warned.yardFull = true;
@@ -128,6 +150,7 @@ function startGame() {
     document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
     window.addEventListener('pagehide', persist);
 
+    if (params.has('nointro')) state.seenIntro = true;
     if (!state.seenIntro) {
         ui.intro(() => {
             state.seenIntro = true;

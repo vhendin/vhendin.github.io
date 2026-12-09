@@ -118,6 +118,13 @@ a {
     white-space: nowrap;
 }
 
+.stat .unit {
+    font-size: 0.65rem;
+    opacity: 0.6;
+    align-self: flex-end;
+    margin-bottom: 2px;
+}
+
 .stat.warn {
     background: #F7C9C3;
     animation: blink-warn 1s steps(2) infinite;
@@ -337,6 +344,72 @@ a {
     text-align: center;
 }
 
+.coop-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 10px;
+}
+
+.coop-chip {
+    font-family: var(--font-pixel);
+    font-size: 0.85rem;
+    padding: 4px 8px;
+    background: var(--straw);
+    border: 2px solid var(--roast);
+    color: var(--roast);
+    cursor: pointer;
+}
+
+.dialog.coop-panel {
+    position: relative;
+    width: min(420px, 100%);
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    text-align: left;
+}
+
+.coop-panel h2 {
+    margin: 8px 0 2px;
+    text-align: center;
+}
+
+.coop-panel > .meta {
+    margin: 0 0 8px;
+    text-align: center;
+    font-size: 0.85rem;
+}
+
+.coop-pic {
+    display: block;
+    margin: 0 auto;
+    image-rendering: pixelated;
+}
+
+.addons-title {
+    margin: 12px 0 0;
+    font-size: 1rem;
+}
+
+.shop-item.owned .price:disabled {
+    opacity: 1;
+    background: var(--green);
+    color: #fff;
+}
+
+.close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 36px;
+    height: 36px;
+    font-size: 1.1rem;
+    background: #fff;
+    border: var(--border);
+    color: var(--roast);
+    cursor: pointer;
+}
+
 .footer {
     margin-top: 20px;
     text-align: center;
@@ -374,6 +447,23 @@ a {
     margin: 0 auto 8px;
     background: var(--sky);
     border: var(--border);
+}
+
+@media (max-width: 480px) {
+    .topbar {
+        gap: 5px;
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    .stat {
+        padding: 2px 5px;
+        font-size: 0.95rem;
+    }
+
+    .rate {
+        display: none;
+    }
 }
 
 @media (min-width: 820px) {
