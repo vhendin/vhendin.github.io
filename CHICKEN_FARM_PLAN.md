@@ -229,7 +229,8 @@ docs/CHICKEN-FARM.md
 - [x] Basket capacity + basket upgrades (Canasta → Huacal → Cuarto de huevos → Cuarto frío)
 - [x] Automation tier 1–2: el sobrino (phone breaks, perks incl. selling at the gate), Recogetrón 3000
 - [ ] Automation: conveyor belts, more workers
-- [ ] Sales channels (tienda fiado, chiva to the plaza, supermarket contract with a minimum and a penalty) — batch buyers that pay more per egg
+- [x] Sales channels (tienda fiado, chiva to the plaza, supermarket contract with a minimum and a penalty) — batch buyers that pay more per egg, each can be paused
+- [ ] Rebalance the hen price curve: at ~35 hens a hen costs ~290k and pays back in hours (pacing sim stalls mid-game)
 - [ ] Egg spoilage in the basket (and the chucha raiding the storeroom)
 - [x] Coops / rest multiplier: hens only lay with a seat in a coop; seatless hens eat and wander until a seat opens
 - [x] Coop levels 1–5 (sprite per level) + per-coop add-ons (coop panel; defence add-ons come with Phase 3)

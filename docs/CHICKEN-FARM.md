@@ -3,7 +3,7 @@
 A darkly humorous pixel-art idle game about **David**, a Colombian chicken farmer. Mobile first.
 Design and roadmap: [`CHICKEN_FARM_PLAN.md`](../CHICKEN_FARM_PLAN.md).
 
-> Status: **Phase 2 — idle depth, in progress**. Hens lay in coops; you collect eggs (or hire helpers to), sell them to the neighbour when she visits, and buy hens, coops, upgrades, feed, baskets and the next farm area.
+> Status: **Phase 2 — idle depth, in progress**. Hens lay in coops; you collect eggs (or hire helpers to), sell them to the neighbour when she visits (or through the tienda, the chiva and a supermarket contract), and buy hens, coops, upgrades, feed, baskets and the next farm area.
 
 ## Running locally
 
@@ -28,13 +28,17 @@ npx http-serve -p 3002 -c-1
 - Tap eggs to put them in the basket (golden eggs, 1%, count as 25). The yard holds at most 40 eggs; then laying stops.
 - **The basket has a size**: Canasta (30) → Huacal (100) → Cuarto de huevos (400) → Cuarto frío (2.000), bought in the shop. When it's full, eggs stay on the ground. The top bar shows 🥚 eggs/room.
 - **Selling**: a neighbour walks up the road to the gate every 45–90 s and waits 40 s. Only then can you sell (300 pesos an egg). She wants a handful (6–12) plus about what the flock lays between two visits, so she keeps up as the farm grows, but the button can't be spammed. If she leaves with nothing, David hears about it. The sell button shows who's there, how many they want and the countdown.
+- **Ventas** (sales channels), bought once in the shop, collect from the basket on a timer and pay more per egg. Each has a *Pausar/Activar* button so they don't fight over the eggs, and the neighbour asks only for what the active channels leave over:
+  - *Tienda de la esquina* (20.000): 20 eggs every minute at 380, but on *fiado*: Don Chepe pays 1–2 minutes later, and 1 time in 10 never. The shop row shows what he owes.
+  - *Chiva a la plaza* (90.000, needs El Gallinero): the painted bus drives along the road every 3 minutes, stops at the gate for 4 s and takes up to 150 eggs at 450, cash.
+  - *Contrato con el supermercado* (600.000, needs the Cuarto de huevos): 300 eggs every 4 minutes at 650. Every missing egg costs a 400-peso fine; David warns 30 s ahead if the basket is short.
 - **Ayudantes** (helpers) collect eggs for you:
   - *El sobrino* (15.000) walks to the nearest egg that fits in the basket, but takes phone breaks. Perks: lunch (+40% speed), *Atender la puerta* (he sells to the neighbour once the basket covers her order, or just before she leaves) and cutting his data plan (half the phone breaks).
   - *Recogetrón 3000* (400.000, needs El Gallinero): faster, never on his phone. Perk: oil (+50% speed).
 - The farm is wider than the screen: swipe/drag (or arrow keys, trackpad) to pan. Yellow arrows at the edges show eggs out of view; tap one to jump there.
 - Areas unlock left to right: *La Casa* (start), *El Gallinero* (bought in the shop, three big coop slots), *El Potrero* and *El Monte* ("ahorita").
 - **David** is not in the yard: his portrait sits in the sky corner and shows his mood (happy, worried when feed runs out or the yard is full, surprised for golden eggs and big buys). He talks in a speech bubble; tap him for a quip.
-- The neighbour and the helpers are drawn in the scene: she walks along the road at the front, the helpers in the yard (📱 floaters show the sobrino's phone breaks).
+- The neighbour, the chiva and the helpers are drawn in the scene: she and the chiva use the road at the front, the helpers in the yard (📱 floaters show the sobrino's phone breaks).
 - The game autosaves to `localStorage` (`egg-finca-save-v1`) every 10 s and when the tab is hidden. "Start over" in the footer wipes it. No offline progress yet.
 
 ## Files
@@ -45,8 +49,8 @@ npx http-serve -p 3002 -c-1
 | `resources/styles/chicken-farm.css` | Cream UI, thick borders, hard shadows, gallery styles |
 | `resources/scripts/chicken-farm/main.js` | Entry point: `?sprites` → gallery; otherwise boot, fixed-step loop (50 ms), tap handling, autosave |
 | `resources/scripts/chicken-farm/data.js` | All balance numbers, shop items, coop levels, add-ons, areas with coop slots, and texts |
-| `resources/scripts/chicken-farm/state.js` | Saved state, save/load, prices (`base × growth^bought`), buy/sell actions |
-| `resources/scripts/chicken-farm/world.js` | Runtime farm: hen AI (wander, walk to coop, go inside, lay), feed use, ground eggs, helper AI (fetch eggs, phone breaks), the neighbour's visits, tap hit tests |
+| `resources/scripts/chicken-farm/state.js` | Saved state, save/load, prices (`base × growth^bought`), buy/sell actions, sales channels |
+| `resources/scripts/chicken-farm/world.js` | Runtime farm: hen AI (wander, walk to coop, go inside, lay), feed use, ground eggs, helper AI (fetch eggs, phone breaks), the neighbour's visits, sales channel timers, fiado and the chiva, tap hit tests |
 | `resources/scripts/chicken-farm/scene.js` | Swipeable camera, parallax layers, cached ground, y-sorted drawing, edge arrows, floating text |
 | `resources/scripts/chicken-farm/ui.js` | Top bar, David's portrait dock + speech bubble, sell button, shop, coop panel, intro dialog, number formatting |
 | `resources/scripts/chicken-farm/sprites.js` | Palette and all sprites written as code; outline + pre-render to canvases |
@@ -82,6 +86,7 @@ Current sprites:
 | `vecina` | idle, walk (the neighbour, with a basket) | 16×19 |
 | `sobrino` | idle, walk, phone | 14×19 |
 | `robot` | idle, walk (Recogetrón 3000) | 16×18 |
+| `chiva` | idle, bob (the painted bus; `bob` lifts the body for a bumpy road) | 62×36 |
 | `house` | idle (farmhouse) | 58×40 |
 | `signForSale`, `signSoon` | idle (locked area signs) | 14×14 |
 | `bush`, `palm` | idle | 16×10, 20×42 |
