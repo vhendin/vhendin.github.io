@@ -279,6 +279,7 @@ docs/CHICKEN-FARM.md
 - [x] Feed scales with the flock: one tap buys 3 minutes of feed (or what the pesos cover), and the agropecuaria's standing order (30.000, pausable, +10%) delivers when under a minute is left. Pacing sim at 60 min: 80 hens, hungry 0.5% of the time with the order
 - [x] Playtest fixes: hens forage for 10 s (±40%) up to 90 px from their coop before going back to lay, so they spread out and don't swarm the door in step (~one egg per 15,5 s at ×1, about 2,3× slower). To keep the economy whole: eggs cost double (neighbour 600, tienda 750, chiva 900, super 1.300; fine 800), hens eat every 26 s. The neighbour buys at most a cartón (30 eggs), so a growing farm needs the stores; the chiva comes every 2 min for 200 and the super every 3 min for 300. Pacing sim at 60 min: sobrino ≈ 4,5 min, Gallinero ≈ 18,6 min, super ≈ 49 min, 77 hens; the basket is often full before the super (an incentive to buy stores)
 - [x] No-feed deadlock: hens forage at 25% speed with no feed, so a broke farm can always recover
+- [x] Pickup countdowns under the sell button (playtest: hard to plan without knowing what's coming): every active channel, soonest first; the super's line goes red with the fine when the basket is short
 
 ---
 

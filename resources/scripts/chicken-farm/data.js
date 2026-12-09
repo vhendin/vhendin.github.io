@@ -133,6 +133,7 @@ export const CHANNELS = [
     {
         id: 'tienda',
         name: 'Tienda de la esquina',
+        short: '🏪 Tienda', // in the pickup countdowns
         desc: 'Don Chepe\'s corner shop takes 20 eggs every minute and pays more. On fiado: he pays later. Usually.',
         cost: 20_000,
         every: 60,
@@ -144,6 +145,7 @@ export const CHANNELS = [
     {
         id: 'chiva',
         name: 'Chiva a la plaza',
+        short: '🚌 Chiva',
         desc: 'The painted bus to the town market stops at the gate every 2 minutes and takes up to 200 eggs. Pays cash.',
         cost: 90_000,
         every: 120,
@@ -157,6 +159,7 @@ export const CHANNELS = [
     {
         id: 'super',
         name: 'Contrato con el supermercado',
+        short: '🚚 Súper',
         desc: 'A truck every 3 minutes for exactly 300 eggs, at the best price. Short on eggs? They fine you 800 pesos for every missing one.',
         cost: 600_000,
         every: 180,

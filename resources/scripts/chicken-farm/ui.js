@@ -112,7 +112,10 @@ export function createUI(root, state, sprites, actions) {
     const sellSub = el('span', 'sell-sub');
     sellBtn.append(sellMain, sellSub);
     sellBtn.addEventListener('click', actions.sell);
-    farm.append(sceneHost, sellBtn);
+    // Next pickups: every active channel's countdown, soonest first.
+    const pickups = el('ul', 'pickups');
+    pickups.setAttribute('aria-label', 'Next pickups');
+    farm.append(sceneHost, sellBtn, pickups);
 
     const shop = el('aside', 'shop card');
     shop.append(el('h2', '', 'La tienda'));
@@ -336,6 +339,7 @@ export function createUI(root, state, sprites, actions) {
         hens.parentElement.classList.toggle('warn', housedHens(state) < state.hens);
         setText(rate, `${eggsPerSecond(state).toFixed(2).replace('.', ',')} eggs/s`);
         updateSell();
+        updatePickups();
         setText(speedBtn, `⏩ ×${state.speed}`);
         speedBtn.classList.toggle('fast', state.speed > 1);
         for (const row of items) row.update();
@@ -367,6 +371,38 @@ export function createUI(root, state, sprites, actions) {
         setText(sellSub, sub);
         sellBtn.classList.toggle('empty', !here || state.eggs === 0);
         sellBtn.classList.toggle('ready', here && state.eggs > 0);
+    }
+
+    /**
+     * One line per active channel: name, eggs it takes, countdown. The chiva's
+     * countdown runs to when it drives off loaded. The supermarket
+     * line turns red when the basket can't fill the order.
+     */
+    const pickupRows = new Map();
+    function updatePickups() {
+        const due = CHANNELS.filter((def) => state.channels[def.id]?.on).map((def) => {
+            let seconds = state.channels[def.id].timer;
+            if (def.id === 'chiva') seconds = Math.max(0, seconds) + (def.stopX + 40) / def.speed + def.stopFor; // drive in, load
+            return { def, seconds };
+        }).sort((a, b) => a.seconds - b.seconds);
+        pickups.hidden = due.length === 0;
+        for (const [id, row] of pickupRows) if (!due.some((d) => d.def.id === id)) { row.li.remove(); pickupRows.delete(id); }
+        for (const { def, seconds } of due) {
+            let row = pickupRows.get(def.id);
+            if (!row) {
+                row = { li: el('li', 'pickup'), name: el('span', 'pickup-name', def.short), what: el('span', 'pickup-what'), time: el('span', 'pickup-time') };
+                row.li.append(row.name, row.what, row.time);
+                pickupRows.set(def.id, row);
+            }
+            pickups.append(row.li); // re-appending keeps the list in countdown order
+            const short = def.penalty ? Math.max(0, def.take - state.eggs) : 0;
+            setText(row.what, short
+                ? `${formatNumber(def.take)} huevos · fine ${formatPesos(short * def.penalty)}`
+                : def.penalty ? `${formatNumber(def.take)} huevos` : `up to ${formatNumber(def.take)} huevos`);
+            // The chiva's timer stops at zero while the bus is on the road.
+            setText(row.time, def.id === 'chiva' && state.channels.chiva.timer <= 0 ? 'on the road' : clock(seconds, state.speed));
+            row.li.classList.toggle('short', short > 0);
+        }
     }
 
     /** A top-bar stat. `value.of` is a small "/total" after the value (empty if unused). */

@@ -329,6 +329,49 @@ a {
     50% { filter: brightness(1.12); }
 }
 
+/* Next pickups: one line per active channel, soonest first. */
+.pickups {
+    margin: 0 12px;
+    padding: 0;
+    list-style: none;
+    border: 2px solid var(--roast);
+    background: var(--straw);
+    font-size: 0.85rem;
+}
+
+.pickup {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 8px;
+}
+
+.pickup + .pickup {
+    border-top: 1px dashed var(--leather);
+}
+
+.pickup-name {
+    flex: none;
+    font-weight: 700;
+}
+
+.pickup-what {
+    flex: 1;
+    min-width: 0;
+}
+
+.pickup-time {
+    flex: none;
+    font-family: var(--font-pixel);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The supermarket's order is bigger than the basket: a fine is coming. */
+.pickup.short {
+    background: var(--red);
+    color: var(--cream);
+}
+
 .shop-sub {
     margin-top: 16px;
 }
@@ -535,7 +578,8 @@ a {
         box-shadow: var(--shadow);
     }
 
-    .sell {
+    .sell,
+    .pickups {
         margin: 0;
     }
 
