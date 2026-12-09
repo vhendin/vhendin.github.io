@@ -44,7 +44,7 @@ function startGame() {
     let resetting = false;
 
     // Warnings fire once, then stay quiet until the problem is fixed.
-    const warned = { hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
+    const warned = { trayFull: false, hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
     const ui = createUI(root, state, sprites, {
@@ -100,6 +100,9 @@ function startGame() {
         buyFeed() {
             if (S.buyFeed(state)) warned.hungry = false;
         },
+        buyBelt() {
+            if (S.buyBelt(state)) ui.say(TEXT.beltOn, 'surprised', 6000);
+        },
         buyFeedOrder() {
             if (S.buyFeedOrder(state)) ui.say(TEXT.feedOrderOpen, 'surprised', 6000);
         },
@@ -144,6 +147,8 @@ function startGame() {
         }
         const coop = scene.coopAt(x, y);
         if (coop >= 0) {
+            // A coop with eggs in its roll-out tray: empty it. Otherwise open its panel.
+            if (state.coops[coop].tray > 0) return emptyTrayByHand(coop);
             ui.openCoop(coop);
             return;
         }
@@ -156,11 +161,26 @@ function startGame() {
         if (hen) scene.float(pick(TEXT.henTaps), hen.x, hen.y - 18, 'small');
     }
 
+    function emptyTrayByHand(i) {
+        const slot = S.coopSlots(state)[i];
+        const count = S.emptyTray(state, i);
+        if (!count) {
+            scene.float('¡Canasta llena!', slot.x, slot.y - 30, 'small');
+            return;
+        }
+        scene.float(`+${count}`, slot.x, slot.y - 30, '');
+        warned.trayFull = false;
+    }
+
     function handleEvents() {
         for (const event of world.events) {
             if (event.type === 'feedDelivered') {
                 scene.float(pick(TEXT.feedDelivered), NEIGHBOUR.gateX, 132, 'small');
                 warned.hungry = false;
+            }
+            if (event.type === 'trayFull' && !warned.trayFull) {
+                warned.trayFull = true;
+                ui.say(TEXT.trayFull, 'worried', 6000);
             }
             if (event.type === 'golden') ui.say(TEXT.golden, 'surprised');
             if (event.type === 'hungry' && !warned.hungry) {

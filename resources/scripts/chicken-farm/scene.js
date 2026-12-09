@@ -12,11 +12,13 @@
 import { AREA_W, AREAS, COOP_LEVELS, EGG, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { coopSlots, hasArea, housing, workerDef } from './state.js';
+import { coopSlots, hasArea, housing, trayCap, workerDef } from './state.js';
 import { WORLD_W } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
 const ROAD_Y = 158; // feet of people walking along the road
+const BELT_Y = 113; // top of the conveyor belt, just in front of the coops
+const BELT_START = 72; // the belt ends by the house, where the basket is
 const DRAG_THRESHOLD = 6; // css px a pointer must move before a tap becomes a drag
 
 export function createScene(host, sprites, world, { onTap }) {
@@ -197,16 +199,23 @@ export function createScene(host, sprites, world, { onTap }) {
         drawHills(ctx, sprites, viewW, cam * 0.35);
         ctx.drawImage(ground, cam, 0, viewW, SCENE_H, 0, 0, viewW, SCENE_H);
 
+        const slots = coopSlots(state);
         ctx.save();
         ctx.translate(-cam, 0);
+        if (state.belt) drawBelt(time, slots);
         // Coops, hens and eggs, sorted by their feet so nearer things overlap farther ones.
         const things = [];
-        const slots = coopSlots(state);
         state.coops.forEach((coop, i) => {
             const img = coopSprite(coop);
             const { x, y } = slots[i];
             things.push([y - 0.5, img, x, y, false]);
             if (coop.addons.includes('flag')) things.push([y - 0.4, sprites.flag.idle, x + img.width / 2 - 8, y - img.height + 3, false]);
+            // Roll-out nests: the tray by the door, filling up.
+            const cap = trayCap(coop);
+            if (cap) {
+                const fill = !coop.tray ? 'empty' : coop.tray < cap / 2 ? 'some' : 'full';
+                things.push([y + 4, sprites.tray[fill], x + COOP_LEVELS[coop.level].door, y + 5, false]);
+            }
         });
         const homes = housing(state);
         world.hens.forEach((hen, i) => {
@@ -252,6 +261,26 @@ export function createScene(host, sprites, world, { onTap }) {
         ctx.restore();
 
         updateOverlay();
+    }
+
+    /**
+     * The conveyor belt: from the last coop to the house, on the ground under
+     * everything else. Its rollers turn and eggs ride it while it's busy.
+     */
+    function drawBelt(time, slots) {
+        const end = slots[state.coops.length - 1].x + 24;
+        const busy = world.beltBusy > 0;
+        const shift = busy ? Math.floor(time / 40) : 0; // px moved, towards the house
+        ctx.fillStyle = PALETTE.k;
+        ctx.fillRect(BELT_START, BELT_Y, end - BELT_START, 5);
+        ctx.fillStyle = PALETTE.n;
+        ctx.fillRect(BELT_START, BELT_Y + 1, end - BELT_START, 3);
+        ctx.fillStyle = PALETTE.U;
+        for (let x = BELT_START + ((shift % 6) + 6) % 6; x < end; x += 6) ctx.fillRect(end - (x - BELT_START), BELT_Y + 2, 2, 1);
+        ctx.fillStyle = PALETTE.e;
+        ctx.fillRect(BELT_START - 3, BELT_Y - 1, 3, 7); // the end post by the house
+        if (!busy) return;
+        for (let x = end - (shift % 22); x > BELT_START + 4; x -= 22) drawSprite(ctx, sprites.egg.idle, x, BELT_Y + 2);
     }
 
     const coopSprite = (coop) => sprites[COOP_LEVELS[coop.level].sprite].idle;

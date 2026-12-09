@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKETS, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKETS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -17,7 +17,8 @@ export function createState() {
         feed: START.feed,
         feedOrder: null, // { on } once the agropecuaria's standing order is bought
         hens: START.hens,
-        coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i
+        coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i; `tray` = eggs in its roll-out tray
+        belt: false, // the banda transportadora is bought
         areas: ['casa'],
         basket: 0, // BASKETS level: how many eggs can wait to be sold
         groundEggs: [], // [{ x, y, gold, age }] eggs lying in the yard; `age` in game seconds
@@ -110,6 +111,21 @@ export function coopRest(coop) {
 
 export function coopGold(coop) {
     return coop.addons.reduce((sum, id) => sum + (addonDef(id).gold || 0), EGG.goldChance);
+}
+
+/** Roll-out nests: the coop's eggs go into its tray (of `trayCap` eggs) instead of the yard. */
+export const hasRollout = (coop) => coop.addons.some((id) => addonDef(id)?.rollout);
+export const trayCap = (coop) => (hasRollout(coop) ? COOP_LEVELS[coop.level].tray || 0 : 0);
+
+/** Move a coop's tray into the basket (as much as fits). Returns the eggs moved. */
+export function emptyTray(state, i) {
+    const coop = state.coops[i];
+    const count = Math.min(coop.tray || 0, basketCap(state) - state.eggs);
+    if (count <= 0) return 0;
+    coop.tray -= count;
+    state.eggs += count;
+    state.stats.collected += count;
+    return count;
 }
 
 export const totalCapacity = (state) => state.coops.reduce((sum, c) => sum + COOP_LEVELS[c.level].cap, 0);
@@ -296,6 +312,15 @@ function buySacks(state, perSack) {
 }
 
 export const buyFeed = (state) => buySacks(state, SHOP.feed.cost) > 0;
+
+/** Why the conveyor belt can't be bought yet (empty string if it can). */
+export const beltBlock = (state) => (hasArea(state, BELT.needsArea) ? '' : `Needs ${areaDef(BELT.needsArea).name}`);
+
+export function buyBelt(state) {
+    if (state.belt || beltBlock(state) || !spend(state, BELT.cost)) return false;
+    state.belt = true;
+    return true;
+}
 
 export function buyFeedOrder(state) {
     if (state.feedOrder || !spend(state, FEED_ORDER.cost)) return false;

@@ -157,6 +157,23 @@ const question = [
     '..WW.',
 ];
 
+/**
+ * A roll-out tray by a coop door (14×5): a wooden box, empty, with a few eggs,
+ * or heaped full.
+ */
+const TRAY_BOX = [
+    '..............',
+    '..............',
+    'llllllllllllll',
+    'lLLLLLLLLLLLLl',
+    'nnnnnnnnnnnnnn',
+];
+const trayEggs = (tops, heap) => paint(14, 5).blit(0, 0, TRAY_BOX)
+    .blit(0, 0, [heap, tops]).rows();
+const trayEmpty = TRAY_BOX;
+const traySome = trayEggs('..EE....EE....', '..............');
+const trayFull = trayEggs('.EEwEEEwEEEwE.', '...EE..EE.EE..');
+
 const goldenEgg = egg.map((r) => r.replace(/E/g, 'o').replace(/F/g, 'O').replace(/w/g, 'W'));
 
 /* ---------- nest box (16×9) ---------- */
@@ -604,6 +621,7 @@ export const SPRITES = {
     egg: { outline: true, frames: { idle: egg } },
     goldenEgg: { outline: true, frames: { idle: goldenEgg } },
     question: { outline: true, frames: { idle: question } },
+    tray: { outline: true, frames: { empty: trayEmpty, some: traySome, full: trayFull } },
     nest: { outline: true, frames: { idle: nest } },
     coop: { outline: true, frames: { idle: coop } },
     coopBig: { outline: true, frames: { idle: coopBig } },

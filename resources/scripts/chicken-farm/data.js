@@ -200,6 +200,17 @@ export const WORKERS = [
     },
 ];
 
+/**
+ * La banda transportadora: a conveyor belt along the coops that carries every
+ * roll-out tray straight to the basket, as fast as the hens lay. Bought once.
+ */
+export const BELT = {
+    name: 'Banda transportadora',
+    desc: 'A conveyor belt from every coop with roll-out nests to the basket. Secondhand from a bottling plant in Itagüí. Clanks.',
+    cost: 1_200_000,
+    needsArea: 'gallinero',
+};
+
 /** Perks for a worker, bought once. `speed` adds to walking speed, `phone` scales phone breaks, `sells` = sells at the gate. */
 export const PERKS = [
     { id: 'almuerzo', worker: 'sobrino', name: 'Almuerzo corrientazo', desc: 'Feed him lunch and he walks faster. +40% speed.', speed: 0.4, cost: 12_000 },
@@ -220,13 +231,14 @@ export const YARD = { top: 98, bottom: 150 };
  * hens walk there to lay; from level 2 they go inside (hidden) and the egg
  * rolls out of the door. Galpones (`big`) only fit in big slots.
  * Upgrading to a level costs `cost × upgradeGrowth^(coops already at that level or above)`.
+ * `tray`: how many eggs the roll-out nests' tray holds (see the 'rollout' add-on).
  */
 export const COOP_LEVELS = [
     { name: 'Nido de cajón', sprite: 'nest', cap: 2, rest: 1, door: 0, inside: false },
     { name: 'Gallinerito', sprite: 'coop', cap: 6, rest: 1.1, door: 5, inside: true, cost: 9_000 },
-    { name: 'Gallinero de teja', sprite: 'coopBig', cap: 12, rest: 1.25, door: 0, inside: true, cost: 90_000 },
-    { name: 'Galpón', sprite: 'galpon', cap: 30, rest: 1.4, door: -24, inside: true, cost: 450_000, big: true },
-    { name: 'Galpón moderno', sprite: 'galponModern', cap: 80, rest: 1.6, door: -26, inside: true, cost: 3_000_000, big: true },
+    { name: 'Gallinero de teja', sprite: 'coopBig', cap: 12, rest: 1.25, door: 0, inside: true, cost: 90_000, tray: 40 },
+    { name: 'Galpón', sprite: 'galpon', cap: 30, rest: 1.4, door: -24, inside: true, cost: 450_000, big: true, tray: 100 },
+    { name: 'Galpón moderno', sprite: 'galponModern', cap: 80, rest: 1.6, door: -26, inside: true, cost: 3_000_000, big: true, tray: 250 },
 ];
 export const UPGRADE_GROWTH = 1.3;
 
@@ -242,6 +254,8 @@ export const ADDONS = [
     { id: 'perch', name: 'Palos de dormir', desc: 'Perches. Hens sleep up high, like tiny judges. +10% laying.', rest: 0.1, base: 5_000, minLevel: 1 },
     { id: 'lamp', name: 'Bombillo', desc: 'A light bulb: a longer day means more eggs. +15% laying.', rest: 0.15, base: 12_000, minLevel: 1 },
     { id: 'radio', name: 'Radio con vallenato', desc: 'Happy hens lay more. Accordion on repeat. +10% laying.', rest: 0.1, base: 15_000, minLevel: 1 },
+    // Eggs roll into a tray at the door instead of the yard: they don't go bad, and one tap (or one helper trip) empties it.
+    { id: 'rollout', name: 'Nidos de rodillo', desc: 'Sloped nests: the eggs roll into a tray by the door. No more eggs in the mud. Tap the coop to empty the tray. Golden eggs are too big and still roll out.', base: 30_000, minLevel: 2, rollout: true },
     { id: 'flag', name: 'Banderita', desc: 'A tiny Colombian flag on the roof. +0% eggs, +100% patriotism.', base: 3_000, minLevel: 1 },
 ];
 
@@ -283,6 +297,8 @@ export const TEXT = {
         sobrino: 'We can pay my sobrino to pick up eggs now. "El sobrino", in the shop under Ayudantes. Don\'t expect miracles.',
         area: (name) => `${name} is for sale, to the right of the farm. Swipe the farm to have a look.`,
         tienda: 'Don Chepe\'s tienda would buy our eggs every minute, at a better price. Look under Ventas in the shop.',
+        rollout: 'A Gallinero de teja can get Nidos de rodillo: the eggs roll into a tray instead of the mud, and one tap on the coop empties it. Tap the coop to see.',
+        belt: 'Parce, a conveyor belt is for sale: the Banda transportadora carries the roll-out trays to the basket by itself. Under Ayudantes.',
         feedOrder: 'Buying feed by hand all day? The agropecuaria delivers when we run low. "Pedido de la agropecuaria", in the shop.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
     },
@@ -296,6 +312,8 @@ export const TEXT = {
         r.fines ? `The supermercado fined us ${r.fines}.` : '',
         [r.spoiled ? `${r.spoiled} eggs went bad` : '', r.hungry ? 'the feed ran out' : ''].filter(Boolean).join(', and ').replace(/^./, (c) => c.toUpperCase()) + (r.spoiled || r.hungry ? '.' : ''),
     ].filter(Boolean).join(' '),
+    beltOn: '¡La banda! It clanks, it squeaks, and the eggs ride to the basket on their own. I could watch this all day.',
+    trayFull: 'A roll-out tray is full, parce: the eggs are rolling into the mud again. Tap the coop to empty it.',
     hungry: '¡Juemadre! The concentrado ran out. The hens are scratching for bugs and barely laying. Buy a sack!',
     spoiled: 'An egg went bad in the sun, parce. Eggs on the ground last a minute, and when time runs faster they go bad faster. Pick them up!',
     speedUp: '¡Hágale, más rápido! Hens lay faster, buyers come faster… and eggs on the ground go bad faster too.',

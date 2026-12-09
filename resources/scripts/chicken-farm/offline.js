@@ -5,7 +5,8 @@
  *
  * It's a coarse simulation of the saved state in 1 s steps, with no hens or
  * workers walking about: hens lay at their usual rate, only helpers pick up
- * eggs (at their measured pick rate), and only the automated sales happen
+ * eggs from the yard (at their measured pick rate), roll-out trays are
+ * emptied by the conveyor belt or by helpers, and only the automated sales happen
  * (the sales channels, and the sobrino at the gate if he has the perk).
  * Eggs nobody picks up go bad. Feed, the feed order, fiado and the
  * supermarket's fines follow the same rules as in the live game.
@@ -17,7 +18,7 @@
 
 import { CHANNELS, EGG, HEN, NEIGHBOUR, OFFLINE, WORKERS } from './data.js';
 import {
-    basketCap, buyerWants, deliverFeed, eggsPerSecond, feedPerSecond, sellToBuyer, sellToChannel, workerDef, workerStats,
+    basketCap, buyerWants, coopRest, deliverFeed, feedPerSecond, henRate, housing, sellToBuyer, sellToChannel, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -57,11 +58,22 @@ export function catchUp(state, seconds) {
     report.spoiled += state.groundEggs.filter((egg) => egg.age >= EGG.spoilAfter).length;
     state.groundEggs = state.groundEggs.filter((egg) => egg.age < EGG.spoilAfter);
 
-    const laying = eggsPerSecond(state);
+    // Eggs per second into the yard, and into roll-out trays.
+    const rests = state.coops.map(coopRest);
+    let laying = 0;
+    let rolling = 0;
+    for (const home of housing(state)) {
+        if (home < 0) continue;
+        if (trayCap(state.coops[home])) rolling += henRate(rests[home]);
+        else laying += henRate(rests[home]);
+    }
+    // Trays get emptied by the belt, or by helpers (a whole tray per trip).
+    const trayRun = state.belt || state.workers.length > 0;
     const picking = pickRate(state);
     const work = vacation ? OFFLINE.work : 1;
     const gateSeller = state.workers.some((id) => workerStats(state, id).sells);
     let laid = 0; // fractional eggs carry over between steps
+    let rolled = 0;
     let picked = 0;
     let visit = VISIT;
 
@@ -71,10 +83,18 @@ export function catchUp(state, seconds) {
         deliverFeed(state);
         if (state.feed <= 0) report.hungry = true;
 
-        laid += laying * (state.feed > 0 ? 1 : HEN.forageRate);
-        const newEggs = Math.floor(laid);
+        const fed = state.feed > 0 ? 1 : HEN.forageRate;
+        laid += laying * fed;
+        rolled += rolling * fed;
+        let newEggs = Math.floor(laid);
+        const rollEggs = Math.floor(rolled);
         laid -= newEggs;
-        report.laid += newEggs;
+        rolled -= rollEggs;
+        report.laid += newEggs + rollEggs;
+
+        // Roll-out eggs go into the trays; what doesn't fit rolls into the yard.
+        newEggs += fillTrays(state, rollEggs);
+        if (trayRun) emptyTrays(state, work, report);
 
         // Helpers pick up what they can (less while David is away), while there's room in the basket; the rest goes bad.
         picked = Math.min(picked + picking * work, newEggs * work + 1);
@@ -106,6 +126,33 @@ export function catchUp(state, seconds) {
         state.pesos -= report.spent;
     }
     return report;
+}
+
+/** Put `count` eggs into the roll-out trays, in coop order. Returns the eggs that didn't fit. */
+function fillTrays(state, count) {
+    for (const coop of state.coops) {
+        const room = trayCap(coop) - (coop.tray || 0);
+        if (room <= 0 || count <= 0) continue;
+        const put = Math.min(room, count);
+        coop.tray = (coop.tray || 0) + put;
+        count -= put;
+    }
+    return count;
+}
+
+/** Empty the trays into the basket. Away, only `work` of the eggs make it: the rest get dropped. */
+function emptyTrays(state, work, report) {
+    for (const coop of state.coops) {
+        if (!coop.tray) continue;
+        const room = basketCap(state) - state.eggs;
+        const taken = Math.min(coop.tray, Math.floor(room / work));
+        const kept = Math.min(room, Math.round(taken * work));
+        if (taken <= 0) break;
+        coop.tray -= taken;
+        state.eggs += kept;
+        report.collected += kept;
+        report.spoiled += taken - kept;
+    }
 }
 
 /** One second of the sales channels: pickups when due, and fiado coming due. */

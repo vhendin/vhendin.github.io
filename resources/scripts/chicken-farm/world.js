@@ -9,7 +9,7 @@
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
 import {
-    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, housing, sellToBuyer, sellToChannel, workerDef, workerStats,
+    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, housing, trayCap, sellToBuyer, sellToChannel, workerDef, workerStats,
 } from './state.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
@@ -68,13 +68,13 @@ export function syncHens(world, fromHouse = false) {
 
 /**
  * Where each hen lays: her coop's door (or the box nest itself), the coop's
- * laying multiplier and golden-egg chance. null = homeless hen.
+ * laying multiplier and golden-egg chance (and `coop`, its index). null = homeless hen.
  */
 function homes(state) {
     const slots = coopSlots(state);
     const info = state.coops.map((coop, i) => {
         const level = COOP_LEVELS[coop.level];
-        return { x: slots[i].x + level.door, y: slots[i].y, inside: level.inside, rest: coopRest(coop), gold: coopGold(coop) };
+        return { coop: i, x: slots[i].x + level.door, y: slots[i].y, inside: level.inside, rest: coopRest(coop), gold: coopGold(coop) };
     });
     return housing(state).map((i) => (i < 0 ? null : info[i]));
 }
@@ -169,6 +169,7 @@ export function stepWorld(world, dt) {
     if (hungry) world.events.push({ type: 'hungry' });
     if (full) world.events.push({ type: 'yardFull' });
 
+    stepBelt(world, dt);
     stepWorkers(world, dt, maxX);
     stepBuyer(world, dt);
     stepChannels(world, dt);
@@ -209,15 +210,21 @@ function stepWorkers(world, dt, maxX) {
             continue;
         }
 
-        // Drop a target that's gone (picked by hand) or no longer fits in the basket.
+        // Drop a target that's gone (picked by hand, tray emptied) or no longer fits in the basket.
         const room = basketCap(state) - state.eggs;
-        if (w.target && (!state.groundEggs.includes(w.target) || eggValue(w.target) > room)) w.target = null;
-        if (!w.target) w.target = nearestEgg(world, w, room);
+        if (w.target && !targetValid(state, w.target, room)) w.target = null;
+        if (!w.target) w.target = nearestTarget(world, w, room);
 
         if (w.target) {
             const egg = w.target;
             if (moveTo(w, egg.x - (egg.x < w.x ? -3 : 3), egg.y + 1, stats.speed * dt)) {
-                if (collectEgg(world, egg)) world.events.push({ type: 'collected', egg, value: eggValue(egg) });
+                if (egg.tray !== undefined) {
+                    // A roll-out tray: the whole tray in one trip.
+                    const value = emptyTray(state, egg.tray);
+                    if (value) world.events.push({ type: 'collected', egg, value });
+                } else if (collectEgg(world, egg)) {
+                    world.events.push({ type: 'collected', egg, value: eggValue(egg) });
+                }
                 w.target = null;
                 w.mode = 'pick';
                 w.timer = 0.35;
@@ -244,17 +251,40 @@ function stepWorkers(world, dt, maxX) {
     }
 }
 
-/** Nearest egg that fits in the basket and no other worker is already going for. */
-function nearestEgg(world, worker, room) {
+const TRAY_TRIP = 5; // a helper walks to a roll-out tray once it has this many eggs
+
+/** A worker's target is either an egg in the yard or { tray: coop index, x, y }. */
+function targetValid(state, target, room) {
+    if (target.tray !== undefined) return room > 0 && (state.coops[target.tray]?.tray || 0) > 0;
+    return state.groundEggs.includes(target) && eggValue(target) <= room;
+}
+
+/**
+ * The best thing to fetch that fits in the basket and no other worker is
+ * already going for: distance per egg, so a full tray a bit further away
+ * beats a single egg close by.
+ */
+function nearestTarget(world, worker, room) {
+    const { state } = world;
+    const taken = (match) => world.workers.some((w) => w !== worker && w.target && match(w.target));
     let best = null;
-    let bestDist = Infinity;
-    for (const egg of world.state.groundEggs) {
-        if (eggValue(egg) > room || world.workers.some((w) => w !== worker && w.target === egg)) continue;
-        const d = Math.hypot(egg.x - worker.x, egg.y - worker.y);
-        if (d < bestDist) {
-            best = egg;
-            bestDist = d;
+    let bestScore = Infinity;
+    const consider = (target, value) => {
+        const score = Math.hypot(target.x - worker.x, target.y - worker.y) / Math.min(value, room);
+        if (score < bestScore) {
+            best = target;
+            bestScore = score;
         }
+    };
+    for (const egg of state.groundEggs) {
+        if (eggValue(egg) <= room && !taken((t) => t === egg)) consider(egg, eggValue(egg));
+    }
+    if (room > 0 && !state.belt) {
+        const slots = coopSlots(state);
+        state.coops.forEach((coop, i) => {
+            if ((coop.tray || 0) < Math.min(TRAY_TRIP, trayCap(coop)) || taken((t) => t.tray === i)) return;
+            consider({ tray: i, x: slots[i].x + COOP_LEVELS[coop.level].door, y: slots[i].y + 4 }, coop.tray);
+        });
     }
     return best;
 }
@@ -322,6 +352,19 @@ function stepBuyer(world, dt) {
     }
 }
 
+/**
+ * The conveyor belt empties every roll-out tray into the basket.
+ * `world.beltBusy` (seconds) stays up for a moment after each egg, so the
+ * scene can show eggs riding the belt.
+ */
+function stepBelt(world, dt) {
+    const { state } = world;
+    if (!state.belt) return;
+    let moved = 0;
+    state.coops.forEach((coop, i) => { moved += emptyTray(state, i); });
+    world.beltBusy = moved ? 2 : Math.max(0, (world.beltBusy || 0) - dt);
+}
+
 /** Eggs on the ground age, and go bad after EGG.spoilAfter game seconds. */
 function spoilEggs(world, dt) {
     const { state } = world;
@@ -335,6 +378,16 @@ function spoilEggs(world, dt) {
 function layEgg(world, hen, nest) {
     const { state } = world;
     const gold = Math.random() < (nest ? nest.gold : EGG.goldChance);
+    // Roll-out nests: the egg goes into the coop's tray, unless it's full (or golden: too big).
+    const coop = nest && state.coops[nest.coop];
+    if (coop && !gold && trayCap(coop)) {
+        if ((coop.tray || 0) < trayCap(coop)) {
+            coop.tray = (coop.tray || 0) + 1;
+            state.stats.laid += 1;
+            return;
+        }
+        world.events.push({ type: 'trayFull', coop: nest.coop });
+    }
     const egg = {
         x: Math.round(hen.x + (nest ? rand(-8, 8) : 0)),
         y: Math.round(nest ? hen.y + rand(4, 9) : hen.y),

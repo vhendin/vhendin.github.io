@@ -4,9 +4,9 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
-    addonCost, areaDef, basketCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, hasArea, henCost, housedHens, housing,
+    addonCost, areaDef, basketCap, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, hasArea, henCost, housedHens, housing,
     fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost,
 } from './state.js';
 
@@ -196,6 +196,13 @@ export function createUI(root, state, sprites, actions) {
             buy: () => actions.buyPerk(perk.id),
         })),
     ]);
+    helperRows.push(shopRow(shop, {
+        ...BELT,
+        meta: () => (state.belt ? 'Carrying every roll-out tray to the basket' : beltBlock(state) || 'For coops with Nidos de rodillo'),
+        price: () => BELT.cost,
+        blocked: () => (state.belt ? '✓ Instalada' : beltBlock(state) ? 'Bloqueado' : ''),
+        buy: actions.buyBelt,
+    }));
     items.push(...helperRows);
 
     // One button per coop, opening its upgrade panel (same as tapping it on the farm).
@@ -419,7 +426,7 @@ export function createUI(root, state, sprites, actions) {
         card.append(el('h3', 'addons-title', 'Add-ons'));
         const addonRows = ADDONS.map((addon) => shopRow(card, {
             ...addon,
-            meta: () => (coop.level < (addon.minLevel || 0) ? 'Needs walls: upgrade to a Gallinerito first' : ''),
+            meta: () => (coop.level < (addon.minLevel || 0) ? `Needs a better coop: upgrade to a ${COOP_LEVELS[addon.minLevel].name} first` : ''),
             price: () => addonCost(coop, addon),
             blocked: () => (coop.addons.includes(addon.id) ? '✓ Tiene' : coop.level < (addon.minLevel || 0) ? 'Bloqueado' : ''),
             buy: () => actions.buyAddon(i, addon.id),
@@ -448,7 +455,8 @@ export function createUI(root, state, sprites, actions) {
                 }
                 setText(title, `${level.name} · nivel ${coop.level + 1}`);
                 const living = housing(state).filter((h) => h === i).length;
-                setText(info, `${living}/${level.cap} hens · laying ×${coopRest(coop).toFixed(2).replace('.', ',')}`);
+                const tray = trayCap(coop) ? ` · tray ${coop.tray || 0}/${trayCap(coop)}` : '';
+                setText(info, `${living}/${level.cap} hens · laying ×${coopRest(coop).toFixed(2).replace('.', ',')}${tray}`);
                 const next = COOP_LEVELS[coop.level + 1];
                 setText(upgradeName, next ? `Mejorar: ${next.name}` : 'Fully upgraded');
                 setText(upgradeDesc, next
@@ -480,6 +488,7 @@ export function createUI(root, state, sprites, actions) {
         area: areaRow.row,
         coops: coopList,
         sobrino: helperRows[0].row,
+        belt: helperRows[helperRows.length - 1].row,
         tienda: channelRows[0].row,
         sell: sellBtn,
         speed: speedBtn,
