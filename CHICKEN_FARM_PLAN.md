@@ -57,7 +57,7 @@ The mood board is a **style** reference only, not a feature spec.
 | 4 | Conveyor belts | **"Rapidito"** delivery app (parody) | Climate control, vitamins |
 | 5 | Drone fleet | Export ("to the gringos") | Genetic lab: **Gallina de Oro** |
 
-Every purchasable thing follows the classic idle formula `cost = base × growth^owned` (growth ≈ 1.07–1.15).
+Every purchasable thing follows the classic idle formula `cost = base × growth^owned` (growth ≈ 1.07–1.15). Hens are the exception: a farm holds hundreds and each lays the same, so they use a polynomial `base × (1 + owned/10)^1.5`.
 Milestones (e.g. 10/25/50/100 owned) double output of that thing.
 
 ### Coop upgrades (a main money sink)
@@ -230,7 +230,8 @@ docs/CHICKEN-FARM.md
 - [x] Automation tier 1–2: el sobrino (phone breaks, perks incl. selling at the gate), Recogetrón 3000
 - [ ] Automation: conveyor belts, more workers
 - [x] Sales channels (tienda fiado, chiva to the plaza, supermarket contract with a minimum and a penalty) — batch buyers that pay more per egg, each can be paused
-- [ ] Rebalance the hen price curve: at ~35 hens a hen costs ~290k and pays back in hours (pacing sim stalls mid-game)
+- [x] Rebalance the hen price curve: polynomial instead of ×1.15 per hen (hen #35: 22k instead of 290k; pacing sim at 120 min: 81 hens instead of 36)
+- [x] Game speed button (×1/×2/×4) for the slow start; eggs on the ground go bad after 60 game seconds, so speeding up costs eggs unless you (or helpers) keep up
 - [ ] Egg spoilage in the basket (and the chucha raiding the storeroom)
 - [x] Coops / rest multiplier: hens only lay with a seat in a coop; seatless hens eat and wander until a seat opens
 - [x] Coop levels 1–5 (sprite per level) + per-coop add-ons (coop panel; defence add-ons come with Phase 3)
@@ -256,6 +257,9 @@ docs/CHICKEN-FARM.md
 - [ ] Seasonal events
 - [ ] Balancing pass with debug sim
 - [x] Slow down early progression (first pass): lay every 12 s, egg 300 COP, cheaper early hens/coops; first coop upgrade ≈ 13 min, Gallinero ≈ 29 min in the pacing sim
+- [x] Speed the start back up after phone testing (it felt like watching paint dry): lay every 4 s, neighbour every 20–40 s, Canasta 50 / Huacal 150, sobrino 6.000. Pacing sim: sobrino ≈ 3,5 min, Gallinero ≈ 13 min, chiva ≈ 23 min
+- [ ] Let hens share a full coop instead of waiting for a seat (phone test: 4 hens in one box nest felt fine). Overcrowded coops lay a bit slower rather than seatless hens laying nothing; update the homeless warning, the 🐔 hens/seats stat and the shop text to match
+- [ ] Feed doesn't scale: at ~80 hens a 50-ración sack lasts ~7 s. Needs bigger sacks, a silo or a helper who refills it
 - [x] No-feed deadlock: hens forage at 25% speed with no feed, so a broke farm can always recover
 
 ---

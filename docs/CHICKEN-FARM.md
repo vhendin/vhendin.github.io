@@ -21,19 +21,20 @@ npx http-serve -p 3002 -c-1
 
 ## How it plays
 
-- Hens only lay with a **seat in a coop**. Every hen eats one *ración* of feed every 12 s, laying or not; with no feed they scratch for bugs and lay at a quarter of the speed (so the farm can never get stuck).
+- Hens only lay with a **seat in a coop**: one egg every 4 s at laying ×1 (coop level and add-ons raise it). Every hen eats one *ración* of feed every 12 s, laying or not; with no feed they scratch for bugs and lay at a quarter of the speed (so the farm can never get stuck).
 - Hens without a seat just eat and wander. Seats fill in hen order, so they move in as soon as a coop is built or upgraded. The top bar shows 🐔 hens/seats (red when hens outnumber seats).
 - **Coops** stand in fixed slots (3 small in La Casa, 3 big in El Gallinero) and level up: Nido de cajón (2 seats) → Gallinerito (6) → Gallinero de teja (12) → Galpón (30, big slots only) → Galpón moderno (80). Each level lays faster. From level 2, hens go inside to lay and the egg rolls out of the door.
 - Tap a coop (or its button in the shop) to open its panel: upgrade it, or buy add-ons (wood shavings, perches, light bulb, vallenato radio, Virgen del Carmen sticker for golden eggs, a little flag on the roof).
-- Tap eggs to put them in the basket (golden eggs, 1%, count as 25). The yard holds at most 40 eggs; then laying stops.
-- **The basket has a size**: Canasta (30) → Huacal (100) → Cuarto de huevos (400) → Cuarto frío (2.000), bought in the shop. When it's full, eggs stay on the ground. The top bar shows 🥚 eggs/room.
-- **Selling**: a neighbour walks up the road to the gate every 45–90 s and waits 40 s. Only then can you sell (300 pesos an egg). She wants a handful (6–12) plus about what the flock lays between two visits, so she keeps up as the farm grows, but the button can't be spammed. If she leaves with nothing, David hears about it. The sell button shows who's there, how many they want and the countdown.
+- Tap eggs to put them in the basket (golden eggs, 1%, count as 25). The yard holds at most 40 eggs; then laying stops. Eggs on the ground go bad after 60 game seconds (they blink for the last 10, then vanish with a 💨).
+- **The basket has a size**: Canasta (50) → Huacal (150) → Cuarto de huevos (400) → Cuarto frío (2.000), bought in the shop. When it's full, eggs stay on the ground. The top bar shows 🥚 eggs/room.
+- **Selling**: a neighbour walks up the road to the gate every 20–40 s and waits 30 s. Only then can you sell (300 pesos an egg). She wants a handful (6–12) plus about what the flock lays between two visits, so she keeps up as the farm grows, but the button can't be spammed. If she leaves with nothing, David hears about it. The sell button shows who's there, how many they want and the countdown.
+- **⏩ Game speed** (bottom-right of the scene): ×1 → ×2 → ×4, saved with the game. Everything runs faster, eggs going bad included, so at ×4 there are only 15 real seconds to pick an egg up. The countdowns on the sell button and in the shop show real time.
 - **Ventas** (sales channels), bought once in the shop, collect from the basket on a timer and pay more per egg. Each has a *Pausar/Activar* button so they don't fight over the eggs, and the neighbour asks only for what the active channels leave over:
   - *Tienda de la esquina* (20.000): 20 eggs every minute at 380, but on *fiado*: Don Chepe pays 1–2 minutes later, and 1 time in 10 never. The shop row shows what he owes.
   - *Chiva a la plaza* (90.000, needs El Gallinero): the painted bus drives along the road every 3 minutes, stops at the gate for 4 s and takes up to 150 eggs at 450, cash.
   - *Contrato con el supermercado* (600.000, needs the Cuarto de huevos): 300 eggs every 4 minutes at 650. Every missing egg costs a 400-peso fine; David warns 30 s ahead if the basket is short.
 - **Ayudantes** (helpers) collect eggs for you:
-  - *El sobrino* (15.000) walks to the nearest egg that fits in the basket, but takes phone breaks. Perks: lunch (+40% speed), *Atender la puerta* (he sells to the neighbour once the basket covers her order, or just before she leaves) and cutting his data plan (half the phone breaks).
+  - *El sobrino* (6.000) walks to the nearest egg that fits in the basket, but takes phone breaks. Perks: lunch (+40% speed), *Atender la puerta* (he sells to the neighbour once the basket covers her order, or just before she leaves) and cutting his data plan (half the phone breaks).
   - *Recogetrón 3000* (400.000, needs El Gallinero): faster, never on his phone. Perk: oil (+50% speed).
 - The farm is wider than the screen: swipe/drag (or arrow keys, trackpad) to pan. Yellow arrows at the edges show eggs out of view; tap one to jump there.
 - Areas unlock left to right: *La Casa* (start), *El Gallinero* (bought in the shop, three big coop slots), *El Potrero* and *El Monte* ("ahorita").
@@ -49,7 +50,7 @@ npx http-serve -p 3002 -c-1
 | `resources/styles/chicken-farm.css` | Cream UI, thick borders, hard shadows, gallery styles |
 | `resources/scripts/chicken-farm/main.js` | Entry point: `?sprites` → gallery; otherwise boot, fixed-step loop (50 ms), tap handling, autosave |
 | `resources/scripts/chicken-farm/data.js` | All balance numbers, shop items, coop levels, add-ons, areas with coop slots, and texts |
-| `resources/scripts/chicken-farm/state.js` | Saved state, save/load, prices (`base × growth^bought`), buy/sell actions, sales channels |
+| `resources/scripts/chicken-farm/state.js` | Saved state, save/load, prices (`base × growth^bought`; hens `base × (1 + bought/10)^1.5`), buy/sell actions, sales channels |
 | `resources/scripts/chicken-farm/world.js` | Runtime farm: hen AI (wander, walk to coop, go inside, lay), feed use, ground eggs, helper AI (fetch eggs, phone breaks), the neighbour's visits, sales channel timers, fiado and the chiva, tap hit tests |
 | `resources/scripts/chicken-farm/scene.js` | Swipeable camera, parallax layers, cached ground, y-sorted drawing, edge arrows, floating text |
 | `resources/scripts/chicken-farm/ui.js` | Top bar, David's portrait dock + speech bubble, sell button, shop, coop panel, intro dialog, number formatting |
