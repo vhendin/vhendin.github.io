@@ -17,7 +17,7 @@ export const AUTOSAVE_MS = 10_000;
  */
 export const OFFLINE = {
     maxHours: 2,
-    reportAfter: 60,
+    reportAfter: 600,
     work: 0.7,
     vacation: 0.3,
     trips: [
