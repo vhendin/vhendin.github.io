@@ -1,0 +1,57 @@
+/*
+ * The Egg Finca — David's tips. Instead of explaining everything up front,
+ * each tip shows once per farm, at the moment it becomes useful. Tips wait
+ * their turn (one at a time, with a pause in between) and point at the thing
+ * they talk about with a short highlight.
+ */
+
+import { TEXT } from './data.js';
+import { channelDef, henCost, nextArea, totalCapacity, upgradeBlock, upgradeCost, workerDef } from './state.js';
+
+const GAP = 8; // seconds of quiet between two tips
+const SPEED_AFTER = 180; // seconds of play before the speed button is suggested
+
+/**
+ * In priority order. `when` decides if the tip is useful right now, `text`
+ * is what David says and `target` names what gets highlighted (see ui.targets).
+ */
+const RULES = [
+    { id: 'firstHen', when: (s) => s.hens === 1 && s.pesos >= henCost(s), target: 'hen' },
+    { id: 'sell', when: (s) => s.buyer.phase === 'here' && s.eggs > 0, text: (s) => TEXT.tips.sell(s.buyer.name), target: 'sell' },
+    { id: 'tapEgg', when: (s) => s.groundEggs.length > 0 && s.stats.collected === 0 },
+    { id: 'homeless', when: (s) => s.hens > totalCapacity(s), target: 'coop', mood: 'worried' },
+    { id: 'feedLow', when: (s) => s.feed > 0 && s.feed < 15, target: 'feed', mood: 'worried' },
+    { id: 'upgrade', when: (s) => s.coops.some((c, i) => !upgradeBlock(s, i) && s.pesos >= upgradeCost(s, i)), target: 'coops' },
+    { id: 'sobrino', when: (s) => !s.workers.includes('sobrino') && s.pesos >= workerDef('sobrino').cost, target: 'sobrino' },
+    { id: 'tienda', when: (s) => !s.channels.tienda && s.pesos >= channelDef('tienda').cost, target: 'tienda' },
+    { id: 'area', when: (s) => nextArea(s) && s.pesos >= nextArea(s).cost / 2, text: (s) => TEXT.tips.area(nextArea(s).name) },
+    { id: 'speed', when: (s, played) => played > SPEED_AFTER && s.speed === 1, target: 'speed' },
+];
+
+/**
+ * Returns `step(dt)`, to call every frame with real seconds. It shows at most
+ * one tip, and only once the welcome is over (`ready()`).
+ */
+export function createTips(state, ui, ready) {
+    let quiet = 0; // the first tip may come right away
+    let played = 0;
+    let showing = null; // { rule, text } of the tip on screen
+    return function step(dt) {
+        if (!ready()) return;
+        played += dt;
+        quiet -= dt;
+        // Done what the tip said (bought the hen, sold the eggs…)? Then it can go.
+        if (showing && !showing.rule.when(state, played)) {
+            ui.unsay(showing.text);
+            showing = null;
+        }
+        if (quiet > 0) return;
+        const rule = RULES.find((r) => !state.tips.includes(r.id) && r.when(state, played));
+        if (!rule) return;
+        state.tips.push(rule.id);
+        showing = { rule, text: rule.text ? rule.text(state) : TEXT.tips[rule.id] };
+        ui.say(showing.text, rule.mood || 'happy', 8000);
+        if (rule.target) ui.highlight(rule.target);
+        quiet = GAP;
+    };
+}

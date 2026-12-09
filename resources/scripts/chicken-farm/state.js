@@ -28,6 +28,7 @@ export function createState() {
         // Sales channels bought, by id: { on, timer } (+ `owed` for the tienda's fiado).
         channels: {},
         seenIntro: false,
+        tips: [], // ids of David's tips already shown (tips.js)
         stats: { laid: 0, collected: 0, sold: 0, earned: 0 },
     };
 }

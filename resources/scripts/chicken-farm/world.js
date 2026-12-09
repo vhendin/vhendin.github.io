@@ -87,7 +87,7 @@ function walkTo(hen, x, y, mode = 'walk') {
 
 /**
  * Advance every hen by dt seconds. Pushes 'egg', 'golden', 'hungry',
- * 'yardFull' and 'homeless' events.
+ * and 'yardFull' events.
  * Every hen eats all the time; only hens with a seat in a coop lay. Hens
  * without one wander until a seat opens (housing() fills seats in hen order).
  */
@@ -165,7 +165,6 @@ export function stepWorld(world, dt) {
     spoilEggs(world, dt);
 
     if (hungry) world.events.push({ type: 'hungry' });
-    if (home.includes(null)) world.events.push({ type: 'homeless' });
     if (full) world.events.push({ type: 'yardFull' });
 
     stepWorkers(world, dt, maxX);

@@ -146,6 +146,17 @@ const egg = [
     '.EEEF.',
     '..FF..',
 ];
+/** A "?" over a hen without a seat in a coop (5×7). */
+const question = [
+    '.WWW.',
+    'WW.WW',
+    '...WW',
+    '..WW.',
+    '..WW.',
+    '.....',
+    '..WW.',
+];
+
 const goldenEgg = egg.map((r) => r.replace(/E/g, 'o').replace(/F/g, 'O').replace(/w/g, 'W'));
 
 /* ---------- nest box (16×9) ---------- */
@@ -592,6 +603,7 @@ export const SPRITES = {
     chick: { outline: true, frames: { idle: chick, hop: chickHop } },
     egg: { outline: true, frames: { idle: egg } },
     goldenEgg: { outline: true, frames: { idle: goldenEgg } },
+    question: { outline: true, frames: { idle: question } },
     nest: { outline: true, frames: { idle: nest } },
     coop: { outline: true, frames: { idle: coop } },
     coopBig: { outline: true, frames: { idle: coopBig } },

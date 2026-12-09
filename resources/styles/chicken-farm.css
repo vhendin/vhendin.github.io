@@ -599,3 +599,14 @@ a {
 .speed.fast {
     background: var(--yellow);
 }
+
+/* A tip points at something: a blinking dashed frame. */
+.tip-glow {
+    outline: 3px dashed var(--red);
+    outline-offset: 3px;
+    animation: tip-blink 0.6s steps(2) infinite;
+}
+
+@keyframes tip-blink {
+    50% { outline-color: var(--yellow); }
+}

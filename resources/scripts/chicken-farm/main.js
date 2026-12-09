@@ -13,6 +13,7 @@ import { createScene } from './scene.js';
 import { buildSprites } from './sprites.js';
 import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
+import { createTips } from './tips.js';
 import { collectEgg, createWorld, eggAt, henAt, stepWorld, syncHens, syncWorkers } from './world.js';
 
 const root = document.getElementById('app');
@@ -32,7 +33,7 @@ function startGame() {
     let resetting = false;
 
     // Warnings fire once, then stay quiet until the problem is fixed.
-    const warned = { hungry: false, yardFull: false, homeless: false, basketFull: false, spoiled: false, speedUp: false };
+    const warned = { hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
     const ui = createUI(root, state, sprites, {
@@ -74,13 +75,11 @@ function startGame() {
         },
         buyCoop() {
             if (!S.buyCoop(state)) return;
-            warned.homeless = false;
             const slot = S.coopSlots(state)[state.coops.length - 1];
             scene.centerOn(slot.x);
         },
         upgradeCoop(i) {
             if (!S.upgradeCoop(state, i)) return;
-            warned.homeless = false;
             const level = COOP_LEVELS[state.coops[i].level];
             ui.say(TEXT.upgraded(level.name, level.cap), 'surprised');
         },
@@ -106,6 +105,7 @@ function startGame() {
     });
 
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
+    const tips = createTips(state, ui, () => state.seenIntro);
 
     /** Tap on the farm: pick up an egg, poke a hen, or ask about a locked area. */
     function onTap(x, y, radius) {
@@ -116,6 +116,7 @@ function startGame() {
                 if (!warned.basketFull) {
                     warned.basketFull = true;
                     ui.say(TEXT.basketFull, 'worried', 6000);
+                    ui.highlight('basket');
                 }
                 return;
             }
@@ -144,10 +145,7 @@ function startGame() {
             if (event.type === 'hungry' && !warned.hungry) {
                 warned.hungry = true;
                 ui.say(TEXT.hungry, 'worried', 7000);
-            }
-            if (event.type === 'homeless' && !warned.homeless) {
-                warned.homeless = true;
-                ui.say(TEXT.homeless, 'worried', 8000);
+                ui.highlight('feed');
             }
             if (event.type === 'collected') {
                 scene.float(`+${event.value}`, event.egg.x, event.egg.y - 10, event.egg.gold ? 'gold' : 'small');
@@ -209,6 +207,7 @@ function startGame() {
         }
         handleEvents();
         scene.draw(now, dt / 1000);
+        tips(dt / 1000);
         ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap });
         requestAnimationFrame(frame);
     }

@@ -229,12 +229,22 @@ export const AREAS = [
 
 export const TEXT = {
     intro: [
-        '¡Quiubo, parce! I\'m David. This is my finca.',
-        'One hen, one box nest with a free seat, and just enough pesos for a second hen. Buy her a friend in the shop below.',
-        'Then tap the eggs to pick them up and sell them at the gate.',
-        'Swipe the farm to look around. Buy hens, build coops (tap one to upgrade it) and keep the feed sack full.',
+        '¡Quiubo, parce! I\'m David, and this is my finca.',
+        'One hen, one box nest, and just enough pesos for a second hen. Let\'s buy her a friend. I\'ll tell you the rest as we go.',
     ],
-    homeless: 'Parce, some hens have no seat in a coop. They eat, they wander, they don\'t lay. Build or upgrade a coop and they\'ll move in.',
+    // Tips, each shown once per farm when it becomes useful (rules in tips.js).
+    tips: {
+        firstHen: 'Buy a second hen: "Gallina criolla", in the shop below. She\'s lonely.',
+        tapEgg: 'An egg! Tap it to put it in the basket. Eggs left on the ground go bad after a minute.',
+        sell: (name) => `${name} is at the gate. Tap the red button to sell her eggs, before she leaves!`,
+        homeless: 'Parce, the hens with a ? over their heads have no seat in a coop. They eat and wander but don\'t lay. A box nest has 2 seats: build another coop, or upgrade one.',
+        upgrade: 'We can afford a coop upgrade! Tap a coop on the farm (or its button in the shop) to see what it can become.',
+        feedLow: 'The feed sack is almost empty. Without concentrado the hens scratch for bugs and barely lay. Buy a bulto in the shop.',
+        sobrino: 'We can pay my sobrino to pick up eggs now. "El sobrino", in the shop under Ayudantes. Don\'t expect miracles.',
+        area: (name) => `${name} is for sale, to the right of the farm. Swipe the farm to have a look.`,
+        tienda: 'Don Chepe\'s tienda would buy our eggs every minute, at a better price. Look under Ventas in the shop.',
+        speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
+    },
     hungry: '¡Juemadre! The concentrado ran out. The hens are scratching for bugs and barely laying. Buy a sack!',
     spoiled: 'An egg went bad in the sun, parce. Eggs on the ground last a minute, and when time runs faster they go bad faster. Pick them up!',
     speedUp: '¡Hágale, más rápido! Hens lay faster, buyers come faster… and eggs on the ground go bad faster too.',

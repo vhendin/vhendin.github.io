@@ -143,7 +143,7 @@ export function createUI(root, state, sprites, actions) {
 
     // Sales channels: buy once, then pause/resume with the same button.
     shop.append(el('h2', 'shop-sub', 'Ventas'));
-    items.push(...CHANNELS.map((def) => shopRow(shop, {
+    const channelRows = CHANNELS.map((def) => shopRow(shop, {
         ...def,
         meta: () => {
             const channel = state.channels[def.id];
@@ -158,7 +158,8 @@ export function createUI(root, state, sprites, actions) {
         blocked: () => (!state.channels[def.id] && channelBlock(state, def) ? 'Bloqueado' : ''),
         label: () => (state.channels[def.id] ? (state.channels[def.id].on ? 'Pausar' : 'Activar') : ''),
         buy: () => (state.channels[def.id] ? actions.toggleChannel(def.id) : actions.buyChannel(def.id)),
-    })));
+    }));
+    items.push(...channelRows);
 
     // Helpers: hire workers, then buy their perks (perk rows appear once the worker is hired).
     shop.append(el('h2', 'shop-sub', 'Ayudantes'));
@@ -245,6 +246,11 @@ export function createUI(root, state, sprites, actions) {
         bubble.textContent = text;
         bubble.hidden = false;
         message = { mood, until: performance.now() + ms };
+    }
+
+    /** Close the bubble if it still says `text` (and not something newer). */
+    function unsay(text) {
+        if (!bubble.hidden && bubble.textContent === text) hideBubble();
     }
 
     function hideBubble() {
@@ -447,6 +453,34 @@ export function createUI(root, state, sprites, actions) {
         close.focus();
     }
 
+    /* ---------- highlights: a tip points at the thing it talks about ---------- */
+
+    const [henRow, coopRow, feedRow, basketRow, areaRow] = items;
+    const targets = {
+        hen: henRow.row,
+        coop: coopRow.row,
+        feed: feedRow.row,
+        basket: basketRow.row,
+        area: areaRow.row,
+        coops: coopList,
+        sobrino: helperRows[0].row,
+        tienda: channelRows[0].row,
+        sell: sellBtn,
+        speed: speedBtn,
+    };
+
+    /** Blink a dashed frame around a target for a few seconds (or until it's tapped). */
+    function highlight(name) {
+        const node = targets[name];
+        if (!node) return;
+        node.classList.remove('tip-glow');
+        void node.offsetWidth; // restart the animation
+        node.classList.add('tip-glow');
+        const off = () => node.classList.remove('tip-glow');
+        setTimeout(off, 8000);
+        node.addEventListener('click', off, { once: true });
+    }
+
     /* ---------- intro dialog (first visit) ---------- */
 
     function intro(onDone) {
@@ -474,5 +508,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, intro, openCoop };
+    return { sceneHost, update, say, unsay, intro, openCoop, highlight };
 }
