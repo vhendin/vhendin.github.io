@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips are in); helper scaling, basket spoilage and the hen lifecycle remain. Work happens straight on `master`.
+> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips are in); basket spoilage and the hen lifecycle remain. Work happens straight on `master`.
 
 ---
 
@@ -238,7 +238,8 @@ docs/CHICKEN-FARM.md
 - [x] Neighbour as a visiting buyer with limited demand (no spammable sell button)
 - [x] Basket capacity + basket upgrades (Canasta → Huacal → Cuarto de huevos → Cuarto frío)
 - [x] Automation tier 1–2: el sobrino (phone breaks, perks incl. selling at the gate), Recogetrón 3000
-- [ ] Automation: conveyor belts, more workers
+- [x] Automation: roll-out trays (Nidos de rodillo add-on from coop level 3; tap a coop to empty it, helpers take a whole tray) and the Banda transportadora (empties every tray into the basket)
+- [ ] Automation: more workers (hire several sobrinos?)
 - [x] Sales channels (tienda fiado, chiva to the plaza, supermarket contract with a minimum and a penalty) — batch buyers that pay more per egg, each can be paused
 - [x] Rebalance the hen price curve: polynomial instead of ×1.15 per hen (hen #35: 22k instead of 290k; pacing sim at 120 min: 81 hens instead of 36)
 - [x] Game speed button (×1/×2/×4) for the slow start; eggs on the ground go bad after 60 game seconds, so speeding up costs eggs unless you (or helpers) keep up
@@ -248,7 +249,8 @@ docs/CHICKEN-FARM.md
 - [x] Feed eaten over time by every hen (not per egg)
 - [ ] Hen lifecycle, sancocho
 - [x] Offline progress: closed or background tab caught up on return (max 2 h); only helpers collect and only automated sales sell, so uncollected eggs go bad. Time away is David's vacation: helpers slack (70%) and he spends 30% of the earnings on the trip, so away ≈ half of being there; he tells you about the trip when he's back. Later: longer caps as a money sink, threats while away (Phase 3)
-- [ ] Helpers don't scale: at 80 hens the flock lays ~22 eggs/s, but the sobrino picks up ~1/s and the robot ~2/s, so most eggs go bad unless the player taps. Shows hard in offline progress (and the supermarket fines pile up). Needs more workers, conveyor belts, or a collector that scales with the coops
+- [x] Helpers don't scale: walking egg to egg they pick up ~1–2 eggs/s while 80 hens lay ~12/s. Fixed with roll-out trays + the belt (sim at 80 hens: sobrino + trays ≈ 5–6/s, both helpers + trays or the belt: everything)
+- [x] Honest egg rate: the eggs/s stat now counts the walk to the nest and the sit (it showed ~2× the real rate, which also inflated offline progress); the neighbour's `spread` went 1 → 2 to keep her demand where it was. Pacing sim: Gallinero ≈ 13 min, trays from ≈ 26 min, belt ≈ 72 min, 108 hens at 60 min (late game is now quicker: tune in the balancing pass)
 
 ### Phase 3 — Threats
 - [ ] Event system with warnings
