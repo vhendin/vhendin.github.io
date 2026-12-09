@@ -1,0 +1,133 @@
+/*
+ * The Egg Finca — offline progress. Time away from the farm (a closed tab,
+ * or a tab in the background where the game loop doesn't run) is caught up
+ * in one go when the player comes back.
+ *
+ * It's a coarse simulation of the saved state in 1 s steps, with no hens or
+ * workers walking about: hens lay at their usual rate, only helpers pick up
+ * eggs (at their measured pick rate), and only the automated sales happen
+ * (the sales channels, and the sobrino at the gate if he has the perk).
+ * Eggs nobody picks up go bad. Feed, the feed order, fiado and the
+ * supermarket's fines follow the same rules as in the live game.
+ *
+ * An absence longer than OFFLINE.reportAfter is David's vacation: the
+ * helpers slack (OFFLINE.work) and he spends part of the earnings on the
+ * trip (OFFLINE.vacation), so being there always pays better than being away.
+ */
+
+import { CHANNELS, EGG, HEN, NEIGHBOUR, OFFLINE, WORKERS } from './data.js';
+import {
+    basketCap, buyerWants, deliverFeed, eggsPerSecond, feedPerSecond, sellToBuyer, sellToChannel, workerDef, workerStats,
+} from './state.js';
+
+/** Eggs per second the hired helpers pick up, phone breaks and perks included. */
+export function pickRate(state) {
+    return state.workers.reduce((sum, id) => {
+        const def = workerDef(id);
+        const stats = workerStats(state, id);
+        // Faster walking helps less than it sounds: picking an egg up takes as long as ever.
+        const speed = 1 + (stats.speed / def.speed - 1) / 2;
+        let working = 1;
+        if (def.phone) {
+            const work = (def.work[0] + def.work[1]) / 2;
+            working = work / (work + ((def.phone[0] + def.phone[1]) / 2) * stats.phone);
+        }
+        return sum + def.pickRate * speed * working;
+    }, 0);
+}
+
+/** Seconds between two visits of the neighbour: the wait, the walk both ways and her stay. */
+const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gateX) / NEIGHBOUR.walkSpeed;
+
+/**
+ * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry }
+ * (`away` is the real absence, `seconds` the part that was simulated).
+ */
+export function catchUp(state, seconds) {
+    const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
+    const vacation = seconds >= OFFLINE.reportAfter;
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false };
+    if (total < 1) return report;
+    const earnedBefore = state.stats.earned;
+    const soldBefore = state.stats.sold;
+
+    // Eggs already lying in the yard: whatever isn't picked up in time goes bad.
+    for (const egg of state.groundEggs) egg.age = (egg.age || 0) + total;
+    report.spoiled += state.groundEggs.filter((egg) => egg.age >= EGG.spoilAfter).length;
+    state.groundEggs = state.groundEggs.filter((egg) => egg.age < EGG.spoilAfter);
+
+    const laying = eggsPerSecond(state);
+    const picking = pickRate(state);
+    const work = vacation ? OFFLINE.work : 1;
+    const gateSeller = state.workers.some((id) => workerStats(state, id).sells);
+    let laid = 0; // fractional eggs carry over between steps
+    let picked = 0;
+    let visit = VISIT;
+
+    for (let t = 0; t < total; t++) {
+        // Feed, with the agropecuaria's deliveries.
+        state.feed = Math.max(0, state.feed - feedPerSecond(state));
+        deliverFeed(state);
+        if (state.feed <= 0) report.hungry = true;
+
+        laid += laying * (state.feed > 0 ? 1 : HEN.forageRate);
+        const newEggs = Math.floor(laid);
+        laid -= newEggs;
+        report.laid += newEggs;
+
+        // Helpers pick up what they can (less while David is away), while there's room in the basket; the rest goes bad.
+        picked = Math.min(picked + picking * work, newEggs * work + 1);
+        const take = Math.min(Math.floor(picked), newEggs, basketCap(state) - state.eggs);
+        picked -= take;
+        state.eggs += take;
+        report.collected += take;
+        report.spoiled += newEggs - take;
+
+        // The sobrino sells to the neighbour when she comes by.
+        if (gateSeller && --visit <= 0) {
+            visit = VISIT;
+            state.buyer.phase = 'here';
+            state.buyer.want = buyerWants(state);
+            sellToBuyer(state);
+        }
+
+        stepChannels(state, report);
+    }
+
+    state.buyer.phase = 'away';
+    state.buyer.timer = Math.min(state.buyer.timer, NEIGHBOUR.every[0]);
+    state.buyer.x = -12;
+    state.stats.laid += report.laid;
+    report.sold = state.stats.sold - soldBefore;
+    report.earned = state.stats.earned - earnedBefore;
+    if (vacation) {
+        report.spent = Math.min(state.pesos, Math.round((report.earned * OFFLINE.vacation) / 100) * 100);
+        state.pesos -= report.spent;
+    }
+    return report;
+}
+
+/** One second of the sales channels: pickups when due, and fiado coming due. */
+function stepChannels(state, report) {
+    for (const def of CHANNELS) {
+        const channel = state.channels[def.id];
+        if (!channel) continue;
+        if (channel.owed) {
+            for (const debt of channel.owed) {
+                debt.timer -= 1;
+                if (debt.timer <= 0 && !debt.bad) {
+                    state.pesos += debt.pesos;
+                    state.stats.earned += debt.pesos;
+                }
+            }
+            channel.owed = channel.owed.filter((debt) => debt.timer > 0);
+        }
+        if (!channel.on) continue;
+        channel.timer -= 1;
+        if (channel.timer <= 0) {
+            channel.timer += def.every;
+            report.fines += sellToChannel(state, def.id).fine;
+        }
+    }
+}

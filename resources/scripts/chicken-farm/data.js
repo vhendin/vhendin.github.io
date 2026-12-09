@@ -9,6 +9,28 @@ export const SAVE_KEY = 'egg-finca-save-v1';
 export const AUTOSAVE_MS = 10_000;
 
 /**
+ * Offline progress: time away (closed tab or a tab in the background) is
+ * caught up when you come back, up to `maxHours`. An absence longer than
+ * `reportAfter` seconds is David's vacation: without him the helpers pick up
+ * only `work` × the eggs they would, he spends `vacation` × what the farm earned on the
+ * trip, and he tells you about it when he's back. Shorter absences run as live.
+ */
+export const OFFLINE = {
+    maxHours: 2,
+    reportAfter: 60,
+    work: 0.7,
+    vacation: 0.3,
+    trips: [
+        'Melgar, the whole family in one car',
+        'Cartagena, and all I got was a sunburn',
+        'San Andrés, all inclusive (the aguardiente wasn\'t)',
+        'the Eje Cafetero, talking about eggs',
+        'Santa Marta, on a boat that sold me a necklace',
+        'Cali, where I learned I can\'t dance salsa',
+    ],
+};
+
+/**
  * A fresh farm: one hen in a box nest with a free seat, a little feed, and
  * exactly the price of a second hen — so the first thing to do is buy one.
  */
@@ -160,6 +182,7 @@ export const WORKERS = [
         desc: 'Your nephew. Picks up eggs for a few pesos. Says he\'s coming "ahorita". Spends a lot of time on his phone.',
         cost: 6_000,
         speed: 14, // px per second
+        pickRate: 1.43, // eggs per second while working, with eggs everywhere (measured; used for offline progress)
         work: [12, 25],
         phone: [6, 14],
         sprite: 'sobrino',
@@ -170,6 +193,7 @@ export const WORKERS = [
         desc: 'A rusty egg-picking robot from a cousin in Bogotá. Never on his phone. Only caught fire once.',
         cost: 400_000,
         speed: 24,
+        pickRate: 1.83,
         sprite: 'robot',
         needsArea: 'gallinero',
     },
@@ -263,6 +287,14 @@ export const TEXT = {
     },
     feedOrderOpen: 'The agropecuaria will send feed when we run low. The delivery boy wants a tip. Of course he does.',
     feedDelivered: ['🛵 concentrado!', '🛵 ¡domicilio!', '🛵 pa\' las gallinas'],
+    // "While you were away": `r` is the report from offline.js, already formatted.
+    away: (r) => [
+        `¡Volví, parce! ${r.time} in ${r.trip}${r.capped ? ` (the farm stopped after ${r.ran}: everybody slept)` : ''}.`,
+        `Without me: ${r.laid} eggs laid, ${r.collected || 'none'} picked up, ${r.sold || 'none'} sold${r.sold ? ` for ${r.earned}` : ''}.`,
+        r.spent ? `The trip cost ${r.spent}. Worth it.` : '',
+        r.fines ? `The supermercado fined us ${r.fines}.` : '',
+        [r.spoiled ? `${r.spoiled} eggs went bad` : '', r.hungry ? 'the feed ran out' : ''].filter(Boolean).join(', and ').replace(/^./, (c) => c.toUpperCase()) + (r.spoiled || r.hungry ? '.' : ''),
+    ].filter(Boolean).join(' '),
     hungry: '¡Juemadre! The concentrado ran out. The hens are scratching for bugs and barely laying. Buy a sack!',
     spoiled: 'An egg went bad in the sun, parce. Eggs on the ground last a minute, and when time runs faster they go bad faster. Pick them up!',
     speedUp: '¡Hágale, más rápido! Hens lay faster, buyers come faster… and eggs on the ground go bad faster too.',

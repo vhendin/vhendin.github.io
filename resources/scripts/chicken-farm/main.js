@@ -4,10 +4,11 @@
  * Otherwise the game boots: load the save,
  * build the UI and scene, then run a fixed-step simulation (TICK_MS) with
  * rendering on every animation frame. Autosaves on a timer and when the tab
- * is hidden or closed.
+ * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, NEIGHBOUR, TEXT, TICK_MS } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, NEIGHBOUR, OFFLINE, TEXT, TICK_MS } from './data.js';
+import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
 import { createScene } from './scene.js';
 import { buildSprites } from './sprites.js';
@@ -27,8 +28,18 @@ if (params.has('sprites')) {
     startGame();
 }
 
+/** "2 h 13 min", "5 min", "40 s". */
+function formatDuration(seconds) {
+    const h = Math.floor(seconds / 3600);
+    const m = Math.floor((seconds % 3600) / 60);
+    if (h) return m ? `${h} h ${m} min` : `${h} h`;
+    return m ? `${m} min` : `${Math.round(seconds)} s`;
+}
+
 function startGame() {
     const state = S.load();
+    // Time since the last save (a closed tab) is caught up before the farm is built.
+    const away = state.savedAt ? catchUp(state, (Date.now() - state.savedAt) / 1000) : null;
     const world = createWorld(state);
     let resetting = false;
 
@@ -206,7 +217,7 @@ function startGame() {
     let last = performance.now();
     let acc = 0;
     function frame(now) {
-        // Cap the catch-up so a background tab doesn't fast-forward (offline progress is Phase 2).
+        // Cap the frame time: a hidden tab is caught up by offline.js instead, on return.
         // The ⏩ speed runs more simulation steps per real millisecond.
         const dt = Math.min(Math.max(0, now - last), 1000);
         last = now;
@@ -227,8 +238,43 @@ function startGame() {
 
     const persist = () => { if (!resetting) S.save(state); };
     setInterval(persist, AUTOSAVE_MS);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) persist(); });
     window.addEventListener('pagehide', persist);
+
+    /** Back from vacation (an absence of more than a moment): David tells what happened. */
+    function reportAway(report) {
+        if (!report?.vacation) return;
+        ui.say(TEXT.away({
+            trip: pick(OFFLINE.trips),
+            time: formatDuration(report.away),
+            ran: formatDuration(report.seconds),
+            capped: report.away > report.seconds + 60,
+            spent: report.spent && formatPesos(report.spent),
+            laid: formatNumber(report.laid),
+            collected: report.collected && formatNumber(report.collected),
+            sold: report.sold && formatNumber(report.sold),
+            earned: formatPesos(report.earned),
+            spoiled: report.spoiled && formatNumber(report.spoiled),
+            fines: report.fines && formatPesos(report.fines),
+            hungry: report.hungry,
+        }), report.hungry || report.fines ? 'worried' : 'happy', 15000);
+        // The report already says the feed ran out: no separate warning on top of it.
+        if (report.hungry) {
+            warned.hungry = true;
+            ui.highlight('feed');
+        }
+    }
+
+    // A background tab doesn't run the game loop: catch up the hidden time on return.
+    let hiddenAt = 0;
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            hiddenAt = Date.now();
+            persist();
+        } else if (hiddenAt) {
+            reportAway(catchUp(state, (Date.now() - hiddenAt) / 1000));
+            hiddenAt = 0;
+        }
+    });
 
     if (params.has('nointro')) state.seenIntro = true;
     if (!state.seenIntro) {
@@ -236,5 +282,7 @@ function startGame() {
             state.seenIntro = true;
             persist();
         });
+    } else {
+        reportAway(away);
     }
 }
