@@ -258,7 +258,9 @@ docs/CHICKEN-FARM.md
 - [ ] Balancing pass with debug sim
 - [x] Slow down early progression (first pass): lay every 12 s, egg 300 COP, cheaper early hens/coops; first coop upgrade ≈ 13 min, Gallinero ≈ 29 min in the pacing sim
 - [x] Speed the start back up after phone testing (it felt like watching paint dry): lay every 4 s, neighbour every 20–40 s, Canasta 50 / Huacal 150, sobrino 6.000. Pacing sim: sobrino ≈ 3,5 min, Gallinero ≈ 13 min, chiva ≈ 23 min
-- [ ] Let hens share a full coop instead of waiting for a seat (phone test: 4 hens in one box nest felt fine). Overcrowded coops lay a bit slower rather than seatless hens laying nothing; update the homeless warning, the 🐔 hens/seats stat and the shop text to match
+- [x] Tips instead of a long intro: a short welcome, then one tip at a time when it becomes useful (once per farm), with a highlight on what it's about
+- [x] Make the seat limit visible: a "?" over hens without a seat, plus a tip the first time it happens (phone test: 4 hens in one box looked fine, but 2 of them weren't laying)
+- [ ] Maybe: hens queue at a full coop (longer time on the nest, a visible line) instead of seatless hens. Decide after playing with the "?" markers
 - [ ] Feed doesn't scale: at ~80 hens a 50-ración sack lasts ~7 s. Needs bigger sacks, a silo or a helper who refills it
 - [x] No-feed deadlock: hens forage at 25% speed with no feed, so a broke farm can always recover
 

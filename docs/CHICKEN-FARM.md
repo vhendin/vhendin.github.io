@@ -39,6 +39,8 @@ npx http-serve -p 3002 -c-1
 - The farm is wider than the screen: swipe/drag (or arrow keys, trackpad) to pan. Yellow arrows at the edges show eggs out of view; tap one to jump there.
 - Areas unlock left to right: *La Casa* (start), *El Gallinero* (bought in the shop, three big coop slots), *El Potrero* and *El Monte* ("ahorita").
 - **David** is not in the yard: his portrait sits in the sky corner and shows his mood (happy, worried when feed runs out or the yard is full, surprised for golden eggs and big buys). He talks in a speech bubble; tap him for a quip.
+- **Tips instead of a tutorial**: the intro is a short welcome. After that David gives one tip at a time, each once per farm, when it becomes useful: buy a second hen, tap an egg, sell to the neighbour, hens without a seat, low feed, a coop upgrade you can afford, the sobrino, the tienda, the next area and (after 3 minutes) the speed button. At least 8 s pass between tips, a tip closes once you've done what it says, and the shop row, button or coop list it talks about blinks with a dashed frame. Seen tips are saved (`tips`). The feed and basket-full warnings also point at their shop rows.
+- Hens without a seat in a coop have a bobbing **?** over their heads.
 - The neighbour, the chiva and the helpers are drawn in the scene: she and the chiva use the road at the front, the helpers in the yard (📱 floaters show the sobrino's phone breaks).
 - The game autosaves to `localStorage` (`egg-finca-save-v1`) every 10 s and when the tab is hidden. "Start over" in the footer wipes it. No offline progress yet.
 
@@ -53,6 +55,7 @@ npx http-serve -p 3002 -c-1
 | `resources/scripts/chicken-farm/state.js` | Saved state, save/load, prices (`base × growth^bought`; hens `base × (1 + bought/10)^1.5`), buy/sell actions, sales channels |
 | `resources/scripts/chicken-farm/world.js` | Runtime farm: hen AI (wander, walk to coop, go inside, lay), feed use, ground eggs, helper AI (fetch eggs, phone breaks), the neighbour's visits, sales channel timers, fiado and the chiva, tap hit tests |
 | `resources/scripts/chicken-farm/scene.js` | Swipeable camera, parallax layers, cached ground, y-sorted drawing, edge arrows, floating text |
+| `resources/scripts/chicken-farm/tips.js` | David's tips: when each one fires (rules in priority order), one at a time, highlight targets |
 | `resources/scripts/chicken-farm/ui.js` | Top bar, David's portrait dock + speech bubble, sell button, shop, coop panel, intro dialog, number formatting |
 | `resources/scripts/chicken-farm/sprites.js` | Palette and all sprites written as code; outline + pre-render to canvases |
 | `resources/scripts/chicken-farm/render.js` | Canvas helpers (`makeCanvas`, `drawSprite`, `frameAt`), animation loops, gallery + preview scene |
@@ -79,6 +82,7 @@ Current sprites:
 | `hen` | idle, blink, peck, sit | 16×16 |
 | `chick` | idle, hop | 10×9 |
 | `egg`, `goldenEgg` | idle | 8×10 |
+| `question` | idle (over hens without a seat) | 7×9 |
 | `nest` | idle | 18×11 |
 | `coop`, `coopBig` | idle (coop levels 2 and 3) | 32×26, 38×30 |
 | `galpon`, `galponModern` | idle (coop levels 4 and 5) | 74×26, 74×28 |
