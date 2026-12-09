@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips are in); feed scaling, more automation, basket spoilage, hen lifecycle and offline progress remain. Work happens straight on `master`.
+> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips are in); more automation, basket spoilage, hen lifecycle and offline progress remain. Work happens straight on `master`.
 
 ---
 
@@ -271,7 +271,7 @@ docs/CHICKEN-FARM.md
 - [x] Tips instead of a long intro: a short welcome, then one tip at a time when it becomes useful (once per farm), with a highlight on what it's about
 - [x] Make the seat limit visible: a "?" over hens without a seat, plus a tip the first time it happens (phone test: 4 hens in one box looked fine, but 2 of them weren't laying)
 - [ ] Maybe: hens queue at a full coop (longer time on the nest, a visible line) instead of seatless hens. Decide after playing with the "?" markers
-- [ ] Feed doesn't scale: at ~80 hens a 50-ración sack lasts ~7 s. Needs bigger sacks, a silo or a helper who refills it
+- [x] Feed scales with the flock: one tap buys 3 minutes of feed (or what the pesos cover), and the agropecuaria's standing order (30.000, pausable, +10%) delivers when under a minute is left. Pacing sim at 60 min: 80 hens, hungry 0.5% of the time with the order
 - [x] No-feed deadlock: hens forage at 25% speed with no feed, so a broke farm can always recover
 
 ---
