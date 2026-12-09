@@ -196,7 +196,8 @@ const coop = (() => {
 
 /* ---------- David (30×46 → 32×48) ---------- */
 
-function david({ blink = false } = {}) {
+// mood: 'happy' (grin, eyes squint), 'worried' (brows up, frown), 'surprised' (wide eyes, O mouth).
+function david({ blink = false, mood = 'happy' } = {}) {
     const p = paint(30, 46);
     // Face (drawn first so the hair can overlap it).
     p.rect(9, 5, 12, 13, 'p');
@@ -214,8 +215,10 @@ function david({ blink = false } = {}) {
         'dd............ddd.',
         '.d.............dd.',
     ]);
-    // Eyebrows.
-    p.rect(10, 7, 3, 1, 'd').rect(17, 7, 3, 1, 'd');
+    // Eyebrows: worried tilts the inner ends up, surprised raises them.
+    if (mood === 'worried') p.rect(10, 7, 2, 1, 'd').px(12, 6, 'd').px(17, 6, 'd').rect(18, 7, 2, 1, 'd');
+    else if (mood === 'surprised') p.rect(10, 6, 3, 1, 'd').rect(17, 6, 3, 1, 'd');
+    else p.rect(10, 7, 3, 1, 'd').rect(17, 7, 3, 1, 'd');
     // Chunky round tortoiseshell glasses; eyes squint into happy arcs.
     for (const x of [9, 16]) {
         p.blit(x, 8, [
@@ -225,18 +228,21 @@ function david({ blink = false } = {}) {
             '.knk.',
         ]);
         if (blink) p.rect(x + 1, 10, 3, 1, 'k');
-        else p.px(x + 2, 9, 'k').px(x + 1, 10, 'k').px(x + 3, 10, 'k');
+        else if (mood === 'happy') p.px(x + 2, 9, 'k').px(x + 1, 10, 'k').px(x + 3, 10, 'k');
+        else if (mood === 'surprised') p.rect(x + 2, 9, 1, 2, 'k');
+        else p.px(x + 2, 10, 'k');
     }
     p.rect(14, 9, 2, 1, 'k'); // bridge
     p.px(8, 9, 'n').px(21, 9, 'n'); // temples
     p.px(15, 12, 'P'); // nose
     // Light moustache, big toothy grin, stubble.
     p.rect(12, 13, 6, 1, 'P');
-    p.blit(11, 14, [
-        'kWWWWWWk',
-        '.kWWWWk.',
-        '..kkkk..',
-    ]);
+    const mouths = {
+        happy: ['kWWWWWWk', '.kWWWWk.', '..kkkk..'],
+        worried: ['........', '..kkkk..', '.k....k.'],
+        surprised: ['...kk...', '..kRRk..', '...kk...'],
+    };
+    p.blit(11, 14, mouths[mood]);
     p.rect(9, 16, 3, 1, 'P').rect(18, 16, 3, 1, 'P');
     p.rect(10, 17, 10, 1, 'P');
     // Neck.
@@ -271,6 +277,97 @@ function david({ blink = false } = {}) {
     return p.rows();
 }
 
+/* ---------- farmhouse (56×38): whitewash, clay roof, blue door + shutters ---------- */
+
+const house = (() => {
+    const p = paint(56, 38);
+    for (let j = 0; j < 10; j++) {
+        const x0 = 9 - j;
+        for (let i = x0; i < 56 - x0; i++) p.px(i, j, (i + 2 * j) % 4 === 0 ? 'T' : 't');
+    }
+    p.rect(0, 10, 56, 1, 'T'); // eave
+    p.rect(3, 11, 50, 25, 'c');
+    p.rect(3, 11, 50, 1, 'e'); // shadow under eave
+    p.rect(3, 32, 50, 4, 'r'); // red base stripe
+    // Two windows with blue shutters and a flower box.
+    for (const x of [9, 40]) {
+        p.rect(x, 16, 7, 7, 'k');
+        p.rect(x + 3, 16, 1, 7, 'n').rect(x, 19, 7, 1, 'n');
+        p.rect(x - 2, 16, 2, 7, 'b').rect(x + 7, 16, 2, 7, 'b');
+        p.blit(x, 23, ['grgygrg', 'ttttttt']);
+    }
+    // Door with panels and a gold knob.
+    p.rect(23, 18, 10, 18, 'b');
+    p.rect(25, 20, 2, 6, 'B').rect(29, 20, 2, 6, 'B');
+    p.rect(25, 28, 2, 6, 'B').rect(29, 28, 2, 6, 'B');
+    p.px(31, 27, 'o');
+    p.rect(21, 36, 14, 2, 'e'); // doorstep
+    return p.rows();
+})();
+
+/* ---------- signs (12×12): "se vende" (buyable) and wooden (ahorita) ---------- */
+
+const signPost = ['.....nn.....', '.....nn.....', '.....nn.....', '.....nn.....', '.....nn.....'];
+const signForSale = [
+    'llllllllllll',
+    'lWWWWWWWWWWl',
+    'lWrrWrWrrrWl',
+    'lWWWWWWWWWWl',
+    'lWrWrrrWrrWl',
+    'lWWWWWWWWWWl',
+    'llllllllllll',
+    ...signPost,
+];
+const signSoon = signForSale.map((r) => r.replace(/W/g, 'L').replace(/r/g, 'n'));
+
+/* ---------- fence (16×12 tile), bush (14×8), palm (18×40) ---------- */
+
+const fence = [
+    '.nn.............',
+    '.ln.............',
+    '.ln.............',
+    'lLlLLLLLLLLLLLLL',
+    'nnnnnnnnnnnnnnnn',
+    '.ln.............',
+    '.ln.............',
+    '.ln.............',
+    'lLlLLLLLLLLLLLLL',
+    'nnnnnnnnnnnnnnnn',
+    '.ln.............',
+    '.ln.............',
+];
+
+const bush = [
+    '....GGG.GG....',
+    '..GGgggGggGG..',
+    '.GgghggggghgG.',
+    'GgghhgggggggGG',
+    'GggggggghggggG',
+    'GGgggGgggggGGG',
+    '.GGGGGGGGGGGG.',
+    '..GGGG..GGGG..',
+];
+
+const palm = (() => {
+    const p = paint(18, 40);
+    // Slightly curved trunk with ring marks.
+    for (let j = 7; j < 40; j++) {
+        const x = 7 + Math.round(Math.sin(j / 20));
+        p.rect(x, j, 3, 1, j % 3 === 0 ? 'U' : 'u').px(x + 2, j, 'U');
+    }
+    p.blit(0, 0, [
+        '.....GG....GG.....',
+        '...GGggG..GggGG...',
+        '..GggGGggGGgGggG..',
+        '.Gg.G..GggG..G.gG.',
+        'Gg....GgGGgG....gG',
+        'G....Gg.nn.gG....G',
+        '....Gg..nn..gG....',
+        '...G..........G...',
+    ]);
+    return p.rows();
+})();
+
 /* ---------- ground tiles (16×16, no outline) ---------- */
 
 // Deterministic pseudo-random sprinkle so tiles look hand-dithered but stable.
@@ -295,7 +392,21 @@ export const SPRITES = {
     goldenEgg: { outline: true, frames: { idle: goldenEgg } },
     nest: { outline: true, frames: { idle: nest } },
     coop: { outline: true, frames: { idle: coop } },
-    david: { outline: true, frames: { idle: david(), blink: david({ blink: true }) } },
+    david: {
+        outline: true,
+        frames: {
+            idle: david(),
+            blink: david({ blink: true }),
+            worried: david({ mood: 'worried' }),
+            surprised: david({ mood: 'surprised' }),
+        },
+    },
+    house: { outline: true, frames: { idle: house } },
+    signForSale: { outline: true, frames: { idle: signForSale } },
+    signSoon: { outline: true, frames: { idle: signSoon } },
+    bush: { outline: true, frames: { idle: bush } },
+    palm: { outline: true, frames: { idle: palm } },
+    fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },
     dirt: { outline: false, frames: { idle: dirt } },
 };
