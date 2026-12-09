@@ -21,9 +21,18 @@ export function makeCanvas(w, h, scale) {
     return { canvas, ctx };
 }
 
-/** Draw a sprite frame with its feet at (x, y) — bottom-centre anchored. */
-export function drawSprite(ctx, img, x, y) {
-    ctx.drawImage(img, Math.round(x - img.width / 2), Math.round(y - img.height));
+/** Draw a sprite frame with its feet at (x, y) — bottom-centre anchored; `flip` mirrors it. */
+export function drawSprite(ctx, img, x, y, flip = false) {
+    const left = Math.round(x - img.width / 2);
+    const top = Math.round(y - img.height);
+    if (!flip) {
+        ctx.drawImage(img, left, top);
+        return;
+    }
+    ctx.save();
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, -left - img.width, top);
+    ctx.restore();
 }
 
 /** Pick a frame name from a looping list of [frame, durationMs] pairs. */

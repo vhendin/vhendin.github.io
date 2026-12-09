@@ -1,0 +1,313 @@
+/*
+ * The Egg Finca — the farm scene: a wide world seen through a swipeable
+ * camera, with parallax layers (sky → mountains → hills → farm).
+ *
+ * The canvas has a low internal resolution (always SCENE_H tall; as wide as
+ * the screen allows) scaled up by an integer factor. Static parts of the farm
+ * (grass, fence, house, locked areas) are cached in one world-wide canvas and
+ * redrawn only when an area is bought. Text (floaters, labels, edge arrows)
+ * is DOM on top of the canvas so it stays crisp.
+ */
+
+import { AREA_W, AREAS, YARD } from './data.js';
+import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
+import { PALETTE } from './sprites.js';
+import { hasArea, nestSlots } from './state.js';
+import { WORLD_W } from './world.js';
+
+const HORIZON = 70; // y where the farm's grass starts
+const DRAG_THRESHOLD = 6; // css px a pointer must move before a tap becomes a drag
+
+export function createScene(host, sprites, world, { onTap }) {
+    const { state } = world;
+    const wrap = el('div', 'scene');
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const overlay = el('div', 'scene-overlay');
+    const label = el('div', 'scene-label');
+    const edgeL = edgeButton('left');
+    const edgeR = edgeButton('right');
+    overlay.append(label, edgeL, edgeR);
+    wrap.append(canvas, overlay);
+    host.append(wrap);
+
+    let scale = 2;
+    let viewW = 240;
+    let camX = 0;
+    let velocity = 0; // px/s, for drag inertia
+    let target = null; // camera x we're gliding to (edge-arrow taps)
+    let sky = null;
+    let ground = null;
+
+    /* ---------- sizing ---------- */
+
+    function resize() {
+        const cssW = wrap.clientWidth;
+        const maxCssH = Math.max(260, window.innerHeight * 0.55);
+        // Prefer filling the width; drop the scale if the scene would be too tall.
+        scale = Math.max(1, Math.min(Math.ceil(cssW / AREA_W), Math.floor(maxCssH / SCENE_H)));
+        viewW = Math.min(WORLD_W, Math.ceil(cssW / scale));
+        canvas.width = viewW;
+        canvas.height = SCENE_H;
+        canvas.style.width = `${viewW * scale}px`;
+        canvas.style.height = `${SCENE_H * scale}px`;
+        wrap.style.height = `${SCENE_H * scale}px`;
+        ctx.imageSmoothingEnabled = false;
+        sky = buildSky(viewW);
+        clampCamera();
+    }
+
+    function clampCamera() {
+        camX = Math.max(0, Math.min(WORLD_W - viewW, camX));
+    }
+
+    /** Redraw the cached static farm (call after buying an area). */
+    function rebuild() {
+        ground = buildGround(sprites, state);
+    }
+
+    /* ---------- input: drag to pan, tap to act ---------- */
+
+    let drag = null;
+    canvas.addEventListener('pointerdown', (e) => {
+        drag = { id: e.pointerId, startX: e.clientX, startY: e.clientY, startCam: camX, lastX: e.clientX, lastT: e.timeStamp, moved: false };
+        velocity = 0;
+        target = null;
+    });
+    canvas.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dx = e.clientX - drag.startX;
+        if (!drag.moved && Math.abs(dx) > DRAG_THRESHOLD && Math.abs(dx) > Math.abs(e.clientY - drag.startY)) {
+            drag.moved = true;
+            canvas.setPointerCapture(e.pointerId);
+        }
+        if (!drag.moved) return;
+        camX = drag.startCam - dx / scale;
+        clampCamera();
+        const dt = Math.max(1, e.timeStamp - drag.lastT) / 1000;
+        velocity = (-(e.clientX - drag.lastX) / scale) / dt;
+        drag.lastX = e.clientX;
+        drag.lastT = e.timeStamp;
+    });
+    canvas.addEventListener('pointerup', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        if (!drag.moved) {
+            const rect = canvas.getBoundingClientRect();
+            const sx = (e.clientX - rect.left) / scale;
+            const sy = (e.clientY - rect.top) / scale;
+            onTap(camX + sx, sy, 22 / scale);
+            velocity = 0;
+        }
+        drag = null;
+    });
+    canvas.addEventListener('pointercancel', () => { drag = null; });
+    // Trackpads: horizontal scroll pans the farm.
+    canvas.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+        e.preventDefault();
+        camX += e.deltaX / scale;
+        target = null;
+        clampCamera();
+    }, { passive: false });
+    window.addEventListener('keydown', (e) => {
+        if (e.target.closest?.('input, textarea, button')) return;
+        if (e.key === 'ArrowLeft') panBy(-AREA_W / 2);
+        if (e.key === 'ArrowRight') panBy(AREA_W / 2);
+    });
+    window.addEventListener('resize', resize);
+
+    function panBy(dx) {
+        panTo((target ?? camX) + dx);
+    }
+
+    /** Glide the camera so world x is at the left edge (clamped). */
+    function panTo(x) {
+        target = Math.max(0, Math.min(WORLD_W - viewW, x));
+        velocity = 0;
+    }
+
+    /* ---------- edge indicators: eggs out of view ---------- */
+
+    function edgeButton(side) {
+        const btn = el('button', `edge edge-${side}`);
+        btn.type = 'button';
+        btn.addEventListener('click', () => {
+            const eggs = state.groundEggs.filter((egg) => (side === 'left' ? egg.x < camX : egg.x > camX + viewW));
+            if (!eggs.length) return;
+            const nearest = side === 'left' ? Math.max(...eggs.map((e) => e.x)) : Math.min(...eggs.map((e) => e.x));
+            panTo(nearest - viewW / 2);
+        });
+        return btn;
+    }
+
+    function updateOverlay() {
+        let left = 0;
+        let right = 0;
+        for (const egg of state.groundEggs) {
+            if (egg.x < camX + 2) left++;
+            else if (egg.x > camX + viewW - 2) right++;
+        }
+        setEdge(edgeL, left, '◀');
+        setEdge(edgeR, right, '▶');
+        const area = AREAS[Math.min(AREAS.length - 1, Math.floor((camX + viewW / 2) / AREA_W))];
+        const suffix = hasArea(state, area.id) ? '' : area.soon ? ' · ahorita' : ' · se vende';
+        const text = area.name + suffix;
+        if (label.textContent !== text) label.textContent = text;
+    }
+
+    function setEdge(btn, count, arrow) {
+        btn.hidden = count === 0;
+        const text = `${arrow} 🥚 ${count}`;
+        if (btn.textContent !== text) btn.textContent = text;
+        btn.setAttribute('aria-label', `${count} eggs that way`);
+    }
+
+    /* ---------- floating text ---------- */
+
+    /** Rising text at a world position, e.g. "+1" when an egg is picked up. */
+    function float(text, x, y, className = '') {
+        const node = el('div', `floater ${className}`);
+        node.textContent = text;
+        node.style.left = `${(x - camX) * scale}px`;
+        node.style.top = `${y * scale}px`;
+        node.addEventListener('animationend', () => node.remove());
+        overlay.append(node);
+    }
+
+    /* ---------- drawing ---------- */
+
+    function draw(time, dt) {
+        // Camera physics: glide to target, or coast after a flick.
+        if (target !== null) {
+            camX += (target - camX) * Math.min(1, dt * 8);
+            if (Math.abs(target - camX) < 0.5) {
+                camX = target;
+                target = null;
+            }
+        } else if (!drag && Math.abs(velocity) > 1) {
+            camX += velocity * dt;
+            velocity *= Math.exp(-dt * 5);
+        }
+        clampCamera();
+        const cam = Math.round(camX);
+
+        ctx.drawImage(sky, 0, 0);
+        drawMountains(ctx, viewW, cam * 0.1);
+        drawHills(ctx, sprites, viewW, cam * 0.35);
+        ctx.drawImage(ground, cam, 0, viewW, SCENE_H, 0, 0, viewW, SCENE_H);
+
+        ctx.save();
+        ctx.translate(-cam, 0);
+        for (const [x, y] of nestSlots(state).slice(0, state.nests)) drawSprite(ctx, sprites.nest.idle, x, y);
+
+        // Hens and eggs, sorted by their feet so nearer things overlap farther ones.
+        const things = [];
+        for (const hen of world.hens) {
+            if (hen.x < cam - 16 || hen.x > cam + viewW + 16) continue;
+            let frame = hen.mode === 'sit' ? 'sit' : frameAt(ANIM.hen, time, hen.anim);
+            let bob = 0;
+            if (hen.mode === 'walk' || hen.mode === 'toNest') {
+                frame = 'idle';
+                bob = Math.floor(time / 140 + hen.anim) % 2;
+            }
+            things.push([hen.y, sprites.hen[frame], hen.x, hen.y - bob, hen.flip]);
+        }
+        const now = performance.now();
+        for (const egg of state.groundEggs) {
+            if (egg.x < cam - 8 || egg.x > cam + viewW + 8) continue;
+            const age = now - (egg.born || 0);
+            const hop = age < 350 ? Math.round(Math.sin((age / 350) * Math.PI) * 5) : 0;
+            things.push([egg.y - 0.1, egg.gold ? sprites.goldenEgg.idle : sprites.egg.idle, egg.x, egg.y - hop, false]);
+        }
+        things.sort((a, b) => a[0] - b[0]);
+        for (const [, img, x, y, flip] of things) drawSprite(ctx, img, x, y, flip);
+        ctx.restore();
+
+        updateOverlay();
+    }
+
+    resize();
+    rebuild();
+    return { draw, rebuild, float, panTo, element: wrap };
+}
+
+/* ---------- static layers ---------- */
+
+function el(tag, className) {
+    const node = document.createElement(tag);
+    node.className = className;
+    return node;
+}
+
+/** Sky with a dithered band towards the horizon (screen-fixed). */
+function buildSky(w) {
+    const { canvas, ctx } = makeCanvas(w, SCENE_H, 1);
+    ctx.fillStyle = PALETTE.s;
+    ctx.fillRect(0, 0, w, HORIZON);
+    ctx.fillStyle = '#A6DAEE';
+    for (let y = 40; y < HORIZON; y += 2) {
+        for (let x = (y / 2) % 2; x < w; x += 2) {
+            if (y > 52 || (x + y) % 4 === 0) ctx.fillRect(x, y, 1, 1);
+        }
+    }
+    return canvas;
+}
+
+/** Far snow-capped peaks; `offset` is the parallax-scaled camera x. */
+function drawMountains(ctx, w, offset) {
+    const peaks = [[60, 30, 34], [170, 18, 46], [290, 28, 36], [400, 22, 42]];
+    for (const [px, top, half] of peaks) {
+        const cx = Math.round(px - offset);
+        if (cx + half < 0 || cx - half > w) continue;
+        for (let i = 0; top + i < 64; i++) {
+            const span = Math.round((i / (64 - top)) * half);
+            ctx.fillStyle = i < 7 ? PALETTE.W : '#8FA7B8';
+            ctx.fillRect(cx - span, top + i, span * 2 + 1, 1);
+        }
+    }
+}
+
+/** Rolling green hills with a few palms; `offset` is the parallax-scaled camera x. */
+function drawHills(ctx, sprites, w, offset) {
+    ctx.fillStyle = PALETTE.G;
+    for (let x = 0; x < w; x++) {
+        const hx = x + offset;
+        const top = 58 + Math.round(Math.sin(hx / 22) * 5 + Math.sin(hx / 9) * 2);
+        ctx.fillRect(x, top, 1, HORIZON + 2 - top);
+    }
+    for (const px of [30, 150, 175, 330, 420]) {
+        const x = px - offset;
+        if (x > -20 && x < w + 20) drawSprite(ctx, sprites.palm.idle, x, 66 + Math.round(Math.sin(px / 22) * 3));
+    }
+}
+
+/** The whole farm's static ground: grass, path, fence, house, locked areas. */
+function buildGround(sprites, state) {
+    const { canvas, ctx } = makeCanvas(WORLD_W, SCENE_H, 1);
+    for (let y = HORIZON; y < SCENE_H; y += 16) {
+        for (let x = 0; x < WORLD_W; x += 16) ctx.drawImage(sprites.grass.idle, x, y);
+    }
+    ctx.fillStyle = PALETTE.g;
+    ctx.fillRect(0, HORIZON, WORLD_W, 2);
+    // Dirt road along the front of the farm.
+    for (let x = 0; x < WORLD_W; x += 16) ctx.drawImage(sprites.dirt.idle, 0, 0, 16, 8, x, SCENE_H - 8, 16, 8);
+
+    AREAS.forEach((area, i) => {
+        const x0 = i * AREA_W;
+        if (hasArea(state, area.id)) {
+            // Fence along the back of the yard.
+            for (let x = x0; x < x0 + AREA_W; x += 16) ctx.drawImage(sprites.fence.idle, x, YARD.top - 18);
+            return;
+        }
+        // Locked: overgrown, dimmed, with a sign in the middle.
+        for (const [bx, by] of [[30, 100], [80, 128], [150, 108], [200, 140], [120, 146]]) {
+            drawSprite(ctx, sprites.bush.idle, x0 + bx, by);
+        }
+        ctx.fillStyle = 'rgba(42, 26, 18, 0.28)';
+        ctx.fillRect(x0, HORIZON, AREA_W, SCENE_H - HORIZON);
+        drawSprite(ctx, area.soon ? sprites.signSoon.idle : sprites.signForSale.idle, x0 + AREA_W / 2, 124);
+    });
+
+    drawSprite(ctx, sprites.house.idle, 40, YARD.top - 2);
+    return canvas;
+}
