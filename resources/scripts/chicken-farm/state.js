@@ -226,10 +226,16 @@ export function workerStats(state, id) {
     };
 }
 
+/**
+ * Eggs per second one hen lays in a coop with laying multiplier `rest`: the
+ * laying clock, plus the walk to the nest and the sit (those don't speed up).
+ */
+export const henRate = (rest) => 1 / (HEN.layEvery / rest + HEN.nestTrip + HEN.sitSeconds);
+
 /** Eggs per second for the whole flock, ignoring feed (used for the stats line). Hens without a seat lay nothing. */
 export function eggsPerSecond(state) {
     const rests = state.coops.map(coopRest);
-    return housing(state).reduce((sum, home) => sum + (home < 0 ? 0 : rests[home]), 0) / HEN.layEvery;
+    return housing(state).reduce((sum, home) => sum + (home < 0 ? 0 : henRate(rests[home])), 0);
 }
 
 export const feedPerSecond = (state) => state.hens / HEN.eatEvery;

@@ -56,6 +56,7 @@ export const HEN = {
     eatEvery: 12, // seconds per ración, per hen — laying or not
     forageRate: 0.25, // laying speed with no feed (scratching for bugs)
     sitSeconds: 1.2, // time spent sitting before the egg pops out
+    nestTrip: 1.5, // average seconds walking to the nest (measured), on top of layEvery and sitSeconds
     walkSpeed: 12, // px per second
 };
 
@@ -112,7 +113,7 @@ export const NEIGHBOUR = {
     every: [20, 40], // seconds between visits
     stay: 30, // seconds she waits at the gate
     want: [6, 12],
-    spread: 1,
+    spread: 2,
     walkSpeed: 20, // px per second
     gateX: 66, // where she stands on the road, next to the house
 };
