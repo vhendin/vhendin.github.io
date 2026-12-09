@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 0 done** — all open questions resolved (see bottom).
+> Status: **Phase 1 done** — playable core (see the todo list).
 
 ---
 
@@ -17,7 +17,7 @@ The mood board is a **style** reference only, not a feature spec.
 - **Palette**: Field green `#5A9E4E`, Andean sky `#7CC6E6`, Flag yellow `#F3C33C`, Door blue `#2F6FAE`, Mulera red `#C8323A`, Roof tile `#B8432F`, Straw `#EFE2C0`, Leather `#8A5A2B`, Dark roast `#2A1A12` (+ derived shades). Flag colours on doors, the chiva and UI buttons.
 - **Sprites**: every sprite has a **1px dark-roast outline**. Farmer sprite 32×48, dialog portraits 64×64, hens/items ~16×16.
 - **David**: matched to a photo reference (kept outside the repo): dark voluminous hair swept up into a quiff, light skin with rosy cheeks, chunky dark round tortoiseshell glasses, big toothy grin, light moustache + stubble, small earring on his left ear. No hat by default so the hair shows (an aguadeño hat can be a cosmetic/sunny-day variant). Outfit: white shirt, red-white *mulera*, *carriel*, *alpargatas*.
-- **Portraits**: welcome, pointing, surprised, thinking, proud, worried (+ new ones needed for the dark events, e.g. *scared*, *angry*, *sad*).
+- **Portraits**: David is not a character in the yard (he'd be in the way); he lives in a portrait dock in the sky corner that always shows his mood and opens a speech bubble when he talks. Moods so far: happy, worried, surprised (+ needed for the dark events: *scared*, *angry*, *sad*).
 - **UI**: cream background (`#F3ECDD`-ish), thick dark borders with hard offset shadow, chunky yellow price buttons, big red primary button. Top bar with egg count + pesos (COP). Upgrade list below the farm on phone, to the right on wider screens. Tutorial = dimmed screen + dashed highlight + David dialog box.
 - **Type**: *Pixelify Sans* for titles/numbers/buttons, *IBM Plex Sans* for dialog and descriptions (Google Fonts).
 - **Voice**: warm, friendly, farm humour — which makes the dark events hit harder by contrast.
@@ -217,11 +217,12 @@ docs/CHICKEN-FARM.md
 - [x] Palette + base sprites (hen, chick, eggs, nest, coop, David, ground tiles) + sprite gallery (`?sprites`)
 
 ### Phase 1 — Playable core
-- [ ] Game loop, state, save/load
-- [ ] Swipeable world camera, parallax, edge indicators
-- [ ] Hens lay eggs, click to collect, sell at gate
-- [ ] Shop: buy hens, feed, nests
-- [ ] Number formatting, basic UI layout
+- [x] Game loop, state, save/load
+- [x] Swipeable world camera, parallax, edge indicators
+- [x] Hens lay eggs, click to collect, sell at gate
+- [x] Shop: buy hens, feed, nests (+ buy the Gallinero area)
+- [x] Number formatting, basic UI layout
+- [x] David as a portrait dock (not in the yard) with moods: happy, worried, surprised
 
 ### Phase 2 — Idle depth
 - [ ] Automation tiers (sobrino → robot → belts)
@@ -247,6 +248,7 @@ docs/CHICKEN-FARM.md
 - [ ] Gota a gota loans, DIAN, paro, El Niño
 - [ ] Seasonal events
 - [ ] Balancing pass with debug sim
+- [ ] Slow down early progression: Phase 1 pacing feels too fast (playtest feedback); tune prices/lay rates in `data.js`
 
 ---
 
