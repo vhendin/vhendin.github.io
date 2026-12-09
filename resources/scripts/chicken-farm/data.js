@@ -37,7 +37,7 @@ export const OFFLINE = {
 export const START = { pesos: 2_500, eggs: 0, feed: 40, hens: 1 };
 
 export const EGG = {
-    price: 300, // pesos the neighbour pays per egg (better buyers come later)
+    price: 600, // pesos the neighbour pays per egg (better buyers come later)
     goldChance: 0.01,
     goldValue: 25, // a golden egg counts as this many eggs
     groundCap: 40, // hens stop laying when the yard is this full
@@ -52,12 +52,14 @@ export const EGG = {
 export const SPEEDS = [1, 2, 4];
 
 export const HEN = {
-    layEvery: 4, // seconds between eggs for a seated hen at laying ×1
-    eatEvery: 12, // seconds per ración, per hen — laying or not
+    layEvery: 10, // seconds out foraging between eggs, at laying ×1 (each hen gets ±40%, so they don't move in step)
+    eatEvery: 26, // seconds per ración, per hen — laying or not
     forageRate: 0.25, // laying speed with no feed (scratching for bugs)
     sitSeconds: 1.2, // time spent sitting before the egg pops out
-    nestTrip: 1.5, // average seconds walking to the nest (measured), on top of layEvery and sitSeconds
+    nestTrip: 4.3, // average seconds walking back to the nest from foraging (measured), on top of layEvery and sitSeconds
     walkSpeed: 12, // px per second
+    roam: 90, // how far (px) from her coop a hen forages; spread out, she's harder to guard
+    pause: [1.5, 4], // seconds pecking at each spot before she walks on
 };
 
 /** Shop items. Scaling items cost `base × growth^bought` (hens: a gentler polynomial), rounded up to 100 pesos. */
@@ -80,7 +82,7 @@ export const SHOP = {
     // One tap buys whole sacks: enough for `minutes` of the flock eating (at least one sack).
     feed: {
         name: 'Bultos de concentrado',
-        desc: 'Feed sacks, 50 raciones each: as many as the flock eats in 3 minutes (or as many as you can pay for). Every hen eats one ración every 12 s, laying or not. No feed: hens scratch for bugs and lay at a quarter of the speed.',
+        desc: 'Feed sacks, 50 raciones each: as many as the flock eats in 3 minutes (or as many as you can pay for). Every hen eats one ración every 26 s, laying or not. No feed: hens scratch for bugs and lay at a quarter of the speed.',
         cost: 5_000, // per sack
         amount: 50, // raciones per sack
         minutes: 3,
@@ -134,7 +136,7 @@ export const CHANNELS = [
         cost: 20_000,
         every: 60,
         take: 20,
-        price: 380,
+        price: 750,
         after: [60, 120],
         never: 0.1,
     },
@@ -145,7 +147,7 @@ export const CHANNELS = [
         cost: 90_000,
         every: 180,
         take: 150,
-        price: 450,
+        price: 900,
         needsArea: 'gallinero',
         speed: 40, // px per second
         stopX: 110, // where it stops on the road (centre)
@@ -154,12 +156,12 @@ export const CHANNELS = [
     {
         id: 'super',
         name: 'Contrato con el supermercado',
-        desc: 'A truck every 4 minutes for exactly 300 eggs, at the best price. Short on eggs? They fine you 400 pesos for every missing one.',
+        desc: 'A truck every 4 minutes for exactly 300 eggs, at the best price. Short on eggs? They fine you 800 pesos for every missing one.',
         cost: 600_000,
         every: 240,
         take: 300,
-        price: 650,
-        penalty: 400,
+        price: 1_300,
+        penalty: 800,
         needsBasket: 2,
     },
 ];

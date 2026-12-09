@@ -276,6 +276,7 @@ docs/CHICKEN-FARM.md
 - [x] Make the seat limit visible: a "?" over hens without a seat, plus a tip the first time it happens (phone test: 4 hens in one box looked fine, but 2 of them weren't laying)
 - [ ] Maybe: hens queue at a full coop (longer time on the nest, a visible line) instead of seatless hens. Decide after playing with the "?" markers
 - [x] Feed scales with the flock: one tap buys 3 minutes of feed (or what the pesos cover), and the agropecuaria's standing order (30.000, pausable, +10%) delivers when under a minute is left. Pacing sim at 60 min: 80 hens, hungry 0.5% of the time with the order
+- [x] Playtest fixes: hens forage for 10 s (±40%) up to 90 px from their coop before going back to lay, so they spread out and don't swarm the door in step (~one egg per 15,5 s at ×1, about 2,3× slower). To keep the economy whole: eggs cost double (neighbour 600, tienda 750, chiva 900, super 1.300; fine 800), hens eat every 26 s.
 - [x] No-feed deadlock: hens forage at 25% speed with no feed, so a broke farm can always recover
 
 ---

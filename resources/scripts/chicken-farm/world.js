@@ -58,7 +58,7 @@ export function syncHens(world, fromHouse = false) {
             flip: false,
             mode: 'idle', // idle | walk | toNest | sit (on a box nest / homeless) | inside (a coop)
             timer: rand(0.5, 2),
-            layTimer: rand(1, HEN.layEvery),
+            layTimer: rand(1, HEN.layEvery * 1.4),
             tx: 0,
             ty: 0,
             anim: Math.random() * 3000, // animation offset so hens don't blink in sync
@@ -135,7 +135,7 @@ export function stepWorld(world, dt) {
                     hen.timer = HEN.sitSeconds;
                 } else {
                     hen.mode = 'idle';
-                    hen.timer = rand(1, 3);
+                    hen.timer = rand(...HEN.pause);
                 }
             } else {
                 hen.x += (dx / dist) * speed;
@@ -146,17 +146,17 @@ export function stepWorld(world, dt) {
             hen.timer -= dt;
             if (hen.timer <= 0) {
                 layEgg(world, hen, nest);
-                hen.layTimer = HEN.layEvery * rand(0.8, 1.2);
-                // Step off the nest so the egg is visible.
-                walkTo(hen, clamp(hen.x + rand(-24, 24), 12, maxX), clamp(hen.y + rand(6, 18), YARD.top, YARD.bottom));
+                hen.layTimer = HEN.layEvery * rand(0.6, 1.4);
+                // Off foraging: somewhere out in the yard, so the egg is visible and the flock spreads out.
+                walkTo(hen, clamp(hen.x + rand(-HEN.roam, HEN.roam), 12, maxX), clamp(hen.y + rand(6, 40), YARD.top, YARD.bottom));
             }
         } else {
             hen.timer -= dt;
             if (hen.timer <= 0) {
-                // Wander a short way, staying inside the unlocked farm. Hens with a
-                // seat stay near their coop, so the walk back to lay is short.
-                const x = nest ? nest.x + rand(-36, 36) : hen.x + rand(-50, 50);
-                const y = nest ? nest.y + rand(2, 26) : hen.y + rand(-20, 20);
+                // Forage to a new spot, staying inside the unlocked farm. Hens with a
+                // seat stay within `roam` of their coop; the rest drift anywhere.
+                const x = nest ? nest.x + rand(-HEN.roam, HEN.roam) : hen.x + rand(-50, 50);
+                const y = nest ? nest.y + rand(2, 50) : hen.y + rand(-20, 20);
                 walkTo(hen, clamp(x, 12, maxX), clamp(y, YARD.top, YARD.bottom));
             }
         }
