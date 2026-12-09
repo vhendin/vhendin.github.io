@@ -109,7 +109,7 @@ export function catchUp(state, seconds) {
             visit = VISIT;
             state.buyer.phase = 'here';
             state.buyer.want = buyerWants(state);
-            sellToBuyer(state);
+            holdBack(state, () => sellToBuyer(state));
         }
 
         stepChannels(state, report);
@@ -174,7 +174,22 @@ function stepChannels(state, report) {
         channel.timer -= 1;
         if (channel.timer <= 0) {
             channel.timer += def.every;
-            report.fines += sellToChannel(state, def.id).fine;
+            const sell = () => sellToChannel(state, def.id);
+            report.fines += (def.penalty ? sell() : holdBack(state, sell)).fine;
         }
     }
+}
+
+/**
+ * Run a sale with the supermarket's next order kept out of the basket. Away,
+ * David can't pause the other buyers, so the family keeps the contract's eggs
+ * aside and only sells what's left over.
+ */
+function holdBack(state, sell) {
+    const contract = CHANNELS.find((def) => def.penalty && state.channels[def.id]?.on);
+    const held = contract ? Math.min(state.eggs, contract.take) : 0;
+    state.eggs -= held;
+    const result = sell();
+    state.eggs += held;
+    return result;
 }
