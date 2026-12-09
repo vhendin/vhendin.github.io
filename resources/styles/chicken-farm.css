@@ -98,6 +98,7 @@ a {
     top: 0;
     z-index: 5;
     display: flex;
+    flex-wrap: wrap; /* huge numbers on a narrow phone: a second row, never a too-wide page */
     align-items: center;
     gap: 8px;
     padding: 8px 10px;
@@ -116,6 +117,14 @@ a {
     font-family: var(--font-pixel);
     font-size: 1.05rem;
     white-space: nowrap;
+}
+
+.stat .of {
+    margin-left: -3px; /* sits right after the value, despite the gap */
+    font-size: 0.7rem;
+    opacity: 0.7;
+    align-self: flex-end;
+    margin-bottom: 2px;
 }
 
 .stat .unit {
@@ -482,8 +491,17 @@ a {
     }
 
     .stat {
-        padding: 2px 5px;
-        font-size: 0.95rem;
+        gap: 2px;
+        padding: 2px 4px;
+        font-size: 0.85rem;
+    }
+
+    .stat .icon {
+        font-size: 0.8rem;
+    }
+
+    .stat .unit {
+        display: none; /* the $ already says pesos */
     }
 
     .rate {

@@ -71,7 +71,7 @@ Planned later: `events.js`, `audio.js` (see the plan, section 6).
 
 ## Numbers
 
-Money is Colombian pesos (COP; Colombians also write `$`, so the top bar adds a small "COP" label). Prices are roughly realistic: an egg sells for 600 pesos (≈ 15 US cents), about what a Colombian egg costs. Pesos use Colombian formatting and the Spanish long scale: `12.500`, `2,5 millones`, `1,5 mil millones`, `1 billón` (10¹²).
+Money is Colombian pesos (COP; Colombians also write `$`, so on wider screens the top bar adds a small "COP" label). Prices are roughly realistic: an egg sells for 600 pesos (≈ 15 US cents), about what a Colombian egg costs. Pesos use Colombian formatting and the Spanish long scale: `12.500`, `2,5 millones`, `1,5 mil millones`, `1 billón` (10¹²). The top bar has no room for that on a phone, so it uses a short form from 10.000 up: `123 mil`, `12,3 M`, `1,23 mil M`, `B` for billones (`formatShort`); totals ("/2.000") are printed small after the value, and with truly huge numbers the bar wraps to a second row rather than overflow.
 
 ## Sprites
 

@@ -39,6 +39,19 @@ export function formatNumber(n) {
 
 export const formatPesos = (n) => `$${formatNumber(n)}`;
 
+/** Short scale names for the top bar, where a phone has no room for "mil millones". */
+const SHORT = [[1e21, 'mil T'], [1e18, 'T'], [1e15, 'mil B'], [1e12, 'B'], [1e9, 'mil M'], [1e6, 'M'], [1e3, 'mil']];
+
+/** For the top bar: 9800 → "9.800"; 123_456 → "123 mil"; 12_345_678 → "12,3 M"; 1,2e9 → "1,2 mil M". */
+export function formatShort(n) {
+    n = Math.floor(n);
+    if (Math.abs(n) < 1e4) return formatNumber(n);
+    const [value, name] = SHORT.find(([v]) => Math.abs(n) >= v);
+    const x = n / value;
+    const digits = x < 10 ? 2 : x < 100 ? 1 : 0;
+    return `${(Math.floor(x * 10 ** digits) / 10 ** digits).toString().replace('.', ',')} ${name}`;
+}
+
 /** Game seconds as a real-time countdown at the current game speed: 75 at ×1 → "1:15". */
 function clock(seconds, speed = 1) {
     const t = Math.max(0, Math.ceil(seconds / speed));
@@ -309,12 +322,14 @@ export function createUI(root, state, sprites, actions) {
     function update(time, { worried }) {
         baseMood = worried ? 'worried' : 'happy';
         animateFace(time);
-        setText(pesos, formatPesos(state.pesos));
-        setText(eggs, `${formatNumber(state.eggs)}/${formatNumber(basketCap(state))}`);
+        setText(pesos, `$${formatShort(state.pesos)}`);
+        setText(eggs, formatShort(state.eggs));
+        setText(eggs.of, `/${formatShort(basketCap(state))}`);
         eggs.parentElement.classList.toggle('warn', state.eggs >= basketCap(state));
-        setText(feed, formatNumber(state.feed));
+        setText(feed, formatShort(state.feed));
         feed.parentElement.classList.toggle('warn', state.feed < 10);
-        setText(hens, `${state.hens}/${totalCapacity(state)}`);
+        setText(hens, formatShort(state.hens));
+        setText(hens.of, `/${formatShort(totalCapacity(state))}`);
         hens.parentElement.classList.toggle('warn', housedHens(state) < state.hens);
         setText(rate, `${eggsPerSecond(state).toFixed(2).replace('.', ',')} eggs/s`);
         updateSell();
@@ -351,12 +366,14 @@ export function createUI(root, state, sprites, actions) {
         sellBtn.classList.toggle('ready', here && state.eggs > 0);
     }
 
+    /** A top-bar stat. `value.of` is a small "/total" after the value (empty if unused). */
     function stat(parent, icon, title, unit = '') {
         const box = el('div', 'stat');
         box.title = title;
         box.append(el('span', 'icon', icon));
         const value = el('span', 'value', '0');
-        box.append(value);
+        value.of = el('span', 'of', '');
+        box.append(value, value.of);
         if (unit) box.append(el('span', 'unit', unit));
         parent.append(box);
         return value;
