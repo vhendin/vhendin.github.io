@@ -294,6 +294,31 @@ a {
     color: var(--roast);
 }
 
+.sell-main,
+.sell-sub {
+    display: block;
+}
+
+.sell-sub {
+    margin-top: 2px;
+    font-family: var(--font-text);
+    font-size: 0.8rem;
+    font-weight: 400;
+}
+
+/* Someone is at the gate and there are eggs to sell. */
+.sell.ready {
+    animation: ready 1.2s ease-in-out infinite;
+}
+
+@keyframes ready {
+    50% { filter: brightness(1.12); }
+}
+
+.shop-sub {
+    margin-top: 16px;
+}
+
 .btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;

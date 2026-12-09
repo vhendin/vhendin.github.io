@@ -12,10 +12,11 @@
 import { AREA_W, AREAS, COOP_LEVELS, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { coopSlots, hasArea } from './state.js';
+import { coopSlots, hasArea, workerDef } from './state.js';
 import { WORLD_W } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
+const ROAD_Y = 158; // feet of people walking along the road
 const DRAG_THRESHOLD = 6; // css px a pointer must move before a tap becomes a drag
 
 export function createScene(host, sprites, world, { onTap }) {
@@ -216,6 +217,18 @@ export function createScene(host, sprites, world, { onTap }) {
                 bob = Math.floor(time / 140 + hen.anim) % 2;
             }
             things.push([hen.y, sprites.hen[frame], hen.x, hen.y - bob, hen.flip]);
+        }
+        for (const w of world.workers) {
+            if (w.x < cam - 16 || w.x > cam + viewW + 16) continue;
+            const frames = sprites[workerDef(w.id).sprite];
+            const frame = w.mode === 'phone' ? 'phone' : w.mode === 'walk' && Math.floor(time / 160 + w.anim) % 2 ? 'walk' : 'idle';
+            things.push([w.y, frames[frame], w.x, w.y, w.flip]);
+        }
+        const buyer = state.buyer;
+        if (buyer.phase !== 'away') {
+            const walking = buyer.phase !== 'here';
+            const frame = walking && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
+            things.push([ROAD_Y, sprites.vecina[frame], Math.round(buyer.x), ROAD_Y, buyer.phase === 'leaving']);
         }
         const now = performance.now();
         for (const egg of state.groundEggs) {
