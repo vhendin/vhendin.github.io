@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 1 done** — playable core (see the todo list).
+> Status: **Phase 1 done**, Phase 2 in progress (see the todo list).
 
 ---
 
@@ -225,8 +225,12 @@ docs/CHICKEN-FARM.md
 - [x] David as a portrait dock (not in the yard) with moods: happy, worried, surprised
 
 ### Phase 2 — Idle depth
-- [ ] Automation tiers (sobrino → robot → belts)
-- [ ] Sales channels (tienda fiado, plaza, supermarket)
+- [x] Neighbour as a visiting buyer with limited demand (no spammable sell button)
+- [x] Basket capacity + basket upgrades (Canasta → Huacal → Cuarto de huevos → Cuarto frío)
+- [x] Automation tier 1–2: el sobrino (phone breaks, perks incl. selling at the gate), Recogetrón 3000
+- [ ] Automation: conveyor belts, more workers
+- [ ] Sales channels (tienda fiado, chiva to the plaza, supermarket contract with a minimum and a penalty) — batch buyers that pay more per egg
+- [ ] Egg spoilage in the basket (and the chucha raiding the storeroom)
 - [x] Coops / rest multiplier: hens only lay with a seat in a coop; seatless hens eat and wander until a seat opens
 - [x] Coop levels 1–5 (sprite per level) + per-coop add-ons (coop panel; defence add-ons come with Phase 3)
 - [x] Feed eaten over time by every hen (not per egg)
