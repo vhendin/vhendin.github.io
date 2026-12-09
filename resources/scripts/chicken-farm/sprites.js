@@ -277,6 +277,94 @@ function david({ blink = false, mood = 'happy' } = {}) {
     return p.rows();
 }
 
+/* ---------- coop level 3 (36×28): bigger tiled coop with two windows ---------- */
+
+const coopBig = (() => {
+    const p = paint(36, 28);
+    for (let j = 0; j < 8; j++) {
+        const x0 = 7 - j;
+        for (let i = x0; i < 36 - x0; i++) p.px(i, j, (i + j) % 3 === 0 ? 'T' : 't');
+    }
+    p.rect(0, 8, 36, 1, 'T');
+    p.rect(2, 9, 32, 16, 'c');
+    p.rect(2, 9, 32, 1, 'e');
+    p.rect(2, 22, 32, 3, 'r');
+    for (const x of [5, 25]) {
+        p.rect(x, 12, 6, 5, 'k');
+        p.rect(x + 2, 12, 1, 5, 'n');
+        p.rect(x - 1, 12, 1, 5, 'b').rect(x + 6, 12, 1, 5, 'b');
+    }
+    p.rect(14, 13, 8, 12, 'b');
+    p.rect(15, 14, 6, 11, 'k');
+    p.rect(12, 25, 12, 3, 'l');
+    p.rect(12, 25, 12, 1, 'L');
+    p.rect(15, 26, 1, 1, 'n').rect(19, 26, 1, 1, 'n'); // ramp slats
+    return p.rows();
+})();
+
+/* ---------- coop level 4 (72×24): galpón, a long open shed with mesh sides ---------- */
+
+const galpon = (() => {
+    const p = paint(72, 24);
+    for (let j = 0; j < 6; j++) {
+        const x0 = 5 - j;
+        for (let i = x0; i < 72 - x0; i++) p.px(i, j, (i + 2 * j) % 4 === 0 ? 'T' : 't');
+    }
+    p.rect(0, 6, 72, 1, 'T');
+    // Upper half: dark interior behind wire mesh; lower half: whitewashed wall.
+    p.rect(2, 7, 68, 9, 'n');
+    for (let y = 7; y < 16; y++) for (let x = 2; x < 70; x++) if (x % 3 === 0 || y % 3 === 0) p.px(x, y, 'e');
+    p.rect(2, 16, 68, 8, 'c');
+    p.rect(2, 21, 68, 3, 'r');
+    for (let x = 2; x < 70; x += 12) p.rect(x, 7, 2, 17, 'l'); // posts
+    p.rect(68, 7, 2, 17, 'l');
+    p.rect(8, 12, 8, 12, 'b');
+    p.rect(9, 13, 6, 11, 'k');
+    return p.rows();
+})();
+
+/* ---------- coop level 5 (72×26): modern galpón, metal roof, fans, flag stripe ---------- */
+
+const galponModern = (() => {
+    const p = paint(72, 26);
+    for (let j = 0; j < 6; j++) {
+        const x0 = 5 - j;
+        for (let i = x0; i < 72 - x0; i++) p.px(i, j, i % 3 === 0 ? 'B' : 'b');
+    }
+    p.rect(0, 6, 72, 1, 'B');
+    p.rect(2, 7, 68, 19, 'W');
+    p.rect(2, 7, 68, 1, 'e');
+    p.rect(2, 22, 68, 1, 'y').rect(2, 23, 68, 1, 'b').rect(2, 24, 68, 2, 'r');
+    // Ventilation fans.
+    for (const x of [20, 36, 52]) {
+        p.blit(x, 10, [
+            '.kkkkk.',
+            'keekeek',
+            'keekeek',
+            'kkkkkkk',
+            'keekeek',
+            'keekeek',
+            '.kkkkk.',
+        ]);
+    }
+    p.rect(6, 11, 8, 11, 'B');
+    p.rect(7, 12, 6, 4, 'c');
+    p.px(12, 17, 'o');
+    return p.rows();
+})();
+
+/* ---------- small Colombian flag (6×7) for coop roofs ---------- */
+
+const flag = [
+    'nyyyyy',
+    'nyyyyy',
+    'nbbbbb',
+    'nrrrrr',
+    'n.....',
+    'n.....',
+    'n.....',
+];
+
 /* ---------- farmhouse (56×38): whitewash, clay roof, blue door + shutters ---------- */
 
 const house = (() => {
@@ -392,6 +480,10 @@ export const SPRITES = {
     goldenEgg: { outline: true, frames: { idle: goldenEgg } },
     nest: { outline: true, frames: { idle: nest } },
     coop: { outline: true, frames: { idle: coop } },
+    coopBig: { outline: true, frames: { idle: coopBig } },
+    galpon: { outline: true, frames: { idle: galpon } },
+    galponModern: { outline: true, frames: { idle: galponModern } },
+    flag: { outline: true, frames: { idle: flag } },
     david: {
         outline: true,
         frames: {
