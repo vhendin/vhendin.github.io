@@ -231,6 +231,9 @@ export const workerDef = (id) => WORKERS.find((w) => w.id === id);
 export const perkDef = (id) => PERKS.find((p) => p.id === id);
 export const hasPerk = (state, id) => state.perks.includes(id);
 
+/** A worker's name mid-sentence: "el sobrino", "los primos", but "Recogetrón 3000". */
+export const workerTitle = (def) => def.name.replace(/^(El|Los) /, (article) => article.toLowerCase());
+
 /** How many of a worker are hired (the primos can be hired more than once). */
 export const workerCount = (state, id) => state.workers.filter((w) => w === id).length;
 
@@ -245,7 +248,7 @@ export function workerBlock(state, id) {
     const def = workerDef(id);
     if (workerCount(state, id) >= (def.max || 1)) return 'hired';
     if (def.needsArea && !hasArea(state, def.needsArea)) return `Needs ${areaDef(def.needsArea).name}`;
-    if (def.needsWorker && !state.workers.includes(def.needsWorker)) return `Needs ${workerDef(def.needsWorker).name.toLowerCase()}`;
+    if (def.needsWorker && !state.workers.includes(def.needsWorker)) return `Needs ${workerTitle(workerDef(def.needsWorker))}`;
     return '';
 }
 

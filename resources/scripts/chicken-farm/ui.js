@@ -7,7 +7,7 @@
 import { ADDONS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
     addonCost, basketCap, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount,
+    fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -215,7 +215,7 @@ export function createUI(root, state, sprites, actions) {
             visible: () => state.workers.includes(worker.id),
             meta: () => {
                 const family = WORKERS.find((w) => w.family === worker.id && state.workers.includes(w.id));
-                return `For ${worker.name.toLowerCase()}${family ? ` and ${family.name.toLowerCase()}` : ''}`;
+                return `For ${workerTitle(worker)}${family ? ` and ${workerTitle(family)}` : ''}`;
             },
             price: () => perk.cost,
             blocked: () => (state.perks.includes(perk.id) ? '✓ Tiene' : ''),
