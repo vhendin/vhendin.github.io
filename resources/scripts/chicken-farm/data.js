@@ -116,6 +116,7 @@ export const NEIGHBOUR = {
     stay: 30, // seconds she waits at the gate
     want: [6, 12],
     spread: 2,
+    maxWant: 30, // one cartón: a household only eats so many eggs; more needs a store
     walkSpeed: 20, // px per second
     gateX: 66, // where she stands on the road, next to the house
 };
@@ -143,10 +144,10 @@ export const CHANNELS = [
     {
         id: 'chiva',
         name: 'Chiva a la plaza',
-        desc: 'The painted bus to the town market stops at the gate every 3 minutes and takes up to 150 eggs. Pays cash.',
+        desc: 'The painted bus to the town market stops at the gate every 2 minutes and takes up to 200 eggs. Pays cash.',
         cost: 90_000,
-        every: 180,
-        take: 150,
+        every: 120,
+        take: 200,
         price: 900,
         needsArea: 'gallinero',
         speed: 40, // px per second
@@ -156,9 +157,9 @@ export const CHANNELS = [
     {
         id: 'super',
         name: 'Contrato con el supermercado',
-        desc: 'A truck every 4 minutes for exactly 300 eggs, at the best price. Short on eggs? They fine you 800 pesos for every missing one.',
+        desc: 'A truck every 3 minutes for exactly 300 eggs, at the best price. Short on eggs? They fine you 800 pesos for every missing one.',
         cost: 600_000,
-        every: 240,
+        every: 180,
         take: 300,
         price: 1_300,
         penalty: 800,
@@ -341,7 +342,7 @@ export const TEXT = {
     channelOpen: {
         tienda: 'Don Chepe will take eggs for the tienda. "¿Fiado? Claro, vecino, I pay you next week." Hmm.',
         chiva: 'The chiva will stop at our gate! Eggs to the plaza, between the plantains and somebody\'s goat.',
-        super: 'A contract with the supermercado! 300 eggs every 4 minutes, sharp. They have lawyers, parce.',
+        super: 'A contract with the supermercado! 300 eggs every 3 minutes, sharp. They have lawyers, parce.',
     },
     tiendaTook: (n, pesos) => `Don Chepe took ${n} eggs. ${pesos} on fiado.`,
     fiadoPaid: (pesos) => `Don Chepe paid his fiado: ${pesos}. ¡Milagro!`,

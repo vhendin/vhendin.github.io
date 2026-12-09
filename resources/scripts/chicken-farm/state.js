@@ -180,7 +180,7 @@ export function buyerWants(state) {
     const [a, b] = NEIGHBOUR.every;
     const handful = min + Math.floor(Math.random() * (max - min + 1));
     const left = Math.max(0, eggsPerSecond(state) - channelRate(state));
-    return handful + Math.round(left * ((a + b) / 2) * NEIGHBOUR.spread);
+    return Math.min(NEIGHBOUR.maxWant, handful + Math.round(left * ((a + b) / 2) * NEIGHBOUR.spread));
 }
 
 /* ---------- sales channels ---------- */
