@@ -9,7 +9,7 @@
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
 import {
-    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, housing, sellToBuyer, sellToChannel, workerDef, workerStats,
+    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, housing, sellToBuyer, sellToChannel, workerDef, workerStats,
 } from './state.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
@@ -100,6 +100,8 @@ export function stepWorld(world, dt) {
     const home = homes(state);
 
     state.feed = Math.max(0, state.feed - (state.hens * dt) / HEN.eatEvery);
+    const delivered = deliverFeed(state);
+    if (delivered) world.events.push({ type: 'feedDelivered', raciones: delivered });
     if (state.feed <= 0) hungry = true;
 
     world.hens.forEach((hen, i) => {

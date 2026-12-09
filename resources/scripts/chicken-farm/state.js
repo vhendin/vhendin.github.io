@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKETS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKETS, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -15,6 +15,7 @@ export function createState() {
         pesos: START.pesos,
         eggs: START.eggs, // collected eggs in the basket, waiting to be sold
         feed: START.feed,
+        feedOrder: null, // { on } once the agropecuaria's standing order is bought
         hens: START.hens,
         coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i
         areas: ['casa'],
@@ -269,10 +270,43 @@ export function buyAddon(state, i, id) {
     return true;
 }
 
-export function buyFeed(state) {
-    if (!spend(state, SHOP.feed.cost)) return false;
-    state.feed += SHOP.feed.amount;
+/** How many sacks one feed purchase is: `minutes` of the flock eating, rounded up, at least one. */
+export const feedSacks = (state) => Math.max(1, Math.ceil((feedPerSecond(state) * 60 * SHOP.feed.minutes) / SHOP.feed.amount));
+export const feedCost = (state) => feedSacks(state) * SHOP.feed.cost;
+/** The same sacks, delivered: plus the delivery fee. */
+const sackDelivered = Math.ceil((SHOP.feed.cost * (1 + FEED_ORDER.fee)) / 100) * 100;
+export const deliveryCost = (state) => feedSacks(state) * sackDelivered;
+
+/**
+ * Buy up to feedSacks() sacks at `perSack`: as many as the pesos cover, so a
+ * farm that just spent its money still gets some feed. Returns sacks bought.
+ */
+function buySacks(state, perSack) {
+    const sacks = Math.min(feedSacks(state), Math.floor(state.pesos / perSack));
+    if (sacks < 1) return 0;
+    state.pesos -= sacks * perSack;
+    state.feed += sacks * SHOP.feed.amount;
+    return sacks;
+}
+
+export const buyFeed = (state) => buySacks(state, SHOP.feed.cost) > 0;
+
+export function buyFeedOrder(state) {
+    if (state.feedOrder || !spend(state, FEED_ORDER.cost)) return false;
+    state.feedOrder = { on: true };
     return true;
+}
+
+export function toggleFeedOrder(state) {
+    if (!state.feedOrder) return false;
+    state.feedOrder.on = !state.feedOrder.on;
+    return true;
+}
+
+/** The standing order delivers when feed is low, as many sacks as the pesos cover. Returns the raciones delivered (0 if none). */
+export function deliverFeed(state) {
+    if (!state.feedOrder?.on || state.feed >= feedPerSecond(state) * FEED_ORDER.below) return 0;
+    return buySacks(state, sackDelivered) * SHOP.feed.amount;
 }
 
 export function buyBasket(state) {

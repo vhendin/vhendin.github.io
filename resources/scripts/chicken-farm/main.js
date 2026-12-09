@@ -89,6 +89,12 @@ function startGame() {
         buyFeed() {
             if (S.buyFeed(state)) warned.hungry = false;
         },
+        buyFeedOrder() {
+            if (S.buyFeedOrder(state)) ui.say(TEXT.feedOrderOpen, 'surprised', 6000);
+        },
+        toggleFeedOrder() {
+            S.toggleFeedOrder(state);
+        },
         buyArea() {
             const area = S.nextArea(state);
             if (!S.buyArea(state)) return;
@@ -141,6 +147,10 @@ function startGame() {
 
     function handleEvents() {
         for (const event of world.events) {
+            if (event.type === 'feedDelivered') {
+                scene.float(pick(TEXT.feedDelivered), NEIGHBOUR.gateX, 132, 'small');
+                warned.hungry = false;
+            }
             if (event.type === 'golden') ui.say(TEXT.golden, 'surprised');
             if (event.type === 'hungry' && !warned.hungry) {
                 warned.hungry = true;

@@ -4,9 +4,9 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, CHANNELS, COOP_LEVELS, EGG, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
-    addonCost, areaDef, basketCap, channelBlock, coopCost, coopRest, coopRoom, eggsPerSecond, feedPerSecond, hasArea, henCost, housedHens, housing,
+    addonCost, areaDef, basketCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, hasArea, henCost, housedHens, housing,
     fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost,
 } from './state.js';
 
@@ -119,9 +119,24 @@ export function createUI(root, state, sprites, actions) {
         },
         {
             ...SHOP.feed,
-            meta: () => `${formatNumber(state.feed)} raciones left · ${formatNumber(Math.ceil(feedPerSecond(state) * 60))} per minute`,
-            price: () => SHOP.feed.cost,
+            meta: () => {
+                const sacks = feedSacks(state);
+                return `${formatNumber(state.feed)} raciones left · ${formatNumber(Math.ceil(feedPerSecond(state) * 60))} per minute · up to ${sacks} ${sacks === 1 ? 'sack' : 'sacks'}`;
+            },
+            // What a tap buys now: the full order, or as many sacks as the pesos cover (one sack at least).
+            price: () => Math.min(feedCost(state), Math.max(1, Math.floor(state.pesos / SHOP.feed.cost)) * SHOP.feed.cost),
             buy: actions.buyFeed,
+        },
+        {
+            ...FEED_ORDER,
+            meta: () => {
+                const order = state.feedOrder;
+                if (!order) return 'Delivers when less than a minute of feed is left';
+                return order.on ? `On · next delivery ${formatPesos(deliveryCost(state))}` : 'Paused';
+            },
+            price: () => FEED_ORDER.cost,
+            label: () => (state.feedOrder ? (state.feedOrder.on ? 'Pausar' : 'Activar') : ''),
+            buy: () => (state.feedOrder ? actions.toggleFeedOrder() : actions.buyFeedOrder()),
         },
         {
             name: '',
@@ -455,11 +470,12 @@ export function createUI(root, state, sprites, actions) {
 
     /* ---------- highlights: a tip points at the thing it talks about ---------- */
 
-    const [henRow, coopRow, feedRow, basketRow, areaRow] = items;
+    const [henRow, coopRow, feedRow, feedOrderRow, basketRow, areaRow] = items;
     const targets = {
         hen: henRow.row,
         coop: coopRow.row,
         feed: feedRow.row,
+        feedOrder: feedOrderRow.row,
         basket: basketRow.row,
         area: areaRow.row,
         coops: coopList,

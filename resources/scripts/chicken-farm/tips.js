@@ -5,7 +5,7 @@
  * they talk about with a short highlight.
  */
 
-import { TEXT } from './data.js';
+import { FEED_ORDER, TEXT } from './data.js';
 import { channelDef, henCost, nextArea, totalCapacity, upgradeBlock, upgradeCost, workerDef } from './state.js';
 
 const GAP = 8; // seconds of quiet between two tips
@@ -24,6 +24,7 @@ const RULES = [
     { id: 'upgrade', when: (s) => s.coops.some((c, i) => !upgradeBlock(s, i) && s.pesos >= upgradeCost(s, i)), target: 'coops' },
     { id: 'sobrino', when: (s) => !s.workers.includes('sobrino') && s.pesos >= workerDef('sobrino').cost, target: 'sobrino' },
     { id: 'tienda', when: (s) => !s.channels.tienda && s.pesos >= channelDef('tienda').cost, target: 'tienda' },
+    { id: 'feedOrder', when: (s) => !s.feedOrder && s.hens >= 12 && s.pesos >= FEED_ORDER.cost, target: 'feedOrder' },
     { id: 'area', when: (s) => nextArea(s) && s.pesos >= nextArea(s).cost / 2, text: (s) => TEXT.tips.area(nextArea(s).name) },
     { id: 'speed', when: (s, played) => played > SPEED_AFTER && s.speed === 1, target: 'speed' },
 ];

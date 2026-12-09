@@ -54,12 +54,27 @@ export const SHOP = {
         base: 3_000,
         growth: 1.22,
     },
+    // One tap buys whole sacks: enough for `minutes` of the flock eating (at least one sack).
     feed: {
-        name: 'Bulto de concentrado',
-        desc: 'A sack of feed: 50 raciones. Every hen eats one every 12 s, laying or not. No feed: hens scratch for bugs and lay at a quarter of the speed.',
-        cost: 5_000,
-        amount: 50,
+        name: 'Bultos de concentrado',
+        desc: 'Feed sacks, 50 raciones each: as many as the flock eats in 3 minutes (or as many as you can pay for). Every hen eats one ración every 12 s, laying or not. No feed: hens scratch for bugs and lay at a quarter of the speed.',
+        cost: 5_000, // per sack
+        amount: 50, // raciones per sack
+        minutes: 3,
     },
+};
+
+/**
+ * A standing order at the agropecuaria (the feed store), bought once and
+ * pausable. When less than `below` seconds of feed are left, a delivery of
+ * the same size as the feed button's arrives, with a `fee` on top.
+ */
+export const FEED_ORDER = {
+    name: 'Pedido de la agropecuaria',
+    desc: 'The feed store sends sacks on a motorbike whenever the feed runs low. 10% extra for the delivery boy. Pausable.',
+    cost: 30_000,
+    below: 60,
+    fee: 0.1,
 };
 
 /**
@@ -243,8 +258,11 @@ export const TEXT = {
         sobrino: 'We can pay my sobrino to pick up eggs now. "El sobrino", in the shop under Ayudantes. Don\'t expect miracles.',
         area: (name) => `${name} is for sale, to the right of the farm. Swipe the farm to have a look.`,
         tienda: 'Don Chepe\'s tienda would buy our eggs every minute, at a better price. Look under Ventas in the shop.',
+        feedOrder: 'Buying feed by hand all day? The agropecuaria delivers when we run low. "Pedido de la agropecuaria", in the shop.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
     },
+    feedOrderOpen: 'The agropecuaria will send feed when we run low. The delivery boy wants a tip. Of course he does.',
+    feedDelivered: ['🛵 concentrado!', '🛵 ¡domicilio!', '🛵 pa\' las gallinas'],
     hungry: '¡Juemadre! The concentrado ran out. The hens are scratching for bugs and barely laying. Buy a sack!',
     spoiled: 'An egg went bad in the sun, parce. Eggs on the ground last a minute, and when time runs faster they go bad faster. Pick them up!',
     speedUp: '¡Hágale, más rápido! Hens lay faster, buyers come faster… and eggs on the ground go bad faster too.',
