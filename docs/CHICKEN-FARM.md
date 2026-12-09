@@ -43,7 +43,8 @@ npx http-serve -p 3002 -c-1
 - **Tips instead of a tutorial**: the intro is a short welcome. After that David gives one tip at a time, each once per farm, when it becomes useful: buy a second hen, tap an egg, sell to the neighbour, hens without a seat, low feed, a coop upgrade you can afford, the sobrino, the tienda, the feed order (from 12 hens), the next area and (after 3 minutes) the speed button. At least 8 s pass between tips, a tip closes once you've done what it says, and the shop row, button or coop list it talks about blinks with a dashed frame. Seen tips are saved (`tips`). The feed and basket-full warnings also point at their shop rows.
 - Hens without a seat in a coop have a bobbing **?** over their heads.
 - The neighbour, the chiva and the helpers are drawn in the scene: she and the chiva use the road at the front, the helpers in the yard (📱 floaters show the sobrino's phone breaks).
-- The game autosaves to `localStorage` (`egg-finca-save-v1`) every 10 s and when the tab is hidden. "Start over" in the footer wipes it. No offline progress yet.
+- The game autosaves to `localStorage` (`egg-finca-save-v1`) every 10 s and when the tab is hidden. "Start over" in the footer wipes it.
+- **Offline progress**: time away (a closed tab, or a tab in the background) is caught up on return, up to 2 h, in a quick 1 s-step simulation without walking hens. Hens lay as usual, but only helpers pick up eggs (at their measured pick rate: sobrino ≈ 0,9–1,4 eggs/s with perks, robot ≈ 1,8–2,3); eggs nobody picks up go bad, and the basket cap still applies. Only automated sales happen: the sales channels (fiado and supermarket fines included) and the sobrino at the gate if he has *Atender la puerta*. Feed and the feed order work as live. An absence of more than a minute is **David's vacation**: without him the helpers pick up only 70% of the eggs they would, he spends 30% of what the farm earned on the trip, and back home he tells you where he went and what happened. Being there always pays about twice as well as being away. Shorter absences (switching apps) run at full rate.
 
 ## Files
 
@@ -51,11 +52,12 @@ npx http-serve -p 3002 -c-1
 |---|---|
 | `chicken-farm.html` | Page shell, loads fonts, CSS and `main.js` |
 | `resources/styles/chicken-farm.css` | Cream UI, thick borders, hard shadows, gallery styles |
-| `resources/scripts/chicken-farm/main.js` | Entry point: `?sprites` → gallery; otherwise boot, fixed-step loop (50 ms), tap handling, autosave |
+| `resources/scripts/chicken-farm/main.js` | Entry point: `?sprites` → gallery; otherwise boot, fixed-step loop (50 ms), tap handling, autosave, the "while you were away" report |
 | `resources/scripts/chicken-farm/data.js` | All balance numbers, shop items, coop levels, add-ons, areas with coop slots, and texts |
 | `resources/scripts/chicken-farm/state.js` | Saved state, save/load, prices (`base × growth^bought`; hens `base × (1 + bought/10)^1.5`), buy/sell actions, sales channels |
 | `resources/scripts/chicken-farm/world.js` | Runtime farm: hen AI (wander, walk to coop, go inside, lay), feed use, ground eggs, helper AI (fetch eggs, phone breaks), the neighbour's visits, sales channel timers, fiado and the chiva, tap hit tests |
 | `resources/scripts/chicken-farm/scene.js` | Swipeable camera, parallax layers, cached ground, y-sorted drawing, edge arrows, floating text |
+| `resources/scripts/chicken-farm/offline.js` | Offline progress: catches up time away on the saved state (laying, helper pick rate, feed, channels, the sobrino at the gate) and returns the report |
 | `resources/scripts/chicken-farm/tips.js` | David's tips: when each one fires (rules in priority order), one at a time, highlight targets |
 | `resources/scripts/chicken-farm/ui.js` | Top bar, David's portrait dock + speech bubble, sell button, shop, coop panel, intro dialog, number formatting |
 | `resources/scripts/chicken-farm/sprites.js` | Palette and all sprites written as code; outline + pre-render to canvases |

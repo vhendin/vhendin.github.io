@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips are in); more automation, basket spoilage, hen lifecycle and offline progress remain. Work happens straight on `master`.
+> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips are in); helper scaling, basket spoilage and the hen lifecycle remain. Work happens straight on `master`.
 
 ---
 
@@ -155,7 +155,7 @@ Prestige idea: **"Vender la finca y empezar de nuevo"**. You keep **Bendiciones 
 - **Simulation helper**: a hidden debug panel (`?debug`) with time-skip ×10/×100 and a log of income/s over time to check pacing.
 - **Threat budget**: an expected loss of ≤15% of income if unprotected, ~2% if protected. Countermeasures should pay for themselves within ~3–5 threat events.
 - **Slaughter value**: 30–40% of current hen price, so it's an emergency lever and never a profit loop.
-- **Offline progress**: capped at 8 h (upgradable), threats are not simulated offline (or only mild ones).
+- **Offline progress**: capped at 2 h (upgradable later), at about half the live rate (David's vacation). Threats are not simulated offline yet; mild ones should be, so coming back isn't always good news.
 - **Big numbers**: format as *mil, millones, mil millones, billones* (Spanish long scale — another small joke for English speakers).
 
 ---
@@ -193,6 +193,7 @@ resources/scripts/chicken-farm/
   sprites.js   – pixel-art definitions (palette + frames)
   ui.js        – shop panels, coop panel, David's dock, highlights
   tips.js      – contextual tips, one at a time
+  offline.js   – catch up time away, "while you were away" report
   (planned) events.js – threats; audio.js – Web Audio synth
 docs/CHICKEN-FARM.md
 ```
@@ -246,7 +247,8 @@ docs/CHICKEN-FARM.md
 - [x] Coop levels 1–5 (sprite per level) + per-coop add-ons (coop panel; defence add-ons come with Phase 3)
 - [x] Feed eaten over time by every hen (not per egg)
 - [ ] Hen lifecycle, sancocho
-- [ ] Offline progress
+- [x] Offline progress: closed or background tab caught up on return (max 2 h); only helpers collect and only automated sales sell, so uncollected eggs go bad. Time away is David's vacation: helpers slack (70%) and he spends 30% of the earnings on the trip, so away ≈ half of being there; he tells you about the trip when he's back. Later: longer caps as a money sink, threats while away (Phase 3)
+- [ ] Helpers don't scale: at 80 hens the flock lays ~22 eggs/s, but the sobrino picks up ~1/s and the robot ~2/s, so most eggs go bad unless the player taps. Shows hard in offline progress (and the supermarket fines pile up). Needs more workers, conveyor belts, or a collector that scales with the coops
 
 ### Phase 3 — Threats
 - [ ] Event system with warnings
