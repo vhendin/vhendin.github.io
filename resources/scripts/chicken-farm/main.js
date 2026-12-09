@@ -21,6 +21,9 @@ const root = document.getElementById('app');
 const sprites = buildSprites();
 const params = new URLSearchParams(location.search);
 
+// iOS Safari ignores user-scalable=no: cancel its pinch gestures so the game never zooms.
+for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
+
 if (params.has('sprites')) {
     root.classList.add('gallery');
     renderGallery(root, sprites);

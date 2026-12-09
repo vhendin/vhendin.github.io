@@ -22,6 +22,11 @@
     box-sizing: border-box;
 }
 
+/* A game, not a page: no pinch zoom and no double-tap zoom, just scrolling. */
+html {
+    touch-action: pan-x pan-y;
+}
+
 body {
     margin: 0;
     min-height: 100vh;
