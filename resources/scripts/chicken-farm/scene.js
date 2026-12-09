@@ -202,9 +202,9 @@ export function createScene(host, sprites, world, { onTap }) {
         const slots = coopSlots(state);
         ctx.save();
         ctx.translate(-cam, 0);
-        if (state.belt) drawBelt(time, slots);
         // Coops, hens and eggs, sorted by their feet so nearer things overlap farther ones.
         const things = [];
+        if (state.belt) drawBelt(time, slots, things);
         state.coops.forEach((coop, i) => {
             const img = coopSprite(coop);
             const { x, y } = slots[i];
@@ -265,9 +265,10 @@ export function createScene(host, sprites, world, { onTap }) {
 
     /**
      * The conveyor belt: from the last coop to the house, on the ground under
-     * everything else. Its rollers turn and eggs ride it while it's busy.
+     * everything else. Its rollers turn and eggs ride it while it's busy; the
+     * eggs go into `things`, so they pass in front of the trays.
      */
-    function drawBelt(time, slots) {
+    function drawBelt(time, slots, things) {
         const end = slots[state.coops.length - 1].x + 24;
         const busy = world.beltBusy > 0;
         const shift = busy ? Math.floor(time / 40) : 0; // px moved, towards the house
@@ -280,7 +281,7 @@ export function createScene(host, sprites, world, { onTap }) {
         ctx.fillStyle = PALETTE.e;
         ctx.fillRect(BELT_START - 3, BELT_Y - 1, 3, 7); // the end post by the house
         if (!busy) return;
-        for (let x = end - (shift % 22); x > BELT_START + 4; x -= 22) drawSprite(ctx, sprites.egg.idle, x, BELT_Y + 2);
+        for (let x = end - (shift % 22); x > BELT_START + 4; x -= 22) things.push([BELT_Y, sprites.egg.idle, x, BELT_Y + 2, false]);
     }
 
     const coopSprite = (coop) => sprites[COOP_LEVELS[coop.level].sprite].idle;
