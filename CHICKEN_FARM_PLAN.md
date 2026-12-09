@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 1 done**, Phase 2 in progress (see the todo list).
+> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips are in); feed scaling, more automation, basket spoilage, hen lifecycle and offline progress remain. Work happens straight on `master`.
 
 ---
 
@@ -18,7 +18,7 @@ The mood board is a **style** reference only, not a feature spec.
 - **Sprites**: every sprite has a **1px dark-roast outline**. Farmer sprite 32×48, dialog portraits 64×64, hens/items ~16×16.
 - **David**: matched to a photo reference (kept outside the repo): dark voluminous hair swept up into a quiff, light skin with rosy cheeks, chunky dark round tortoiseshell glasses, big toothy grin, light moustache + stubble, small earring on his left ear. No hat by default so the hair shows (an aguadeño hat can be a cosmetic/sunny-day variant). Outfit: white shirt, red-white *mulera*, *carriel*, *alpargatas*.
 - **Portraits**: David is not a character in the yard (he'd be in the way); he lives in a portrait dock in the sky corner that always shows his mood and opens a speech bubble when he talks. Moods so far: happy, worried, surprised (+ needed for the dark events: *scared*, *angry*, *sad*).
-- **UI**: cream background (`#F3ECDD`-ish), thick dark borders with hard offset shadow, chunky yellow price buttons, big red primary button. Top bar with egg count + pesos (COP). Upgrade list below the farm on phone, to the right on wider screens. Tutorial = dimmed screen + dashed highlight + David dialog box.
+- **UI**: cream background (`#F3ECDD`-ish), thick dark borders with hard offset shadow, chunky yellow price buttons, big red primary button. Top bar with egg count + pesos (COP). Upgrade list below the farm on phone, to the right on wider screens. No up-front tutorial: a short welcome, then one contextual tip at a time from David, with a blinking highlight on the button it's about.
 - **Type**: *Pixelify Sans* for titles/numbers/buttons, *IBM Plex Sans* for dialog and descriptions (Google Fonts).
 - **Voice**: warm, friendly, farm humour — which makes the dark events hit harder by contrast.
 
@@ -115,6 +115,13 @@ Every threat has: a warning tell (a sprite or sound), an effect, and at least on
 | **La DIAN** (tax office) | Audit: lose a % of cash unless books are in order | Hire a *contador* |
 | **The politician** | Visits for a photo op, promises a road, eats your eggs | Nothing. Just endure it. |
 
+### La escopeta (shotgun)
+A shop item: David's old shotgun, and the one countermeasure that needs the player's own aim.
+- While a threat is on screen, a shotgun button shows up. Tap it, then tap the target: **one shot** per threat, with ammo bought in the shop.
+- The shot has a small spread and the targets move. Miss, and the shot can hit **a hen or the neighbour** by mistake. The risk is the whole point: a fox right next to the coop is a hard shot.
+- Hitting the threat drives it off (or kills it). Hitting a hen kills it, with the usual memorial. Hitting the neighbour: no gate sales for a few minutes, David's portrait turns scared, and later **the police come asking questions**. Pay a fine, or slip them a *mordida* (bribe): cheaper, but it can come back to bite.
+- **Corpses become hen food.** A shot fox, hen or neighbour stays where it fell, and hens come over to peck at it. It shrinks in steps as it's eaten and counts as feed while it lasts, then it's gone. Dark, practical, very finca.
+
 **Tone: dark, not whimsical.** Attacks are shown on screen: hens get hit, flop over, small pixel blood splats and feathers, the attackers leave. Then a short, sad memorial moment: the bodies stay a few seconds, David's portrait turns sad/angry, tiny crosses with candles appear by the fence and stay for a while. The warm, friendly voice everywhere else is the contrast that makes it hurt.
 
 ---
@@ -177,14 +184,16 @@ Threat entry points are off-screen: an **edge indicator** (arrow + icon at the s
 chicken-farm.html
 resources/styles/chicken-farm.css
 resources/scripts/chicken-farm/
-  main.js      – boot, game loop (fixed tick), save/load, offline progress
-  data.js      – all balance numbers, upgrades, threats, texts
-  state.js     – game state, economy calculations
-  events.js    – threats, random events, countermeasures
+  main.js      – boot, game loop (fixed tick), save/load, event wiring
+  data.js      – all balance numbers, upgrades, sales channels, texts
+  state.js     – game state, economy calculations, purchases
+  world.js     – the living farm: hens, eggs, workers, buyers, chiva
+  scene.js     – canvas scene, camera, parallax, floaters
+  render.js    – drawing helpers + ?sprites gallery
   sprites.js   – pixel-art definitions (palette + frames)
-  render.js    – canvas scene, animations, particles
-  ui.js        – shop panels, tooltips, dialogs, notifications
-  audio.js     – Web Audio synth: sound effects + music sequencer
+  ui.js        – shop panels, coop panel, David's dock, highlights
+  tips.js      – contextual tips, one at a time
+  (planned) events.js – threats; audio.js – Web Audio synth
 docs/CHICKEN-FARM.md
 ```
 
@@ -243,6 +252,7 @@ docs/CHICKEN-FARM.md
 - [ ] Event system with warnings
 - [ ] Fox, chucha, disease, extortion, sicarios, apagón
 - [ ] Countermeasures + memorials
+- [ ] La escopeta: shotgun button during a threat, one aimed shot with spread; can hit hens or the neighbour; corpses stay as hen food and shrink as they're eaten
 
 ### Phase 4 — Flavour & polish
 - [ ] Dialogue/notification texts, slang, jokes
