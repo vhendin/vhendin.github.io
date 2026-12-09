@@ -5,7 +5,7 @@
  * world.js; only what must survive a reload is stored here.
  */
 
-import { AREA_W, AREAS, EGG, HEN, SAVE_KEY, SHOP, START } from './data.js';
+import { ADDONS, AREA_W, AREAS, COOP_LEVELS, EGG, HEN, SAVE_KEY, SHOP, START, UPGRADE_GROWTH } from './data.js';
 
 export function createState() {
     return {
@@ -14,7 +14,7 @@ export function createState() {
         eggs: START.eggs, // collected eggs in the basket, waiting to be sold
         feed: START.feed,
         hens: START.hens,
-        nests: START.nests,
+        coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i
         areas: ['casa'],
         groundEggs: [], // [{ x, y, gold }] eggs lying in the yard
         seenIntro: false,
@@ -39,6 +39,11 @@ export function load() {
         if (!raw) return createState();
         const saved = JSON.parse(raw);
         const fresh = createState();
+        // Early saves counted box nests instead of storing coops.
+        if (!saved.coops && saved.nests) {
+            saved.coops = Array.from({ length: Math.min(saved.nests, 3) }, () => ({ level: 0, addons: [] }));
+        }
+        delete saved.nests;
         return { ...fresh, ...saved, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
@@ -57,7 +62,7 @@ export function scaledCost({ base, growth }, bought) {
 }
 
 export const henCost = (state) => scaledCost(SHOP.hen, state.hens - START.hens);
-export const nestCost = (state) => scaledCost(SHOP.nest, state.nests - START.nests);
+export const coopCost = (state) => scaledCost(SHOP.coop, state.coops.length - 1);
 
 export const areaDef = (id) => AREAS.find((a) => a.id === id);
 export const hasArea = (state, id) => state.areas.includes(id);
@@ -68,21 +73,66 @@ export function nextArea(state) {
     return next && !next.soon ? next : null;
 }
 
-/** Nest positions in world pixels for every unlocked area, in fill order. */
-export function nestSlots(state) {
+/** Coop slots in world pixels for every unlocked area, in fill order: [{ x, y, big }]. */
+export function coopSlots(state) {
     return AREAS.flatMap((area, i) => (hasArea(state, area.id)
-        ? area.nests.map(([x, y]) => [x + i * AREA_W, y])
+        ? area.slots.map(([x, y, big]) => ({ x: x + i * AREA_W, y, big }))
         : []));
 }
 
-export const nestRoom = (state) => nestSlots(state).length - state.nests;
+export const coopRoom = (state) => coopSlots(state).length - state.coops.length;
 
-/** Eggs per second for the whole flock, ignoring feed (used for the stats line). */
-export function eggsPerSecond(state) {
-    const nested = Math.min(state.hens, state.nests * HEN.perNest);
-    const loose = state.hens - nested;
-    return (nested + loose / HEN.noNestSlowdown) / HEN.layEvery;
+/* ---------- coops ---------- */
+
+export const addonDef = (id) => ADDONS.find((a) => a.id === id);
+
+/** Laying multiplier of a coop: its level plus every comfort add-on. */
+export function coopRest(coop) {
+    return coop.addons.reduce((sum, id) => sum + (addonDef(id).rest || 0), COOP_LEVELS[coop.level].rest);
 }
+
+export function coopGold(coop) {
+    return coop.addons.reduce((sum, id) => sum + (addonDef(id).gold || 0), EGG.goldChance);
+}
+
+export const totalCapacity = (state) => state.coops.reduce((sum, c) => sum + COOP_LEVELS[c.level].cap, 0);
+
+/** Which coop each hen lives in (index, or -1 if there's no room): coops fill up in order. */
+export function housing(state) {
+    const homes = [];
+    state.coops.forEach((coop, i) => {
+        for (let k = 0; k < COOP_LEVELS[coop.level].cap && homes.length < state.hens; k++) homes.push(i);
+    });
+    while (homes.length < state.hens) homes.push(-1);
+    return homes;
+}
+
+/** Why coop i can't go up a level (empty string if it can). */
+export function upgradeBlock(state, i) {
+    const next = COOP_LEVELS[state.coops[i].level + 1];
+    if (!next) return 'Nivel máximo';
+    if (next.big && !coopSlots(state)[i]?.big) return 'Needs a big slot';
+    return '';
+}
+
+export function upgradeCost(state, i) {
+    const nextLevel = state.coops[i].level + 1;
+    const next = COOP_LEVELS[nextLevel];
+    if (!next) return 0;
+    const already = state.coops.filter((c) => c.level >= nextLevel).length;
+    return Math.ceil((next.cost * UPGRADE_GROWTH ** already) / 100) * 100;
+}
+
+export const addonCost = (coop, addon) => addon.base * (coop.level + 1);
+
+/** Eggs per second for the whole flock, ignoring feed (used for the stats line). Hens without a seat lay nothing. */
+export function eggsPerSecond(state) {
+    const rests = state.coops.map(coopRest);
+    return housing(state).reduce((sum, home) => sum + (home < 0 ? 0 : rests[home]), 0) / HEN.layEvery;
+}
+
+export const feedPerSecond = (state) => state.hens / HEN.eatEvery;
+export const housedHens = (state) => Math.min(state.hens, totalCapacity(state));
 
 /* ---------- actions (each returns true if something happened) ---------- */
 
@@ -98,9 +148,24 @@ export function buyHen(state) {
     return true;
 }
 
-export function buyNest(state) {
-    if (nestRoom(state) <= 0 || !spend(state, nestCost(state))) return false;
-    state.nests += 1;
+export function buyCoop(state) {
+    if (coopRoom(state) <= 0 || !spend(state, coopCost(state))) return false;
+    state.coops.push({ level: 0, addons: [] });
+    return true;
+}
+
+export function upgradeCoop(state, i) {
+    if (upgradeBlock(state, i) || !spend(state, upgradeCost(state, i))) return false;
+    state.coops[i].level += 1;
+    return true;
+}
+
+export function buyAddon(state, i, id) {
+    const coop = state.coops[i];
+    const addon = addonDef(id);
+    if (coop.addons.includes(id) || coop.level < (addon.minLevel || 0)) return false;
+    if (!spend(state, addonCost(coop, addon))) return false;
+    coop.addons.push(id);
     return true;
 }
 
