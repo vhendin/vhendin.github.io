@@ -65,7 +65,7 @@ Each coop goes up through **levels**, and each level has its own sprite and hold
 
 | Level | Coop | Capacity | Notes |
 |---|---|---|---|
-| 1 | Wooden box nest | 2 | Start |
+| 1 | Wooden box nest | 2 | Start. Hens **only lay with a seat**; extra hens eat and wander until one opens |
 | 2 | Small whitewashed coop | 6 | Current sprite |
 | 3 | Bigger coop with clay roof + perches | 12 | |
 | 4 | *Galpón* (long shed) | 30 | Needs the Gallinero area |
@@ -227,8 +227,10 @@ docs/CHICKEN-FARM.md
 ### Phase 2 — Idle depth
 - [ ] Automation tiers (sobrino → robot → belts)
 - [ ] Sales channels (tienda fiado, plaza, supermarket)
-- [ ] Coops / rest multiplier, hen lifecycle, sancocho
-- [ ] Coop levels 1–5 (sprite per level) + per-coop add-ons
+- [x] Coops / rest multiplier: hens only lay with a seat in a coop; seatless hens eat and wander until a seat opens
+- [x] Coop levels 1–5 (sprite per level) + per-coop add-ons (coop panel; defence add-ons come with Phase 3)
+- [x] Feed eaten over time by every hen (not per egg)
+- [ ] Hen lifecycle, sancocho
 - [ ] Offline progress
 
 ### Phase 3 — Threats
@@ -248,7 +250,8 @@ docs/CHICKEN-FARM.md
 - [ ] Gota a gota loans, DIAN, paro, El Niño
 - [ ] Seasonal events
 - [ ] Balancing pass with debug sim
-- [ ] Slow down early progression: Phase 1 pacing feels too fast (playtest feedback); tune prices/lay rates in `data.js`
+- [x] Slow down early progression (first pass): lay every 12 s, egg 300 COP, cheaper early hens/coops; first coop upgrade ≈ 13 min, Gallinero ≈ 29 min in the pacing sim
+- [x] No-feed deadlock: hens forage at 25% speed with no feed, so a broke farm can always recover
 
 ---
 
