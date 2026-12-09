@@ -40,12 +40,15 @@ export function formatNumber(n) {
 export const formatPesos = (n) => `$${formatNumber(n)}`;
 
 /** Short scale names for the top bar, where a phone has no room for "mil millones". */
-const SHORT = [[1e21, 'mil T'], [1e18, 'T'], [1e15, 'mil B'], [1e12, 'B'], [1e9, 'mil M'], [1e6, 'M'], [1e3, 'mil']];
+const SHORT = [[1e21, 'mil T'], [1e18, 'T'], [1e15, 'mil B'], [1e12, 'B'], [1e9, 'mil M'], [1e6, 'M']];
 
-/** For the top bar: 9800 → "9.800"; 123_456 → "123 mil"; 12_345_678 → "12,3 M"; 1,2e9 → "1,2 mil M". */
+/**
+ * For the top bar: 123_456 → "123.456"; 12_345_678 → "12,3 M"; 1,2e9 → "1,2 mil M".
+ * Below a million the full number is as short as any abbreviation ("999.999" vs "999 mil").
+ */
 export function formatShort(n) {
     n = Math.floor(n);
-    if (Math.abs(n) < 1e4) return formatNumber(n);
+    if (Math.abs(n) < 1e6) return formatNumber(n);
     const [value, name] = SHORT.find(([v]) => Math.abs(n) >= v);
     const x = n / value;
     const digits = x < 10 ? 2 : x < 100 ? 1 : 0;
