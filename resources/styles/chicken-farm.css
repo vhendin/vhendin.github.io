@@ -1,0 +1,161 @@
+/* The Egg Finca — cream UI with thick dark borders and hard offset shadows. */
+
+:root {
+    --roast: #2A1A12;
+    --cream: #F3ECDD;
+    --straw: #EFE2C0;
+    --green: #5A9E4E;
+    --sky: #7CC6E6;
+    --yellow: #F3C33C;
+    --blue: #2F6FAE;
+    --red: #C8323A;
+    --tile: #B8432F;
+    --leather: #8A5A2B;
+
+    --border: 3px solid var(--roast);
+    --shadow: 4px 4px 0 var(--roast);
+    --font-pixel: 'Pixelify Sans', monospace;
+    --font-text: 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--cream);
+    color: var(--roast);
+    font-family: var(--font-text);
+    -webkit-tap-highlight-color: transparent;
+}
+
+#app {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+canvas {
+    image-rendering: pixelated;
+}
+
+h1,
+h2,
+h3 {
+    font-family: var(--font-pixel);
+    font-weight: 700;
+    margin: 0 0 12px;
+}
+
+a {
+    color: var(--blue);
+}
+
+/* ---------- shared building blocks ---------- */
+
+.card {
+    background: #fff;
+    border: var(--border);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    margin-bottom: 20px;
+}
+
+.btn {
+    display: inline-block;
+    font-family: var(--font-pixel);
+    font-size: 1.1rem;
+    padding: 8px 16px;
+    border: var(--border);
+    box-shadow: var(--shadow);
+    background: var(--yellow);
+    color: var(--roast);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 var(--roast);
+}
+
+.btn-primary {
+    background: var(--red);
+    color: #fff;
+}
+
+/* ---------- placeholder title screen ---------- */
+
+.title-screen {
+    text-align: center;
+    padding-top: 8vh;
+}
+
+.title-screen h1 {
+    font-size: clamp(2rem, 8vw, 3.5rem);
+}
+
+.title-screen p {
+    max-width: 32ch;
+    margin: 0 auto 24px;
+}
+
+.title-screen canvas {
+    display: block;
+    margin: 0 auto 24px;
+}
+
+/* ---------- sprite gallery (?sprites) ---------- */
+
+.gallery-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.sprite-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-pixel);
+    font-size: 0.85rem;
+}
+
+.sprite-cell canvas {
+    background: #9FD3B0;
+    border: 2px solid var(--roast);
+}
+
+.sprite-cell small {
+    font-family: var(--font-text);
+    opacity: 0.7;
+}
+
+.swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.swatch {
+    width: 64px;
+    font-size: 0.7rem;
+    text-align: center;
+}
+
+.swatch span {
+    display: block;
+    height: 32px;
+    border: 2px solid var(--roast);
+    margin-bottom: 2px;
+}
+
+.scene-preview {
+    display: block;
+    max-width: 100%;
+    border: var(--border);
+    box-shadow: var(--shadow);
+}

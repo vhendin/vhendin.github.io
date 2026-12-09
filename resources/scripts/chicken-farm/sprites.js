@@ -1,0 +1,354 @@
+/*
+ * The Egg Finca — pixel-art sprites written as code.
+ *
+ * Every sprite frame is a list of strings ("rows"); each character is a key in
+ * PALETTE ("." = transparent). Big sprites are painted with a tiny helper
+ * (rect/px/blit) that also produces rows, so everything ends up in one format.
+ *
+ * At build time a 1px dark-roast outline is added around every sprite that has
+ * `outline: true`; this grows the sprite by 1px on each side, so a 14×14 hen
+ * becomes a 16×16 sprite. The pure functions here (toPixels) have no DOM
+ * dependency so a Node script can render the same data to PNG for review.
+ */
+
+export const PALETTE = {
+    k: '#2A1A12', // dark roast — outline, eyes
+    d: '#4A3224', // dark hair
+    D: '#6E4B32', // hair highlight
+    g: '#5A9E4E', // field green
+    G: '#3F7A3A', // dark green
+    h: '#7DBE5E', // light green
+    s: '#7CC6E6', // andean sky
+    y: '#F3C33C', // flag yellow
+    Y: '#D99A1E', // dark yellow / beak shade
+    b: '#2F6FAE', // door blue
+    B: '#1F4E80', // dark blue
+    r: '#C8323A', // mulera red
+    R: '#8E1F28', // dark red / blood
+    t: '#B8432F', // roof tile
+    T: '#8E3222', // roof tile shade
+    w: '#EFE2C0', // straw
+    e: '#CFC0A0', // straw / white shade
+    W: '#FFFFFF', // white
+    c: '#F3ECDD', // cream / whitewash
+    l: '#8A5A2B', // leather
+    L: '#B07A3E', // light leather / hen feathers
+    n: '#5E3A1C', // dark brown
+    u: '#A8794A', // dirt
+    U: '#8A5F37', // dirt shade
+    p: '#EDBE98', // skin
+    P: '#C99370', // skin shade / stubble
+    q: '#E4907E', // rosy cheeks
+    E: '#E3B98A', // brown egg
+    F: '#C08F5E', // brown egg shade
+    o: '#FFD84A', // gold
+    O: '#E0A81E', // gold shade
+};
+
+/* ---------- painter helper for larger sprites ---------- */
+
+function paint(w, h) {
+    const g = Array.from({ length: h }, () => Array(w).fill('.'));
+    const api = {
+        px(x, y, c) {
+            if (x >= 0 && y >= 0 && x < w && y < h) g[y][x] = c;
+            return api;
+        },
+        rect(x, y, rw, rh, c) {
+            for (let j = 0; j < rh; j++) for (let i = 0; i < rw; i++) api.px(x + i, y + j, c);
+            return api;
+        },
+        // Copy string rows onto the grid; "." keeps what is underneath.
+        blit(x, y, rows) {
+            rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') api.px(x + i, y + j, c); }));
+            return api;
+        },
+        rows: () => g.map((r) => r.join('')),
+    };
+    return api;
+}
+
+/* ---------- hen (14×14 authored → 16×16) ---------- */
+
+const HEN_BODY = [
+    'n.............',
+    'nn............',
+    'nLLLLLLLLL....',
+    'nLLLLnnnLLL...',
+    '.LLLnnnnnLL...',
+    '.LLLLnnnLLL...',
+    '..LLLLLLLL....',
+];
+const HEN_LEGS = [
+    '....Y..Y......',
+    '....YY.YY.....',
+];
+const HEN_HEAD = [
+    '........r.r...',
+    '.......rrrr...',
+    '.......LLLL...',
+    '.......LkLLy..',
+    '.......LLLLY..',
+    '.......LLLr...',
+    '......LLLL....',
+];
+
+function hen(head, { legs = true, dy = 0 } = {}) {
+    const p = paint(14, 14);
+    p.blit(0, 5 + dy, HEN_BODY);
+    p.blit(0, dy, head);
+    if (legs) p.blit(0, 12, HEN_LEGS);
+    return p.rows();
+}
+
+const henIdle = hen(HEN_HEAD);
+const henBlink = hen(HEN_HEAD.map((r, i) => (i === 3 ? r.replace('k', 'L') : r)));
+const henPeck = (() => {
+    const p = paint(14, 14);
+    p.blit(0, 5, HEN_BODY);
+    p.blit(0, 5, [
+        '..........r...',
+        '.........rr...',
+        '........LLLL..',
+        '........LLkLL.',
+        '.........LLLLy',
+        '..........rLY.',
+    ]);
+    p.blit(0, 12, HEN_LEGS);
+    return p.rows();
+})();
+// Sitting / laying: body lowered, legs hidden.
+const henSit = hen(HEN_HEAD, { legs: false, dy: 2 });
+
+/* ---------- chick (8×7) ---------- */
+
+const chick = [
+    '...yy...',
+    '..yyky..',
+    '..yyyyO.',
+    'yyyyyy..',
+    'yyYyyy..',
+    '.yyyy...',
+    '..O.O...',
+];
+// Hop: feet tucked in, so the body reads as lifted off the ground.
+const chickHop = [...chick.slice(0, 6), '........'];
+
+/* ---------- eggs (6×8) ---------- */
+
+const egg = [
+    '..EE..',
+    '.EEwE.',
+    '.EwEE.',
+    'EEEEEE',
+    'EEEEEE',
+    'EEEEEF',
+    '.EEEF.',
+    '..FF..',
+];
+const goldenEgg = egg.map((r) => r.replace(/E/g, 'o').replace(/F/g, 'O').replace(/w/g, 'W'));
+
+/* ---------- nest box (16×9) ---------- */
+
+const nest = (() => {
+    const p = paint(16, 9);
+    p.blit(0, 0, [
+        '..w.e..w..e.w...',
+        '.wewwewwewwewe..',
+        'wwewwewwewwewwe.',
+    ]);
+    p.rect(0, 3, 16, 6, 'L');
+    p.rect(0, 5, 16, 1, 'l');
+    p.rect(0, 8, 16, 1, 'l');
+    p.px(1, 4, 'n').px(14, 4, 'n').px(1, 7, 'n').px(14, 7, 'n'); // nails
+    return p.rows();
+})();
+
+/* ---------- coop (30×24): whitewash, red base stripe, clay roof, blue door ---------- */
+
+const coop = (() => {
+    const p = paint(30, 24);
+    // Clay-tile roof, widening downwards, alternating tile shades.
+    for (let j = 0; j < 6; j++) {
+        const x0 = 5 - j;
+        for (let i = x0; i < 30 - x0; i++) p.px(i, j, (i + j) % 3 === 0 ? 'T' : 't');
+    }
+    p.rect(0, 6, 30, 1, 'T'); // eave
+    // Walls.
+    p.rect(2, 7, 26, 15, 'c');
+    p.rect(2, 7, 26, 1, 'e'); // shadow under eave
+    p.rect(2, 19, 26, 3, 'r'); // red base stripe
+    // Window with blue shutters.
+    p.rect(5, 10, 6, 5, 'k');
+    p.rect(4, 10, 1, 5, 'b').rect(11, 10, 1, 5, 'b');
+    p.rect(7, 10, 1, 5, 'n');
+    // Door (open, dark inside) with blue frame and a ramp.
+    p.rect(17, 11, 7, 11, 'b');
+    p.rect(18, 12, 5, 10, 'k');
+    p.blit(15, 20, [
+        '......lL.....',
+        '.....lLlL....',
+    ]);
+    p.rect(14, 22, 12, 2, 'l');
+    p.rect(14, 22, 12, 1, 'L');
+    return p.rows();
+})();
+
+/* ---------- David (30×46 → 32×48) ---------- */
+
+function david({ blink = false } = {}) {
+    const p = paint(30, 46);
+    // Face (drawn first so the hair can overlap it).
+    p.rect(9, 5, 12, 13, 'p');
+    p.rect(8, 9, 1, 3, 'p').rect(21, 9, 1, 3, 'p'); // ears
+    p.px(21, 12, 'o'); // earring on his left ear
+    p.px(10, 12, 'q').px(19, 12, 'q'); // rosy cheeks
+    // Voluminous dark hair, swept up and back into a quiff.
+    p.blit(6, 0, [
+        '.....dddDdd.......',
+        '...ddddDDdddd.d...',
+        '..dddDDddddddddd..',
+        '.ddddDdddddDDdddd.',
+        'dddddddddddddddddd',
+        'ddd..........ddddd',
+        'dd............ddd.',
+        '.d.............dd.',
+    ]);
+    // Eyebrows.
+    p.rect(10, 7, 3, 1, 'd').rect(17, 7, 3, 1, 'd');
+    // Chunky round tortoiseshell glasses; eyes squint into happy arcs.
+    for (const x of [9, 16]) {
+        p.blit(x, 8, [
+            'kndnk',
+            'n...n',
+            'd...d',
+            '.knk.',
+        ]);
+        if (blink) p.rect(x + 1, 10, 3, 1, 'k');
+        else p.px(x + 2, 9, 'k').px(x + 1, 10, 'k').px(x + 3, 10, 'k');
+    }
+    p.rect(14, 9, 2, 1, 'k'); // bridge
+    p.px(8, 9, 'n').px(21, 9, 'n'); // temples
+    p.px(15, 12, 'P'); // nose
+    // Light moustache, big toothy grin, stubble.
+    p.rect(12, 13, 6, 1, 'P');
+    p.blit(11, 14, [
+        'kWWWWWWk',
+        '.kWWWWk.',
+        '..kkkk..',
+    ]);
+    p.rect(9, 16, 3, 1, 'P').rect(18, 16, 3, 1, 'P');
+    p.rect(10, 17, 10, 1, 'P');
+    // Neck.
+    p.rect(13, 18, 4, 2, 'p');
+    p.rect(13, 18, 4, 1, 'P');
+    // White shirt + arms.
+    p.rect(7, 20, 16, 14, 'W');
+    p.rect(4, 21, 3, 11, 'W').rect(23, 21, 3, 11, 'W');
+    p.rect(6, 21, 1, 11, 'e').rect(23, 21, 1, 11, 'e');
+    p.rect(14, 20, 2, 3, 'e'); // collar opening
+    p.rect(4, 32, 3, 2, 'p').rect(23, 32, 3, 2, 'p'); // hands
+    // Carriel: strap from the right shoulder, bag on the left hip.
+    for (let i = 0; i < 8; i++) p.px(21 - i, 20 + i, 'l');
+    p.rect(7, 27, 7, 6, 'l');
+    p.rect(7, 27, 7, 2, 'n');
+    p.px(10, 29, 'y'); // buckle
+    // Mulera: red-and-white striped cloth draped over the left shoulder.
+    p.rect(5, 20, 6, 2, 'r');
+    p.rect(5, 21, 6, 1, 'W');
+    for (let j = 22; j < 27; j++) p.rect(7, j, 3, 1, j % 2 ? 'W' : 'r');
+    p.px(7, 27, 'r').px(9, 27, 'r'); // fringe
+    // Belt and trousers.
+    p.rect(8, 33, 14, 1, 'k');
+    p.px(15, 33, 'y');
+    p.rect(8, 34, 14, 9, 'B');
+    p.rect(14, 37, 2, 6, '.');
+    p.rect(9, 34, 1, 9, 'b');
+    // Alpargatas.
+    p.rect(8, 43, 6, 2, 'c').rect(16, 43, 6, 2, 'c');
+    p.rect(8, 45, 6, 1, 'n').rect(16, 45, 6, 1, 'n');
+    p.rect(9, 43, 4, 1, 'e').rect(17, 43, 4, 1, 'e');
+    return p.rows();
+}
+
+/* ---------- ground tiles (16×16, no outline) ---------- */
+
+// Deterministic pseudo-random sprinkle so tiles look hand-dithered but stable.
+function noiseTile(base, specks) {
+    const p = paint(16, 16).rect(0, 0, 16, 16, base);
+    let seed = 7;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (const [c, count] of specks) {
+        for (let i = 0; i < count; i++) p.px(Math.floor(rand() * 16), Math.floor(rand() * 16), c);
+    }
+    return p.rows();
+}
+const grass = noiseTile('g', [['G', 22], ['h', 14]]);
+const dirt = noiseTile('u', [['U', 20], ['w', 5]]);
+
+/* ---------- registry ---------- */
+
+export const SPRITES = {
+    hen: { outline: true, frames: { idle: henIdle, blink: henBlink, peck: henPeck, sit: henSit } },
+    chick: { outline: true, frames: { idle: chick, hop: chickHop } },
+    egg: { outline: true, frames: { idle: egg } },
+    goldenEgg: { outline: true, frames: { idle: goldenEgg } },
+    nest: { outline: true, frames: { idle: nest } },
+    coop: { outline: true, frames: { idle: coop } },
+    david: { outline: true, frames: { idle: david(), blink: david({ blink: true }) } },
+    grass: { outline: false, frames: { idle: grass } },
+    dirt: { outline: false, frames: { idle: dirt } },
+};
+
+/* ---------- pure conversion (no DOM) ---------- */
+
+/** Rows → 2D array of hex colours (null = transparent), with optional outline. */
+export function toPixels(rows, outline) {
+    const w = rows[0].length;
+    rows.forEach((r, i) => {
+        if (r.length !== w) throw new Error(`sprite row ${i} is ${r.length} wide, expected ${w}`);
+    });
+    let grid = rows.map((r) => [...r].map((c) => {
+        if (c === '.') return null;
+        if (!(c in PALETTE)) throw new Error(`unknown palette key "${c}"`);
+        return PALETTE[c];
+    }));
+    if (!outline) return grid;
+    // Pad by 1px, then paint every empty pixel that touches a filled one (4-neighbourhood).
+    const H = grid.length + 2;
+    const W = w + 2;
+    const filled = (x, y) => x > 0 && y > 0 && x <= w && y <= grid.length && grid[y - 1][x - 1] !== null;
+    const out = [];
+    for (let y = 0; y < H; y++) {
+        const row = [];
+        for (let x = 0; x < W; x++) {
+            if (filled(x, y)) row.push(grid[y - 1][x - 1]);
+            else if (filled(x - 1, y) || filled(x + 1, y) || filled(x, y - 1) || filled(x, y + 1)) row.push(PALETTE.k);
+            else row.push(null);
+        }
+        out.push(row);
+    }
+    return out;
+}
+
+/* ---------- browser: pre-render every frame to an offscreen canvas ---------- */
+
+/** Returns { [sprite]: { [frame]: HTMLCanvasElement } } at 1× scale. */
+export function buildSprites(doc = document) {
+    const result = {};
+    for (const [name, def] of Object.entries(SPRITES)) {
+        result[name] = {};
+        for (const [frame, rows] of Object.entries(def.frames)) {
+            const px = toPixels(rows, def.outline);
+            const canvas = doc.createElement('canvas');
+            canvas.width = px[0].length;
+            canvas.height = px.length;
+            const ctx = canvas.getContext('2d');
+            px.forEach((row, y) => row.forEach((c, x) => {
+                if (c) { ctx.fillStyle = c; ctx.fillRect(x, y, 1, 1); }
+            }));
+            result[name][frame] = canvas;
+        }
+    }
+    return result;
+}
