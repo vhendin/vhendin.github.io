@@ -230,6 +230,11 @@ export function createScene(host, sprites, world, { onTap }) {
             const frame = walking && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
             things.push([ROAD_Y, sprites.vecina[frame], Math.round(buyer.x), ROAD_Y, buyer.phase === 'leaving']);
         }
+        if (world.chiva) {
+            // Bumpy road: the body bobs while driving, and rests while loading.
+            const frame = world.chiva.phase !== 'loading' && Math.floor(time / 120) % 2 ? 'bob' : 'idle';
+            things.push([ROAD_Y + 1, sprites.chiva[frame], Math.round(world.chiva.x), SCENE_H, false]);
+        }
         const now = performance.now();
         for (const egg of state.groundEggs) {
             if (egg.x < cam - 8 || egg.x > cam + viewW + 8) continue;

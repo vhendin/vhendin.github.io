@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKETS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, START, UPGRADE_GROWTH, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKETS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, START, UPGRADE_GROWTH, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -24,6 +24,8 @@ export function createState() {
         buyer: { phase: 'away', timer: NEIGHBOUR.firstVisit, x: -12, name: NEIGHBOUR.names[0], want: 0, bought: 0 },
         workers: [], // hired worker ids
         perks: [], // bought perk ids
+        // Sales channels bought, by id: { on, timer } (+ `owed` for the tienda's fiado).
+        channels: {},
         seenIntro: false,
         stats: { laid: 0, collected: 0, sold: 0, earned: 0 },
     };
@@ -51,7 +53,7 @@ export function load() {
             saved.coops = Array.from({ length: Math.min(saved.nests, 3) }, () => ({ level: 0, addons: [] }));
         }
         delete saved.nests;
-        return { ...fresh, ...saved, buyer: { ...fresh.buyer, ...saved.buyer }, stats: { ...fresh.stats, ...saved.stats } };
+        return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
     }
@@ -145,12 +147,60 @@ export function addToBasket(state, value) {
     return true;
 }
 
-/** How many eggs the neighbour asks for on this visit: a handful, plus her share of what the flock lays. */
+/**
+ * How many eggs the neighbour asks for on this visit: a handful, plus her
+ * share of what the flock lays that the active sales channels don't already take.
+ */
 export function buyerWants(state) {
     const [min, max] = NEIGHBOUR.want;
     const [a, b] = NEIGHBOUR.every;
     const handful = min + Math.floor(Math.random() * (max - min + 1));
-    return handful + Math.round(eggsPerSecond(state) * ((a + b) / 2) * NEIGHBOUR.spread);
+    const left = Math.max(0, eggsPerSecond(state) - channelRate(state));
+    return handful + Math.round(left * ((a + b) / 2) * NEIGHBOUR.spread);
+}
+
+/* ---------- sales channels ---------- */
+
+export const channelDef = (id) => CHANNELS.find((c) => c.id === id);
+export const channelActive = (state, id) => !!state.channels[id]?.on;
+
+/** Why a channel can't be bought yet (empty string if it can). */
+export function channelBlock(state, def) {
+    if (def.needsArea && !hasArea(state, def.needsArea)) return `Needs ${areaDef(def.needsArea).name}`;
+    if (def.needsBasket && state.basket < def.needsBasket) return `Needs a ${BASKETS[def.needsBasket].name}`;
+    return '';
+}
+
+/** Eggs per second all active channels take, at most. */
+export const channelRate = (state) => CHANNELS.reduce((sum, c) => sum + (channelActive(state, c.id) ? c.take / c.every : 0), 0);
+
+/** Pesos the tienda owes on fiado (including the ones it will never pay). */
+export const fiadoOwed = (state) => (state.channels.tienda?.owed || []).reduce((sum, o) => sum + o.pesos, 0);
+
+/**
+ * A channel collects: takes up to `take` eggs from the basket and pays for
+ * them (the tienda only promises to). The supermarket fines missing eggs.
+ * Returns { count, pesos, fine }.
+ */
+export function sellToChannel(state, id) {
+    const def = channelDef(id);
+    const count = Math.min(state.eggs, def.take);
+    const pesos = count * def.price;
+    state.eggs -= count;
+    state.stats.sold += count;
+    let fine = 0;
+    if (def.after) {
+        const [a, b] = def.after;
+        if (count) state.channels[id].owed.push({ pesos, timer: a + Math.random() * (b - a), bad: Math.random() < def.never });
+    } else {
+        state.pesos += pesos;
+        state.stats.earned += pesos;
+    }
+    if (def.penalty) {
+        fine = Math.min(state.pesos, (def.take - count) * def.penalty);
+        state.pesos -= fine;
+    }
+    return { count, pesos, fine };
 }
 
 export const workerDef = (id) => WORKERS.find((w) => w.id === id);
@@ -237,6 +287,21 @@ export function buyPerk(state, id) {
     const def = perkDef(id);
     if (hasPerk(state, id) || !state.workers.includes(def.worker) || !spend(state, def.cost)) return false;
     state.perks.push(id);
+    return true;
+}
+
+export function buyChannel(state, id) {
+    const def = channelDef(id);
+    if (state.channels[id] || channelBlock(state, def) || !spend(state, def.cost)) return false;
+    state.channels[id] = { on: true, timer: def.every, ...(def.after ? { owed: [] } : {}) };
+    return true;
+}
+
+/** Pause or resume a bought channel. */
+export function toggleChannel(state, id) {
+    const channel = state.channels[id];
+    if (!channel) return false;
+    channel.on = !channel.on;
     return true;
 }
 

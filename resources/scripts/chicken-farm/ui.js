@@ -4,10 +4,10 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, COOP_LEVELS, EGG, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, CHANNELS, COOP_LEVELS, EGG, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
-    addonCost, areaDef, basketCap, coopCost, coopRest, coopRoom, eggsPerSecond, feedPerSecond, hasArea, henCost, housedHens, housing,
-    nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost,
+    addonCost, areaDef, basketCap, channelBlock, coopCost, coopRest, coopRoom, eggsPerSecond, feedPerSecond, hasArea, henCost, housedHens, housing,
+    fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -38,6 +38,12 @@ export function formatNumber(n) {
 }
 
 export const formatPesos = (n) => `$${formatNumber(n)}`;
+
+/** Seconds as a countdown: 75 → "1:15". */
+function clock(seconds) {
+    const t = Math.max(0, Math.ceil(seconds));
+    return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+}
 
 /* ---------- helpers ---------- */
 
@@ -134,6 +140,25 @@ export function createUI(root, state, sprites, actions) {
             buy: actions.buyArea,
         },
     ].map((item) => shopRow(shop, item));
+
+    // Sales channels: buy once, then pause/resume with the same button.
+    shop.append(el('h2', 'shop-sub', 'Ventas'));
+    items.push(...CHANNELS.map((def) => shopRow(shop, {
+        ...def,
+        meta: () => {
+            const channel = state.channels[def.id];
+            const deal = `${formatPesos(def.price)} per egg`;
+            if (!channel) return [deal, channelBlock(state, def)].filter(Boolean).join(' · ');
+            const owed = channel.owed?.length ? ` · ${formatPesos(fiadoOwed(state))} on fiado` : '';
+            if (!channel.on) return `Paused${owed}`;
+            const next = def.id === 'chiva' && channel.timer <= 0 ? 'on the road now' : `next pickup in ${clock(channel.timer)}`;
+            return `${deal} · ${next}${owed}`;
+        },
+        price: () => def.cost,
+        blocked: () => (!state.channels[def.id] && channelBlock(state, def) ? 'Bloqueado' : ''),
+        label: () => (state.channels[def.id] ? (state.channels[def.id].on ? 'Pausar' : 'Activar') : ''),
+        buy: () => (state.channels[def.id] ? actions.toggleChannel(def.id) : actions.buyChannel(def.id)),
+    })));
 
     // Helpers: hire workers, then buy their perks (perk rows appear once the worker is hired).
     shop.append(el('h2', 'shop-sub', 'Ayudantes'));
@@ -252,10 +277,6 @@ export function createUI(root, state, sprites, actions) {
 
     function updateSell() {
         const { buyer } = state;
-        const clock = (s) => {
-            const t = Math.max(0, Math.ceil(s));
-            return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-        };
         let main;
         let sub;
         const here = buyer.phase === 'here';
@@ -319,6 +340,15 @@ export function createUI(root, state, sprites, actions) {
                 }
                 setText(meta, item.meta());
                 meta.hidden = !meta.textContent;
+                // An owned thing with its own button (pause/resume) instead of a price.
+                const label = item.label?.();
+                btn.classList.toggle('toggle', !!label);
+                if (label) {
+                    setText(btn, label);
+                    btn.disabled = false;
+                    row.classList.add('owned');
+                    return;
+                }
                 const blocked = item.blocked?.() || '';
                 const price = item.price();
                 setText(btn, blocked || formatPesos(price));

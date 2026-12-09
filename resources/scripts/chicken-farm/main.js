@@ -57,6 +57,12 @@ function startGame() {
         buyPerk(id) {
             if (S.buyPerk(state, id)) ui.say(TEXT.perk[id]);
         },
+        buyChannel(id) {
+            if (S.buyChannel(state, id)) ui.say(TEXT.channelOpen[id], 'surprised', 6000);
+        },
+        toggleChannel(id) {
+            S.toggleChannel(state, id);
+        },
         buyHen() {
             if (S.buyHen(state)) syncHens(world, true);
         },
@@ -147,12 +153,31 @@ function startGame() {
                 scene.float(`+${formatPesos(event.pesos)}`, NEIGHBOUR.gateX, 132, 'gold');
                 warned.basketFull = false;
             }
+            if (event.type === 'channelSold') onChannelSold(event);
+            if (event.type === 'channelSoon') ui.say(TEXT.superSoon(formatNumber(event.have), formatNumber(event.need)), 'worried', 6000);
+            if (event.type === 'fiadoPaid') ui.say(TEXT.fiadoPaid(formatPesos(event.pesos)), 'surprised');
+            if (event.type === 'fiadoLost') ui.say(pick(TEXT.fiadoLost)(formatPesos(event.pesos)), 'worried', 6000);
+            if (event.type === 'chivaHonk') scene.float(TEXT.chivaHonk, S.channelDef('chiva').stopX, 118, 'small');
             if (event.type === 'yardFull' && !warned.yardFull) {
                 warned.yardFull = true;
                 ui.say(TEXT.yardFull, 'worried', 7000);
             }
         }
         world.events.length = 0;
+    }
+
+    /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
+    function onChannelSold({ id, count, pesos, fine }) {
+        if (count) warned.basketFull = false;
+        if (id === 'tienda') {
+            if (count) scene.float(`fiado ${formatPesos(pesos)}`, NEIGHBOUR.gateX, 132, 'small');
+        } else if (id === 'chiva') {
+            if (count) scene.float(`+${formatPesos(pesos)}`, S.channelDef('chiva').stopX, 118, 'gold');
+            ui.say(count ? TEXT.chivaSold(formatNumber(count), formatPesos(pesos)) : TEXT.chivaEmpty, count ? 'happy' : 'worried');
+        } else if (id === 'super') {
+            if (fine) ui.say(TEXT.superFined(formatNumber(S.channelDef('super').take - count), formatPesos(fine)), 'worried', 7000);
+            else ui.say(TEXT.superSold(formatNumber(count), formatPesos(pesos)));
+        }
     }
 
     /* ---------- loop: fixed simulation steps, render every frame ---------- */

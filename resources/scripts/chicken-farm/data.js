@@ -69,6 +69,52 @@ export const NEIGHBOUR = {
     gateX: 66, // where she stands on the road, next to the house
 };
 
+/**
+ * Sales channels: batch buyers bought once in the shop. Each comes by every
+ * `every` seconds, takes up to `take` eggs from the basket and pays `price`
+ * per egg. They can be paused, so they don't fight over the eggs.
+ * - tienda: pays on fiado, `after` seconds later; with chance `never` it doesn't pay at all.
+ * - chiva: drives past on the road and stops at the gate to load.
+ * - super: wants exactly `take` eggs; every missing egg costs `penalty` pesos.
+ */
+export const CHANNELS = [
+    {
+        id: 'tienda',
+        name: 'Tienda de la esquina',
+        desc: 'Don Chepe\'s corner shop takes 20 eggs every minute and pays more. On fiado: he pays later. Usually.',
+        cost: 20_000,
+        every: 60,
+        take: 20,
+        price: 380,
+        after: [60, 120],
+        never: 0.1,
+    },
+    {
+        id: 'chiva',
+        name: 'Chiva a la plaza',
+        desc: 'The painted bus to the town market stops at the gate every 3 minutes and takes up to 150 eggs. Pays cash.',
+        cost: 90_000,
+        every: 180,
+        take: 150,
+        price: 450,
+        needsArea: 'gallinero',
+        speed: 40, // px per second
+        stopX: 110, // where it stops on the road (centre)
+        stopFor: 4, // seconds loading at the gate
+    },
+    {
+        id: 'super',
+        name: 'Contrato con el supermercado',
+        desc: 'A truck every 4 minutes for exactly 300 eggs, at the best price. Short on eggs? They fine you 400 pesos for every missing one.',
+        cost: 600_000,
+        every: 240,
+        take: 300,
+        price: 650,
+        penalty: 400,
+        needsBasket: 2,
+    },
+];
+
 /** Basket levels: how many collected eggs can wait to be sold. Bought in order. */
 export const BASKETS = [
     { name: 'Canasta', cap: 30 },
@@ -198,6 +244,24 @@ export const TEXT = {
         datos: 'I cut his phone plan. He is not talking to me. More eggs, though.',
         aceite: 'Oiled. It squeaks in a lower key now.',
     },
+    channelOpen: {
+        tienda: 'Don Chepe will take eggs for the tienda. "¿Fiado? Claro, vecino, I pay you next week." Hmm.',
+        chiva: 'The chiva will stop at our gate! Eggs to the plaza, between the plantains and somebody\'s goat.',
+        super: 'A contract with the supermercado! 300 eggs every 4 minutes, sharp. They have lawyers, parce.',
+    },
+    tiendaTook: (n, pesos) => `Don Chepe took ${n} eggs. ${pesos} on fiado.`,
+    fiadoPaid: (pesos) => `Don Chepe paid his fiado: ${pesos}. ¡Milagro!`,
+    fiadoLost: [
+        (pesos) => `Don Chepe says he already paid the ${pesos}. He didn't. He never will.`,
+        (pesos) => `"¿Cuál fiado?" says Don Chepe. ${pesos}, gone. Write it in the cuaderno of lost causes.`,
+        (pesos) => `Don Chepe's tienda was "closed for inventory". The ${pesos} he owes is inventory now.`,
+    ],
+    chivaHonk: '¡Pííí, pííí!',
+    chivaSold: (n, pesos) => `The chiva took ${n} eggs to the plaza: ${pesos}. ¡Qué chimba!`,
+    chivaEmpty: 'The chiva stopped, honked, and left without eggs. The goat on the roof looked disappointed.',
+    superSold: (n, pesos) => `The supermercado truck took ${n} eggs: ${pesos}. Very professional. Very cold.`,
+    superFined: (missing, pesos) => `The supermercado was ${missing} eggs short. Fine: ${pesos}. "Es el contrato, señor."`,
+    superSoon: (have, need) => `The supermercado truck comes in 30 seconds and the basket has ${have}/${need} eggs. ¡Juemadre!`,
     phone: ['📱 ahorita…', '📱 un momentico', '📱 jajaja', '📱 *scrolling*'],
     areaLocked: (area, price) => `${area} is for sale: ${price}. Buy it in the shop.`,
     upgraded: (name, cap) => `¡Uy, qué belleza! A ${name}. Room for ${cap} hens. The neighbours are jealous already.`,

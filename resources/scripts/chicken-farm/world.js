@@ -1,15 +1,15 @@
 /*
  * The Egg Finca — the living farm: hens walking, sitting and laying, eggs
  * lying in the yard, workers picking them up and the neighbour coming to the
- * gate. Runs on the fixed simulation tick from main.js.
+ * gate, and the sales channels collecting. Runs on the fixed simulation tick from main.js.
  *
  * Hens and workers are runtime-only (rebuilt from state on load); ground eggs
  * and the neighbour's visit live in state so they survive a reload.
  */
 
-import { AREA_W, AREAS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
+import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
 import {
-    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, housing, sellToBuyer, workerDef, workerStats,
+    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, housing, sellToBuyer, sellToChannel, workerDef, workerStats,
 } from './state.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
@@ -20,7 +20,8 @@ const rand = (min, max) => min + Math.random() * (max - min);
 export const roamWidth = (state) => state.areas.length * AREA_W;
 
 export function createWorld(state) {
-    const world = { hens: [], workers: [], state, events: [] };
+    // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
+    const world = { hens: [], workers: [], chiva: null, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     return world;
@@ -167,6 +168,7 @@ export function stepWorld(world, dt) {
 
     stepWorkers(world, dt, maxX);
     stepBuyer(world, dt);
+    stepChannels(world, dt);
 }
 
 /* ---------- workers: walk to the nearest egg and put it in the basket ---------- */
@@ -360,4 +362,74 @@ export function henAt(world, x, y) {
 
 function clamp(v, min, max) {
     return Math.max(min, Math.min(max, v));
+}
+
+/* ---------- sales channels: timers, the tienda's fiado and the chiva on the road ---------- */
+
+function stepChannels(world, dt) {
+    const { state } = world;
+    for (const def of CHANNELS) {
+        const channel = state.channels[def.id];
+        if (!channel) continue;
+        if (channel.owed) stepFiado(world, channel, dt);
+        if (def.id === 'chiva') {
+            stepChiva(world, def, channel, dt);
+            continue;
+        }
+        if (!channel.on) continue;
+        const before = channel.timer;
+        channel.timer -= dt;
+        // The supermarket warns once, 30 s ahead, if the basket can't fill the order.
+        if (def.penalty && before > 30 && channel.timer <= 30 && state.eggs < def.take) {
+            world.events.push({ type: 'channelSoon', id: def.id, have: state.eggs, need: def.take });
+        }
+        if (channel.timer <= 0) {
+            channel.timer += def.every;
+            world.events.push({ type: 'channelSold', id: def.id, ...sellToChannel(state, def.id) });
+        }
+    }
+}
+
+/** Fiado debts count down; then Don Chepe pays… or he doesn't. */
+function stepFiado(world, channel, dt) {
+    const { state } = world;
+    for (const debt of channel.owed) debt.timer -= dt;
+    for (const debt of channel.owed.filter((d) => d.timer <= 0)) {
+        if (!debt.bad) {
+            state.pesos += debt.pesos;
+            state.stats.earned += debt.pesos;
+        }
+        world.events.push({ type: debt.bad ? 'fiadoLost' : 'fiadoPaid', pesos: debt.pesos });
+    }
+    channel.owed = channel.owed.filter((d) => d.timer > 0);
+}
+
+/**
+ * The chiva's timer only runs while it's away. Then it drives in from the
+ * left, stops at the gate to load, and drives off to the right.
+ */
+function stepChiva(world, def, channel, dt) {
+    const bus = world.chiva;
+    if (!bus) {
+        if (!channel.on) return;
+        channel.timer -= dt;
+        if (channel.timer <= 0) world.chiva = { x: -40, phase: 'coming', wait: def.stopFor };
+        return;
+    }
+    if (bus.phase === 'loading') {
+        bus.wait -= dt;
+        if (bus.wait > 0) return;
+        bus.phase = 'leaving';
+        channel.timer = def.every;
+        world.events.push({ type: 'channelSold', id: def.id, ...sellToChannel(world.state, def.id) });
+        return;
+    }
+    bus.x += def.speed * dt;
+    if (bus.phase === 'coming' && bus.x >= def.stopX) {
+        bus.x = def.stopX;
+        bus.phase = 'loading';
+        world.events.push({ type: 'chivaHonk' });
+    } else if (bus.phase === 'leaving' && bus.x > WORLD_W + 40) {
+        world.chiva = null;
+    }
 }

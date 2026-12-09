@@ -395,6 +395,57 @@ const house = (() => {
 
 /* ---------- signs (12×12): "se vende" (buyable) and wooden (ahorita) ---------- */
 
+/**
+ * The chiva (60×34, facing right): a painted wooden country bus with open
+ * sides, passengers on benches and the roof piled with sacks and plantains.
+ * `bob` lifts the body a pixel for a bumpy-road frame.
+ */
+function chiva({ bob = 0 } = {}) {
+    const p = paint(60, 34);
+    const y0 = 1 - bob; // body top; wheels stay on the road
+    // Cargo on the roof: sacks, a plantain bunch, a crate, a suitcase.
+    p.blit(6, y0, [
+        '..wwww.....GG.........nnnnnn......wwww....',
+        '.wwewwww..GhGG..LLLL..nlllln.....wewwww...',
+        '.wwwwewwGGhGGhG.LLLLL.nlllln.bbbbwwwwwew..',
+        'wwwewwwwwGGGGGGLLLLLL.nnnnnnbbbbbwwewwww..',
+    ]);
+    p.rect(4, y0 + 4, 46, 1, 'n'); // roof rack
+    p.rect(3, y0 + 5, 48, 2, 'r'); // roof edge
+    p.rect(3, y0 + 7, 48, 1, 'y');
+    // Open sides: dark interior with passengers between painted pillars.
+    p.rect(3, y0 + 8, 48, 9, 'k');
+    for (let i = 0; i < 6; i++) {
+        const x = 4 + i * 8;
+        p.rect(x + 2, y0 + 10, 4, 4, i % 2 ? 'd' : 'n'); // hair
+        p.rect(x + 2, y0 + 12, 4, 3, 'p'); // face
+        p.px(x + 4, y0 + 13, 'k');
+        p.rect(x + 1, y0 + 15, 6, 2, ['r', 'b', 'y', 'g', 'W', 'r'][i]); // shirt
+    }
+    for (let i = 0; i <= 6; i++) p.rect(3 + i * 8, y0 + 8, 1, 9, ['y', 'r', 'b', 'g'][i % 4]);
+    // Painted lower body: flag stripes and a zigzag.
+    p.rect(3, y0 + 17, 48, 2, 'y');
+    p.rect(3, y0 + 19, 48, 2, 'b');
+    p.rect(3, y0 + 21, 48, 2, 'r');
+    for (let x = 3; x < 51; x++) p.px(x, y0 + 23 - (x % 4 === 0 ? 1 : 0), 'g');
+    p.rect(3, y0 + 24, 48, 1, 'G');
+    // Cab and bonnet on the right, with a windscreen and a headlight.
+    p.rect(51, y0 + 5, 2, 20, 'r');
+    p.rect(53, y0 + 7, 4, 7, 's');
+    p.rect(53, y0 + 5, 4, 2, 'r');
+    p.rect(53, y0 + 14, 7, 11, 'y');
+    p.rect(53, y0 + 17, 7, 2, 'b');
+    p.px(59, y0 + 15, 'W').px(58, y0 + 15, 'W');
+    p.rect(52, y0 + 25, 8, 1, 'e'); // bumper
+    // Wheels (fixed to the road).
+    for (const x of [8, 40]) {
+        p.rect(x, 26, 8, 8, 'k');
+        p.rect(x + 1, 25, 6, 1, 'k').rect(x + 1, 34, 6, 1, 'k');
+        p.rect(x + 3, 29, 2, 2, 'e');
+    }
+    return p.rows();
+}
+
 const signPost = ['.....nn.....', '.....nn.....', '.....nn.....', '.....nn.....', '.....nn.....'];
 const signForSale = [
     'llllllllllll',
@@ -564,6 +615,7 @@ export const SPRITES = {
     signSoon: { outline: true, frames: { idle: signSoon } },
     bush: { outline: true, frames: { idle: bush } },
     palm: { outline: true, frames: { idle: palm } },
+    chiva: { outline: true, frames: { idle: chiva(), bob: chiva({ bob: 1 }) } },
     fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },
     dirt: { outline: false, frames: { idle: dirt } },

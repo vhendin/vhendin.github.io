@@ -574,3 +574,8 @@ a {
     border: var(--border);
     box-shadow: var(--shadow);
 }
+
+/* Pause/resume button of an owned sales channel. */
+.price.toggle {
+    background: var(--straw);
+}
