@@ -1,0 +1,260 @@
+# The Egg Finca — Plan (working title)
+
+A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a chicken farm in the Colombian countryside. No specific region: humour and slang stay pan-Colombian.
+Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
+**Mobile first** (portrait phone), with tablet/desktop as a wider layout.
+
+> Status: **Phase 0 done** — all open questions resolved (see bottom).
+
+---
+
+## 0. Visual style (from the mood board)
+
+Source: `Mood Board v2.pdf` (kept outside the repo: it contains a photo of a real person and this repo is public).
+The mood board is a **style** reference only, not a feature spec.
+
+- **Setting** (visuals only, not a regional identity): green Andean hills, tall palms, snow-capped mountain in the distance, whitewashed farmhouse with clay roof tiles, blue doors and a red base stripe; dirt path; sunny dithered sky.
+- **Palette**: Field green `#5A9E4E`, Andean sky `#7CC6E6`, Flag yellow `#F3C33C`, Door blue `#2F6FAE`, Mulera red `#C8323A`, Roof tile `#B8432F`, Straw `#EFE2C0`, Leather `#8A5A2B`, Dark roast `#2A1A12` (+ derived shades). Flag colours on doors, the chiva and UI buttons.
+- **Sprites**: every sprite has a **1px dark-roast outline**. Farmer sprite 32×48, dialog portraits 64×64, hens/items ~16×16.
+- **David**: matched to a photo reference (kept outside the repo): dark voluminous hair swept up into a quiff, light skin with rosy cheeks, chunky dark round tortoiseshell glasses, big toothy grin, light moustache + stubble, small earring on his left ear. No hat by default so the hair shows (an aguadeño hat can be a cosmetic/sunny-day variant). Outfit: white shirt, red-white *mulera*, *carriel*, *alpargatas*.
+- **Portraits**: welcome, pointing, surprised, thinking, proud, worried (+ new ones needed for the dark events, e.g. *scared*, *angry*, *sad*).
+- **UI**: cream background (`#F3ECDD`-ish), thick dark borders with hard offset shadow, chunky yellow price buttons, big red primary button. Top bar with egg count + pesos (COP). Upgrade list below the farm on phone, to the right on wider screens. Tutorial = dimmed screen + dashed highlight + David dialog box.
+- **Type**: *Pixelify Sans* for titles/numbers/buttons, *IBM Plex Sans* for dialog and descriptions (Google Fonts).
+- **Voice**: warm, friendly, farm humour — which makes the dark events hit harder by contrast.
+
+---
+
+## 1. Core loop
+
+1. **Hens lay eggs** → eggs pop up in the yard.
+2. **Collect eggs** (click at first, automated later).
+3. **Sell eggs** for pesos (COP) via sales channels.
+4. **Spend pesos** on hens, coops, feed, automation, defences.
+5. **Threats** periodically hit the farm → buy countermeasures.
+6. **Prestige** when growth slows → restart with a permanent multiplier.
+
+### Chicken lifecycle (gives meaningful choices)
+- **Pollito (chick)** → grows into **Gallina (hen)** over time (needs feed).
+- Hens have **age**: productivity peaks, then declines.
+- Old hens: keep them (low output, eats feed), **retire** them to a pasture (small happiness bonus), or **"Sancocho"** — sell for slaughter for quick cash (always < purchase price, ~30–40%).
+- Eggs can be sold **or** put in an **incubadora** to hatch new chicks (cheaper than buying, but slower).
+
+### Hen needs (kept simple, 3 stats max)
+- **Food** (concentrado / maíz) — empty feeder = no eggs.
+- **Rest** — coops/nests give a laying multiplier; overcrowding lowers it.
+- **Mood** — affected by threats, music (vallenato radio), roosters.
+
+---
+
+## 2. Progression & upgrades (tiers)
+
+| Tier | Collection | Selling | Production |
+|---|---|---|---|
+| 0 | Click eggs by hand | Neighbour buys at the gate | 1–3 criolla hens, wooden box nest |
+| 1 | **El sobrino** (lazy nephew, sometimes on his phone) | **Tienda de la esquina** (buys *fiado* — pays late, sometimes never) | Basic coop, feeder |
+| 2 | Wheelbarrow + 2 workers | **Plaza de mercado** | Ponedora breed, bigger coops, water system |
+| 3 | **Recogetrón 3000** (rusty robot) | Supermarket contract (egg grades AAA/AA/A) | Incubadora, lighting (longer "day") |
+| 4 | Conveyor belts | **"Rapidito"** delivery app (parody) | Climate control, vitamins |
+| 5 | Drone fleet | Export ("to the gringos") | Genetic lab: **Gallina de Oro** |
+
+Every purchasable thing follows the classic idle formula `cost = base × growth^owned` (growth ≈ 1.07–1.15).
+Milestones (e.g. 10/25/50/100 owned) double output of that thing.
+
+### Coop upgrades (a main money sink)
+Each coop goes up through **levels**, and each level has its own sprite and holds more hens with a better rest multiplier:
+
+| Level | Coop | Capacity | Notes |
+|---|---|---|---|
+| 1 | Wooden box nest | 2 | Start |
+| 2 | Small whitewashed coop | 6 | Current sprite |
+| 3 | Bigger coop with clay roof + perches | 12 | |
+| 4 | *Galpón* (long shed) | 30 | Needs the Gallinero area |
+| 5 | Modern galpón (climate control) | 80 | Late game; draws power → apagón risk |
+
+**Add-ons**, bought per coop (each a small multiplier or a defence; all go into `data.js`):
+- *Comfort*: perches, extra nests, straw bedding (better rest)
+- *Feeding*: automatic feeder, water nipples (fewer "hungry" stalls)
+- *Production*: lamps (longer day), egg-roll-out nests (cleaner eggs → higher grade)
+- *Defence*: latch → padlock (fox), wire mesh (chucha), raised floor
+- *Climate*: fans, shade cloth (El Niño)
+- *Cosmetic/humour*: Virgin del Carmen sticker (+1% luck, "she protects drivers and hens"), radio, a tiny Colombian flag
+
+More money sinks (later): David's cosmetics (hat, ruana), farm decorations, Firulais' doghouse, upgrades for the house itself.
+
+### Egg grades (real Colombian grading, used as quality mechanic)
+B → A → AA → AAA → Jumbo. Better feed/rest/breed shifts the distribution upward; higher grade = higher price.
+
+### Two resources
+Eggs and pesos are separate counters (as on the mood board): eggs pile up and are sold, manually or by sales channels. Unsold eggs can rot or get eaten (the chucha).
+
+### Boosts / consumables
+- **Golden egg**: rare drop worth ~100 eggs; tapping it gives a burst.
+- **Tinto** (coffee): hens lay twice as fast for 30 s.
+- **Vallenato radio**: hen mood +, laying +10%.
+- **Aguardiente**: workers +50% speed, −precision (drop eggs). Humorous risk/reward.
+
+---
+
+## 3. Threats & countermeasures
+
+Every threat has: a warning tell (a sprite or sound), an effect, and at least one counter. Threats scale with farm size so the late game stays tense.
+
+| Threat | Effect | Countermeasure(s) |
+|---|---|---|
+| **Zorro** (fox) | Steals 1 hen at night | Fence → electric fence, guard dog (*Firulais*), floodlights |
+| **La chucha** (opossum — also slang for body odour) | Eats eggs left uncollected | Raised nests, faster collection, a cat |
+| **Gallinazo** (vulture circling) | Omen: disease incoming | Clean coops, vacuna |
+| **Gripe aviar / Newcastle** | Spreads, hens die | **Vacuna** (vaccine) — pun with the extortion below |
+| **"La Vacuna"** (extortion) | A guy in sunglasses demands weekly payment; refuse → hens "disappear" | Pay it, hire a *celador*, cameras, or get *palanca* with the mayor |
+| **Sicarios en moto** (the dark one) | Drive-by: executes several hens | **"Policías acostados"** (speed bumps), **Ley del parrillero** decree, wall |
+| **Cobrador gota a gota** | Optional loan shark loans: fast cash, daily interest; miss a payment and he takes things | Pay on time, or don't borrow |
+| **Apagón / racionamiento** | Power cut: incubators & robots stop | Generator, solar panels |
+| **Paro camionero** | Feed price ×3 for a while | Feed silo (stockpile) |
+| **Pico y placa** | Delivery truck can't run on certain days | Second truck with other plate number |
+| **Fenómeno de El Niño** | Heat: laying −30% | Fans, shade, water system |
+| **La DIAN** (tax office) | Audit: lose a % of cash unless books are in order | Hire a *contador* |
+| **The politician** | Visits for a photo op, promises a road, eats your eggs | Nothing. Just endure it. |
+
+**Tone: dark, not whimsical.** Attacks are shown on screen: hens get hit, flop over, small pixel blood splats and feathers, the attackers leave. Then a short, sad memorial moment: the bodies stay a few seconds, David's portrait turns sad/angry, tiny crosses with candles appear by the fence and stay for a while. The warm, friendly voice everywhere else is the contrast that makes it hurt.
+
+---
+
+## 4. Colombian flavour & jokes
+
+**Language**: English text with Colombian Spanish words and slang mixed in. Double meanings (*perico, vacuna, culebra, policías acostados*) work through context; an in-game *Diccionario de David* (glossary) explains them with a joke for non-Spanish speakers.
+
+- Currency in **pesos** with huge numbers: idle-game inflation fits naturally ("¡Un millón! …that's like 250 dollars").
+- **Huevos pericos** recipe upgrade: "We said *pericos*. The tomato and onion kind. Stop asking." (perico double meaning)
+- **Arepa con huevo** stand as a sales channel.
+- **"Ahorita"** — the nephew's ETA is always "ahorita", which means anything from 1 minute to never.
+- David uses widely understood Colombian slang: *¡Quiubo, parce!, bacano, qué chimba, berraco, hágale, qué pena con usted, ¡uy, juemadre!, ¡no joda!, ¡ay, Dios mío!*
+- **Arepa con huevo** / **changua** milestones: food that only makes sense with lots of eggs.
+- **Pagar la culebra** (pay off a debt) — debt UI shows a little snake.
+- **Telenovela hour**: workers stop working when the novela is on; buy a second TV for the barn as a fix.
+- **Chiva** bus as the mid-game sales upgrade (takes eggs to the town market).
+- **Willys jeep** as a transport upgrade: load it absurdly high.
+- **The neighbour's rooster** crows at 3 AM: mood −, until you buy earplugs… for the hens.
+- Seasonal events: **Día de las Velitas** (Dec 7), **Novena de aguinaldos**, **Feria de las Flores**.
+- **Mamagallismo**: the in-game achievement titles constantly tease the player.
+
+Prestige idea: **"Vender la finca y empezar de nuevo"**. You keep **Bendiciones de la Abuela** (permanent multipliers), earned from lifetime eggs.
+
+---
+
+## 5. Balancing approach
+
+- **Target pacing** (first run): first automation in ~5 min, first threat at ~8 min, tier 3 in ~45 min, first prestige available in ~2–3 h.
+- **Rates as data**: all numbers live in one config file (`data.js`) so they can be tuned without touching logic.
+- **Simulation helper**: a hidden debug panel (`?debug`) with time-skip ×10/×100 and a log of income/s over time to check pacing.
+- **Threat budget**: an expected loss of ≤15% of income if unprotected, ~2% if protected. Countermeasures should pay for themselves within ~3–5 threat events.
+- **Slaughter value**: 30–40% of current hen price, so it's an emergency lever and never a profit loop.
+- **Offline progress**: capped at 8 h (upgradable), threats are not simulated offline (or only mild ones).
+- **Big numbers**: format as *mil, millones, mil millones, billones* (Spanish long scale — another small joke for English speakers).
+
+---
+
+## 6. Tech & file structure
+
+Vanilla JS with ES modules, no build step, plus a `<canvas>` for the farm scene and DOM for the UI panels. Saved to `localStorage`.
+Canvas has a fixed low internal resolution (e.g. 240×160) scaled by an integer factor to fit the screen; touch-friendly hit areas.
+
+### Farm layout (swipeable)
+The farm is a wide horizontal world; the viewport shows one screen-width and is panned by swipe/drag (mouse drag + arrow keys on desktop). Parallax background (sky → mountain → hills → field).
+Areas unlock left to right and are bought like upgrades:
+
+| Area | Contains |
+|---|---|
+| **Casa** (start) | Farmhouse, first hens, David |
+| **Gallinero** | Coops, nests, feeders |
+| **Potrero** | Pasture for retired hens, memorial crosses |
+| **Incubadora / bodega** | Incubators, feed silo, generator |
+| **La carretera** | Road edge: chiva, delivery truck, Willys — and where motorbikes, extortionists and the politician arrive |
+| **Monte** (edge of the forest) | Where the fox and the chucha come from; fences go here |
+
+Threat entry points are off-screen: an **edge indicator** (arrow + icon at the screen side) warns the player and a tap pans the camera there. A mini-map strip under the scene shows hens/eggs/threats per area.
+
+```
+chicken-farm.html
+resources/styles/chicken-farm.css
+resources/scripts/chicken-farm/
+  main.js      – boot, game loop (fixed tick), save/load, offline progress
+  data.js      – all balance numbers, upgrades, threats, texts
+  state.js     – game state, economy calculations
+  events.js    – threats, random events, countermeasures
+  sprites.js   – pixel-art definitions (palette + frames)
+  render.js    – canvas scene, animations, particles
+  ui.js        – shop panels, tooltips, dialogs, notifications
+  audio.js     – Web Audio synth: sound effects + music sequencer
+docs/CHICKEN-FARM.md
+```
+
+### Pixel art & animation approach (no MCP needed)
+- Sprites are **written as code**: each sprite is a small grid of characters mapped to a fixed palette (e.g. 16×16 hen, 2–4 frames per animation).
+- At startup each frame is rendered once to an offscreen canvas and cached; the scene draws them scaled ×3/×4 with `imageSmoothingEnabled = false` for crisp pixels.
+- Animations are frame lists + timings (idle bob, peck, walk, lay egg, fox sneak, motorbike drive-by).
+- Plus simple tweens: squash/stretch on egg pop, floating "+$" text, feather particles.
+- **Preview/QA**: a `?sprites` gallery view, and I can render sprites to PNG with a small script and look at them myself while iterating.
+- If you later want hand-made art, the renderer can swap to PNG spritesheets (e.g. drawn in Aseprite/Piskel) without changing game logic.
+
+---
+
+### Sound & music (no audio files)
+- Everything is synthesised with the **Web Audio API**: small oscillator/noise "instruments" (square/triangle lead, bass, noise percussion) in a retro chiptune style.
+- **Effects**: cluck, egg pop, coin, upgrade fanfare, robot whirr, chiva horn, fox growl, motorbike engine (pitch rises/falls as it passes), gunshots, sad sting for the memorial.
+- **Music**: a short looping tune with a cumbia/vallenato feel (cumbia rhythm: guacharaca-style noise shaker on the offbeat, accordion-like lead). It's a simple pattern sequencer in `audio.js`, with songs written as note data in `data.js`.
+- **Dramatic cuts**: the music stops dead when an attack starts and comes back slowly (fade in) after the memorial.
+- **Muted by default** (mobile; browsers also require a user gesture), with a clear speaker toggle in the top bar; separate music/SFX volume in settings.
+
+---
+
+## 7. Todo
+
+### Phase 0 — Foundation
+- [x] Resolve open questions (below)
+- [x] Get mood board for visual reference
+- [x] Create `feat/chicken-farm` branch from `master`
+- [x] `docs/CHICKEN-FARM.md` documentation stub
+- [x] Palette + base sprites (hen, chick, eggs, nest, coop, David, ground tiles) + sprite gallery (`?sprites`)
+
+### Phase 1 — Playable core
+- [ ] Game loop, state, save/load
+- [ ] Swipeable world camera, parallax, edge indicators
+- [ ] Hens lay eggs, click to collect, sell at gate
+- [ ] Shop: buy hens, feed, nests
+- [ ] Number formatting, basic UI layout
+
+### Phase 2 — Idle depth
+- [ ] Automation tiers (sobrino → robot → belts)
+- [ ] Sales channels (tienda fiado, plaza, supermarket)
+- [ ] Coops / rest multiplier, hen lifecycle, sancocho
+- [ ] Coop levels 1–5 (sprite per level) + per-coop add-ons
+- [ ] Offline progress
+
+### Phase 3 — Threats
+- [ ] Event system with warnings
+- [ ] Fox, chucha, disease, extortion, sicarios, apagón
+- [ ] Countermeasures + memorials
+
+### Phase 4 — Flavour & polish
+- [ ] Dialogue/notification texts, slang, jokes
+- [ ] Boosts (tinto, vallenato, aguardiente)
+- [ ] Sound effects (Web Audio)
+- [ ] Music sequencer + cumbia loop, attack music-cut
+- [ ] Achievements
+
+### Phase 5 — Long game
+- [ ] Prestige (Bendiciones de la Abuela)
+- [ ] Gota a gota loans, DIAN, paro, El Niño
+- [ ] Seasonal events
+- [ ] Balancing pass with debug sim
+
+---
+
+## 8. Open questions
+1. ~~Mood board access~~ → PDF, see section 0
+2. ~~Platform~~ → mobile first (from mood board)
+3. ~~Title~~ → "The Egg Finca" (working title)
+4. ~~Tone~~ → dark: attacks shown on screen, pixel blood, memorial moment
+5. ~~Language~~ → English with Colombian Spanish words/slang mixed in
+6. ~~Scene~~ → horizontally swipeable farm that grows with new areas
+7. ~~Sound~~ → effects + music, generated with Web Audio
