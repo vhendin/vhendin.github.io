@@ -4,10 +4,10 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, COOP_LEVELS, EGG, SHOP, TEXT } from './data.js';
+import { ADDONS, COOP_LEVELS, EGG, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
-    addonCost, coopCost, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing, nextArea, totalCapacity,
-    upgradeBlock, upgradeCost,
+    addonCost, areaDef, basketCap, coopCost, coopRest, coopRoom, eggsPerSecond, feedPerSecond, hasArea, henCost, housedHens, housing,
+    nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -74,7 +74,7 @@ export function createUI(root, state, sprites, actions) {
     // Top bar: money, basket, feed, hens / coop seats.
     const bar = el('header', 'topbar');
     const pesos = stat(bar, '💰', 'Colombian pesos', 'COP');
-    const eggs = stat(bar, '🥚', 'Eggs in the basket');
+    const eggs = stat(bar, '🥚', 'Eggs in the basket / room in the basket');
     const feed = stat(bar, '🌽', 'Feed (raciones)');
     const hens = stat(bar, '🐔', 'Hens / seats in coops');
     const rate = el('div', 'rate');
@@ -83,8 +83,12 @@ export function createUI(root, state, sprites, actions) {
     const layout = el('div', 'layout');
     const farm = el('div', 'farm');
     const sceneHost = el('div', 'scene-host');
+    // Sell button: who's at the gate and what they want (the neighbour comes and goes).
     const sellBtn = el('button', 'btn btn-primary sell');
     sellBtn.type = 'button';
+    const sellMain = el('span', 'sell-main');
+    const sellSub = el('span', 'sell-sub');
+    sellBtn.append(sellMain, sellSub);
     sellBtn.addEventListener('click', actions.sell);
     farm.append(sceneHost, sellBtn);
 
@@ -116,12 +120,42 @@ export function createUI(root, state, sprites, actions) {
         {
             name: '',
             desc: '',
+            dynamic: () => nextBasket(state),
+            meta: () => `Now: ${formatNumber(basketCap(state))} eggs`,
+            price: () => nextBasket(state)?.cost ?? 0,
+            buy: actions.buyBasket,
+        },
+        {
+            name: '',
+            desc: '',
             dynamic: () => nextArea(state),
             meta: () => 'New area, to the right of the farm',
             price: () => nextArea(state)?.cost ?? 0,
             buy: actions.buyArea,
         },
     ].map((item) => shopRow(shop, item));
+
+    // Helpers: hire workers, then buy their perks (perk rows appear once the worker is hired).
+    shop.append(el('h2', 'shop-sub', 'Ayudantes'));
+    const helperRows = WORKERS.flatMap((worker) => [
+        shopRow(shop, {
+            ...worker,
+            meta: () => (worker.needsArea && !hasArea(state, worker.needsArea) ? `Needs ${areaDef(worker.needsArea).name}` : ''),
+            price: () => worker.cost,
+            blocked: () => (state.workers.includes(worker.id) ? '✓ Contratado'
+                : worker.needsArea && !hasArea(state, worker.needsArea) ? 'Bloqueado' : ''),
+            buy: () => actions.hire(worker.id),
+        }),
+        ...PERKS.filter((perk) => perk.worker === worker.id).map((perk) => shopRow(shop, {
+            ...perk,
+            visible: () => state.workers.includes(worker.id),
+            meta: () => `For ${worker.name.toLowerCase()}`,
+            price: () => perk.cost,
+            blocked: () => (state.perks.includes(perk.id) ? '✓ Tiene' : ''),
+            buy: () => actions.buyPerk(perk.id),
+        })),
+    ]);
+    items.push(...helperRows);
 
     // One button per coop, opening its upgrade panel (same as tapping it on the farm).
     const coopList = el('div', 'coop-list');
@@ -203,19 +237,47 @@ export function createUI(root, state, sprites, actions) {
         baseMood = worried ? 'worried' : 'happy';
         animateFace(time);
         setText(pesos, formatPesos(state.pesos));
-        setText(eggs, formatNumber(state.eggs));
+        setText(eggs, `${formatNumber(state.eggs)}/${formatNumber(basketCap(state))}`);
+        eggs.parentElement.classList.toggle('warn', state.eggs >= basketCap(state));
         setText(feed, formatNumber(state.feed));
         feed.parentElement.classList.toggle('warn', state.feed < 10);
         setText(hens, `${state.hens}/${totalCapacity(state)}`);
         hens.parentElement.classList.toggle('warn', housedHens(state) < state.hens);
         setText(rate, `${eggsPerSecond(state).toFixed(2).replace('.', ',')} eggs/s`);
-        setText(sellBtn, state.eggs > 0
-            ? `Vender ${formatNumber(state.eggs)} huevos · ${formatPesos(state.eggs * EGG.price)} COP`
-            : 'Vender huevos (basket empty)');
-        sellBtn.classList.toggle('empty', state.eggs === 0);
+        updateSell();
         for (const row of items) row.update();
         updateCoopList();
         coopPanel?.update();
+    }
+
+    function updateSell() {
+        const { buyer } = state;
+        const clock = (s) => {
+            const t = Math.max(0, Math.ceil(s));
+            return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+        };
+        let main;
+        let sub;
+        const here = buyer.phase === 'here';
+        if (here) {
+            const count = Math.min(state.eggs, buyer.want);
+            main = count > 0
+                ? `Vender ${formatNumber(count)} huevos · ${formatPesos(count * EGG.price)} COP`
+                : `${buyer.name} wants eggs · basket empty`;
+            sub = `${buyer.name} wants ${formatNumber(buyer.want)} · leaves in ${clock(buyer.timer)}`;
+        } else if (buyer.phase === 'coming') {
+            main = `${buyer.name} is coming…`;
+            sub = 'Up the road, with an empty bag';
+        } else {
+            main = 'Nobody at the gate';
+            sub = buyer.phase === 'away'
+                ? `A neighbour comes ahorita (~${clock(buyer.timer + NEIGHBOUR.gateX / NEIGHBOUR.walkSpeed)})`
+                : `${buyer.name} is walking home`;
+        }
+        setText(sellMain, main);
+        setText(sellSub, sub);
+        sellBtn.classList.toggle('empty', !here || state.eggs === 0);
+        sellBtn.classList.toggle('ready', here && state.eggs > 0);
     }
 
     function stat(parent, icon, title, unit = '') {
@@ -244,6 +306,10 @@ export function createUI(root, state, sprites, actions) {
         return {
             row,
             update() {
+                if (item.visible) {
+                    row.hidden = !item.visible();
+                    if (row.hidden) return;
+                }
                 if (item.dynamic) {
                     const def = item.dynamic();
                     row.hidden = !def;

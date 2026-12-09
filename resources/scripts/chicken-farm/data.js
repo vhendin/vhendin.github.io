@@ -15,7 +15,7 @@ export const AUTOSAVE_MS = 10_000;
 export const START = { pesos: 2_500, eggs: 0, feed: 40, hens: 1 };
 
 export const EGG = {
-    price: 300, // pesos the neighbour pays at the gate (better buyers come later)
+    price: 300, // pesos the neighbour pays per egg (better buyers come later)
     goldChance: 0.01,
     goldValue: 25, // a golden egg counts as this many eggs
     groundCap: 40, // hens stop laying when the yard is this full
@@ -50,6 +50,66 @@ export const SHOP = {
         amount: 50,
     },
 };
+
+/**
+ * The neighbour: the only buyer for now. She walks up the road to the gate
+ * now and then, wants a handful of eggs and waits a while. Selling is only
+ * possible while she's there, so the sell button can't be spammed.
+ * Word gets around: on top of `want` she also buys `spread` × what the
+ * flock lays between two visits, so she keeps up as the farm grows.
+ */
+export const NEIGHBOUR = {
+    names: ['Doña Marta', 'Don Jairo', 'La profe Gloria', 'Doña Rubiela', 'Don Eliécer'],
+    firstVisit: 12, // seconds until the very first visit
+    every: [45, 90], // seconds between visits
+    stay: 40, // seconds she waits at the gate
+    want: [6, 12],
+    spread: 1,
+    walkSpeed: 20, // px per second
+    gateX: 66, // where she stands on the road, next to the house
+};
+
+/** Basket levels: how many collected eggs can wait to be sold. Bought in order. */
+export const BASKETS = [
+    { name: 'Canasta', cap: 30 },
+    { name: 'Huacal', desc: 'A wooden crate. Holds 100 eggs, and most of them survive.', cap: 100, cost: 6_000 },
+    { name: 'Cuarto de huevos', desc: 'A little storeroom behind the house. Holds 400 eggs.', cap: 400, cost: 60_000 },
+    { name: 'Cuarto frío', desc: 'A cold room. Holds 2.000 eggs. Hums all night.', cap: 2_000, cost: 500_000 },
+];
+
+/**
+ * Workers pick up eggs in the yard (and can learn to sell at the gate).
+ * `work`/`phone`: seconds of work between phone breaks, and how long a break lasts.
+ */
+export const WORKERS = [
+    {
+        id: 'sobrino',
+        name: 'El sobrino',
+        desc: 'Your nephew. Picks up eggs for a few pesos. Says he\'s coming "ahorita". Spends a lot of time on his phone.',
+        cost: 15_000,
+        speed: 14, // px per second
+        work: [12, 25],
+        phone: [6, 14],
+        sprite: 'sobrino',
+    },
+    {
+        id: 'robot',
+        name: 'Recogetrón 3000',
+        desc: 'A rusty egg-picking robot from a cousin in Bogotá. Never on his phone. Only caught fire once.',
+        cost: 400_000,
+        speed: 24,
+        sprite: 'robot',
+        needsArea: 'gallinero',
+    },
+];
+
+/** Perks for a worker, bought once. `speed` adds to walking speed, `phone` scales phone breaks, `sells` = sells at the gate. */
+export const PERKS = [
+    { id: 'almuerzo', worker: 'sobrino', name: 'Almuerzo corrientazo', desc: 'Feed him lunch and he walks faster. +40% speed.', speed: 0.4, cost: 12_000 },
+    { id: 'puerta', worker: 'sobrino', name: 'Atender la puerta', desc: 'He sells to the neighbour for you, when he\'s not on his phone.', sells: true, cost: 30_000 },
+    { id: 'datos', worker: 'sobrino', name: 'Se acabaron los datos', desc: 'You stop paying for his phone plan. Half the phone breaks.', phone: 0.5, cost: 45_000 },
+    { id: 'aceite', worker: 'robot', name: 'Aceite 3 en 1', desc: 'Oil for the joints. +50% speed, less squeaking.', speed: 0.5, cost: 250_000 },
+];
 
 /** Internal pixel width of one farm area; the world is AREA_W × AREAS.length wide. */
 export const AREA_W = 240;
@@ -121,7 +181,24 @@ export const TEXT = {
     hungry: '¡Juemadre! The concentrado ran out. The hens are scratching for bugs and barely laying. Buy a sack!',
     yardFull: 'The yard is full of eggs, parce. Pick them up before something else does.',
     golden: '¡Uy! A golden egg! Worth 25 eggs. Don\'t tell the neighbours.',
-    soldNothing: 'Nothing to sell. The neighbour looks at your empty basket. You look back.',
+    soldNothing: (name) => `Nothing to sell. ${name} looks at your empty basket. You look back.`,
+    nobodyHere: 'Nobody at the gate. You wave the basket at the road. A dog looks back.',
+    sold: (n, name, pesos) => `Sold ${n} eggs to ${name}: ${pesos} pesos. ¡Bacano!`,
+    buyerHere: ['¿Hay huevitos?', '¡Buenas, vecino!', '¿Fiado no?', 'Quiubo pues…'],
+    buyerLeft: (name) => `${name} left with an empty bag. Now the whole vereda will know.`,
+    basketFull: 'The basket is full, parce. Sell some eggs, or get something bigger to keep them in.',
+    basketUp: (name, cap) => `A ${name}! Room for ${cap} eggs. Look at us, so organised.`,
+    hired: {
+        sobrino: '¡Llegó mi sobrino! He\'ll pick up the eggs. When he\'s not on his phone. Ahorita.',
+        robot: '¡El Recogetrón 3000! My cousin swears it only caught fire once. Stand back.',
+    },
+    perk: {
+        almuerzo: 'A corrientazo with soup and juice. Look at him go. Well. Walk.',
+        puerta: 'Now he talks to the neighbours. Mostly about his phone.',
+        datos: 'I cut his phone plan. He is not talking to me. More eggs, though.',
+        aceite: 'Oiled. It squeaks in a lower key now.',
+    },
+    phone: ['📱 ahorita…', '📱 un momentico', '📱 jajaja', '📱 *scrolling*'],
     areaLocked: (area, price) => `${area} is for sale: ${price}. Buy it in the shop.`,
     upgraded: (name, cap) => `¡Uy, qué belleza! A ${name}. Room for ${cap} hens. The neighbours are jealous already.`,
     areaSoon: (area) => `${area} opens ahorita. Which means… sometime.`,

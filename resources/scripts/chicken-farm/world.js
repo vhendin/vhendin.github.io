@@ -1,13 +1,16 @@
 /*
- * The Egg Finca — the living farm: hens walking, sitting and laying, and eggs
- * lying in the yard. Runs on the fixed simulation tick from main.js.
+ * The Egg Finca — the living farm: hens walking, sitting and laying, eggs
+ * lying in the yard, workers picking them up and the neighbour coming to the
+ * gate. Runs on the fixed simulation tick from main.js.
  *
- * Hens are runtime-only (rebuilt from state.hens on load); ground eggs are
- * kept in state.groundEggs so they survive a reload.
+ * Hens and workers are runtime-only (rebuilt from state on load); ground eggs
+ * and the neighbour's visit live in state so they survive a reload.
  */
 
-import { AREA_W, AREAS, COOP_LEVELS, EGG, HEN, YARD } from './data.js';
-import { coopGold, coopRest, coopSlots, housing } from './state.js';
+import { AREA_W, AREAS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
+import {
+    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, housing, sellToBuyer, workerDef, workerStats,
+} from './state.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
 
@@ -17,9 +20,31 @@ const rand = (min, max) => min + Math.random() * (max - min);
 export const roamWidth = (state) => state.areas.length * AREA_W;
 
 export function createWorld(state) {
-    const world = { hens: [], state, events: [] };
+    const world = { hens: [], workers: [], state, events: [] };
     syncHens(world);
+    syncWorkers(world);
     return world;
+}
+
+/** Add a worker entity for every hired worker; new ones walk out of the house door. */
+export function syncWorkers(world) {
+    for (const id of world.state.workers) {
+        if (world.workers.some((w) => w.id === id)) continue;
+        const def = workerDef(id);
+        world.workers.push({
+            id,
+            x: 40,
+            y: YARD.top + 4,
+            flip: false,
+            mode: 'idle', // idle | walk | pick | phone
+            timer: 0.5,
+            work: def.work ? rand(...def.work) : Infinity, // seconds until the next phone break
+            target: null, // the egg he's walking to
+            tx: 0,
+            ty: 0,
+            anim: Math.random() * 3000,
+        });
+    }
 }
 
 /** Add hen entities until they match state.hens; bought hens (`fromHouse`) walk out of the house door. */
@@ -139,6 +164,157 @@ export function stepWorld(world, dt) {
     if (hungry) world.events.push({ type: 'hungry' });
     if (home.includes(null)) world.events.push({ type: 'homeless' });
     if (full) world.events.push({ type: 'yardFull' });
+
+    stepWorkers(world, dt, maxX);
+    stepBuyer(world, dt);
+}
+
+/* ---------- workers: walk to the nearest egg and put it in the basket ---------- */
+
+const eggValue = (egg) => (egg.gold ? EGG.goldValue : 1);
+
+function stepWorkers(world, dt, maxX) {
+    const { state } = world;
+    for (const w of world.workers) {
+        const def = workerDef(w.id);
+        const stats = workerStats(state, w.id);
+
+        if (w.mode === 'phone') {
+            w.timer -= dt;
+            if (w.timer <= 0) {
+                w.mode = 'idle';
+                w.timer = 0;
+                w.work = rand(...def.work);
+            }
+            continue;
+        }
+        if (def.phone) {
+            w.work -= dt;
+            if (w.work <= 0 && w.mode !== 'pick') {
+                w.mode = 'phone';
+                w.target = null;
+                w.timer = rand(...def.phone) * stats.phone;
+                world.events.push({ type: 'phone', worker: w });
+                continue;
+            }
+        }
+        if (w.mode === 'pick') {
+            w.timer -= dt;
+            if (w.timer <= 0) w.mode = 'idle';
+            continue;
+        }
+
+        // Drop a target that's gone (picked by hand) or no longer fits in the basket.
+        const room = basketCap(state) - state.eggs;
+        if (w.target && (!state.groundEggs.includes(w.target) || eggValue(w.target) > room)) w.target = null;
+        if (!w.target) w.target = nearestEgg(world, w, room);
+
+        if (w.target) {
+            const egg = w.target;
+            if (moveTo(w, egg.x - (egg.x < w.x ? -3 : 3), egg.y + 1, stats.speed * dt)) {
+                if (collectEgg(world, egg)) world.events.push({ type: 'collected', egg, value: eggValue(egg) });
+                w.target = null;
+                w.mode = 'pick';
+                w.timer = 0.35;
+            } else {
+                w.mode = 'walk';
+            }
+            continue;
+        }
+
+        // Nothing to pick up: stroll about slowly.
+        if (w.mode === 'walk') {
+            if (moveTo(w, w.tx, w.ty, stats.speed * 0.5 * dt)) {
+                w.mode = 'idle';
+                w.timer = rand(1.5, 4);
+            }
+        } else {
+            w.timer -= dt;
+            if (w.timer <= 0) {
+                w.mode = 'walk';
+                w.tx = clamp(w.x + rand(-40, 40), 16, maxX);
+                w.ty = clamp(w.y + rand(-15, 15), YARD.top, YARD.bottom);
+            }
+        }
+    }
+}
+
+/** Nearest egg that fits in the basket and no other worker is already going for. */
+function nearestEgg(world, worker, room) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const egg of world.state.groundEggs) {
+        if (eggValue(egg) > room || world.workers.some((w) => w !== worker && w.target === egg)) continue;
+        const d = Math.hypot(egg.x - worker.x, egg.y - worker.y);
+        if (d < bestDist) {
+            best = egg;
+            bestDist = d;
+        }
+    }
+    return best;
+}
+
+/** Step an entity towards (x, y); returns true on arrival. */
+function moveTo(e, x, y, step) {
+    const dx = x - e.x;
+    const dy = y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= step) {
+        e.x = x;
+        e.y = y;
+        return true;
+    }
+    e.x += (dx / dist) * step;
+    e.y += (dy / dist) * step;
+    if (Math.abs(dx) > 0.5) e.flip = dx < 0;
+    return false;
+}
+
+/* ---------- the neighbour: away → coming → here → leaving → away ---------- */
+
+function stepBuyer(world, dt) {
+    const { state } = world;
+    const buyer = state.buyer;
+    const step = NEIGHBOUR.walkSpeed * dt;
+    if (buyer.phase === 'away') {
+        buyer.timer -= dt;
+        if (buyer.timer <= 0) {
+            const others = NEIGHBOUR.names.filter((n) => n !== buyer.name);
+            Object.assign(buyer, {
+                phase: 'coming',
+                x: -12,
+                name: others[Math.floor(Math.random() * others.length)],
+                want: buyerWants(state),
+                bought: 0,
+            });
+        }
+    } else if (buyer.phase === 'coming') {
+        buyer.x += step;
+        if (buyer.x >= NEIGHBOUR.gateX) {
+            buyer.x = NEIGHBOUR.gateX;
+            buyer.phase = 'here';
+            buyer.timer = NEIGHBOUR.stay;
+            world.events.push({ type: 'buyerHere' });
+        }
+    } else if (buyer.phase === 'here') {
+        buyer.timer -= dt;
+        // A worker who tends the gate sells once there's enough, or before she gives up.
+        const seller = world.workers.find((w) => w.mode !== 'phone' && workerStats(state, w.id).sells);
+        if (seller && state.eggs > 0 && (state.eggs >= buyer.want || buyer.timer < 5)) {
+            const sale = sellToBuyer(state);
+            world.events.push({ type: 'autoSold', ...sale, name: buyer.name });
+        }
+        if (buyer.phase === 'here' && buyer.timer <= 0) {
+            buyer.phase = 'leaving';
+            if (!buyer.bought) world.events.push({ type: 'buyerLeft', name: buyer.name });
+        }
+    } else {
+        buyer.x -= step;
+        if (buyer.x <= -12) {
+            buyer.phase = 'away';
+            buyer.timer = rand(...NEIGHBOUR.every);
+        }
+    }
 }
 
 function layEgg(world, hen, nest) {
@@ -155,19 +331,26 @@ function layEgg(world, hen, nest) {
     world.events.push({ type: gold ? 'golden' : 'egg', egg });
 }
 
-/** The egg nearest to a tap (world px) within `radius`, removed from the yard. */
-export function pickEgg(world, x, y, radius) {
-    const eggs = world.state.groundEggs;
-    let best = -1;
+/** The egg nearest to a tap (world px) within `radius`, or null. */
+export function eggAt(world, x, y, radius) {
+    let best = null;
     let bestDist = radius;
-    eggs.forEach((egg, i) => {
+    for (const egg of world.state.groundEggs) {
         const d = Math.hypot(egg.x - x, egg.y - 4 - y);
         if (d <= bestDist) {
-            best = i;
+            best = egg;
             bestDist = d;
         }
-    });
-    return best < 0 ? null : eggs.splice(best, 1)[0];
+    }
+    return best;
+}
+
+/** Move an egg from the yard into the basket; false (egg stays) if the basket is full. */
+export function collectEgg(world, egg) {
+    if (!addToBasket(world.state, eggValue(egg))) return false;
+    const eggs = world.state.groundEggs;
+    eggs.splice(eggs.indexOf(egg), 1);
+    return true;
 }
 
 /** The hen under a tap, for a cluck (hens inside a coop can't be poked). */

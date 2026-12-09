@@ -5,7 +5,9 @@
  * world.js; only what must survive a reload is stored here.
  */
 
-import { ADDONS, AREA_W, AREAS, COOP_LEVELS, EGG, HEN, SAVE_KEY, SHOP, START, UPGRADE_GROWTH } from './data.js';
+import {
+    ADDONS, AREA_W, AREAS, BASKETS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, START, UPGRADE_GROWTH, WORKERS,
+} from './data.js';
 
 export function createState() {
     return {
@@ -16,7 +18,12 @@ export function createState() {
         hens: START.hens,
         coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i
         areas: ['casa'],
+        basket: 0, // BASKETS level: how many eggs can wait to be sold
         groundEggs: [], // [{ x, y, gold }] eggs lying in the yard
+        // The neighbour's visit: away → coming → here → leaving → away.
+        buyer: { phase: 'away', timer: NEIGHBOUR.firstVisit, x: -12, name: NEIGHBOUR.names[0], want: 0, bought: 0 },
+        workers: [], // hired worker ids
+        perks: [], // bought perk ids
         seenIntro: false,
         stats: { laid: 0, collected: 0, sold: 0, earned: 0 },
     };
@@ -44,7 +51,7 @@ export function load() {
             saved.coops = Array.from({ length: Math.min(saved.nests, 3) }, () => ({ level: 0, addons: [] }));
         }
         delete saved.nests;
-        return { ...fresh, ...saved, stats: { ...fresh.stats, ...saved.stats } };
+        return { ...fresh, ...saved, buyer: { ...fresh.buyer, ...saved.buyer }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
     }
@@ -125,6 +132,42 @@ export function upgradeCost(state, i) {
 
 export const addonCost = (coop, addon) => addon.base * (coop.level + 1);
 
+/* ---------- basket, buyer, workers ---------- */
+
+export const basketCap = (state) => BASKETS[state.basket].cap;
+export const nextBasket = (state) => BASKETS[state.basket + 1] || null;
+
+/** Put a collected egg (worth `value`) in the basket, if it fits. */
+export function addToBasket(state, value) {
+    if (state.eggs + value > basketCap(state)) return false;
+    state.eggs += value;
+    state.stats.collected += value;
+    return true;
+}
+
+/** How many eggs the neighbour asks for on this visit: a handful, plus her share of what the flock lays. */
+export function buyerWants(state) {
+    const [min, max] = NEIGHBOUR.want;
+    const [a, b] = NEIGHBOUR.every;
+    const handful = min + Math.floor(Math.random() * (max - min + 1));
+    return handful + Math.round(eggsPerSecond(state) * ((a + b) / 2) * NEIGHBOUR.spread);
+}
+
+export const workerDef = (id) => WORKERS.find((w) => w.id === id);
+export const perkDef = (id) => PERKS.find((p) => p.id === id);
+export const hasPerk = (state, id) => state.perks.includes(id);
+
+/** A worker's walking speed and phone-break scale, with perks. */
+export function workerStats(state, id) {
+    const def = workerDef(id);
+    const perks = PERKS.filter((p) => p.worker === id && hasPerk(state, p.id));
+    return {
+        speed: def.speed * (1 + perks.reduce((sum, p) => sum + (p.speed || 0), 0)),
+        phone: perks.reduce((scale, p) => scale * (p.phone ?? 1), 1),
+        sells: perks.some((p) => p.sells),
+    };
+}
+
 /** Eggs per second for the whole flock, ignoring feed (used for the stats line). Hens without a seat lay nothing. */
 export function eggsPerSecond(state) {
     const rests = state.coops.map(coopRest);
@@ -175,6 +218,28 @@ export function buyFeed(state) {
     return true;
 }
 
+export function buyBasket(state) {
+    const next = nextBasket(state);
+    if (!next || !spend(state, next.cost)) return false;
+    state.basket += 1;
+    return true;
+}
+
+export function hireWorker(state, id) {
+    const def = workerDef(id);
+    if (state.workers.includes(id) || (def.needsArea && !hasArea(state, def.needsArea))) return false;
+    if (!spend(state, def.cost)) return false;
+    state.workers.push(id);
+    return true;
+}
+
+export function buyPerk(state, id) {
+    const def = perkDef(id);
+    if (hasPerk(state, id) || !state.workers.includes(def.worker) || !spend(state, def.cost)) return false;
+    state.perks.push(id);
+    return true;
+}
+
 export function buyArea(state) {
     const area = nextArea(state);
     if (!area || !spend(state, area.cost)) return false;
@@ -182,12 +247,22 @@ export function buyArea(state) {
     return true;
 }
 
-/** Sell every egg in the basket at the gate. Returns the pesos earned. */
-export function sellAll(state) {
-    const pesos = state.eggs * EGG.price;
-    state.stats.sold += state.eggs;
+/**
+ * Sell to the neighbour at the gate: as many as she wants, up to what's in
+ * the basket. She walks off once she has all she wanted.
+ * Returns { count, pesos } (count 0 if she isn't there or the basket is empty).
+ */
+export function sellToBuyer(state) {
+    const { buyer } = state;
+    if (buyer.phase !== 'here') return { count: 0, pesos: 0 };
+    const count = Math.min(state.eggs, buyer.want);
+    const pesos = count * EGG.price;
+    state.eggs -= count;
+    buyer.want -= count;
+    buyer.bought += count;
+    state.stats.sold += count;
     state.stats.earned += pesos;
     state.pesos += pesos;
-    state.eggs = 0;
-    return pesos;
+    if (buyer.want <= 0) buyer.phase = 'leaving';
+    return { count, pesos };
 }

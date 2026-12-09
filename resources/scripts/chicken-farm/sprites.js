@@ -471,6 +471,69 @@ function noiseTile(base, specks) {
 const grass = noiseTile('g', [['G', 22], ['h', 14]]);
 const dirt = noiseTile('u', [['U', 20], ['w', 5]]);
 
+/* ---------- people & machines in the yard (facing right; flipped when walking left) ---------- */
+
+/** The neighbour (14×17): hair in a bun, red polka-dot dress, egg basket on her arm. */
+const vecinaTop = [
+    '.....dddd.....',
+    '....dddddd....',
+    '....dppppd....',
+    '....dpkpkd....',
+    '.....pqqp.....',
+    '......pp......',
+    '....rrrrrr.ll.',
+    '...rrWrrWrrl.l',
+    '...rrrrrrrpl.l',
+    '...prWrrWrLLLL',
+    '....rrrrrrLwwL',
+    '....rWrrWrLLLL',
+    '...rrrrrrrr...',
+    '...rrWrrWrr...',
+];
+const vecina = [...vecinaTop, '....pp..pp....', '....pp..pp....', '...kkk..kkk...'];
+const vecinaWalk = [...vecinaTop, '.....pp.pp....', '....pp...pp...', '...kk.....kk..'];
+
+/** El sobrino (12×17): backwards cap, yellow jersey, jeans; `phone` = head down, phone up. */
+function sobrino({ walk = false, phone = false } = {}) {
+    const head = [
+        '....bbbb....',
+        '...bbbbbb...',
+        '.bbbdpppp...',
+        phone ? '....pppPp...' : '....ppkpk...',
+        phone ? '....ppkpk...' : '....pppPp...',
+        '.....ppp....',
+    ];
+    const body = phone
+        ? ['...yyyyyy...', '..yyyyyykk..', '..yyyyyypk..', '..yyyyyyp...', '....yyyy....']
+        : ['...yyyyyy...', '..yyyByyyy..', '..yyyyyyyy..', '..pyyyyyyp..', '....yyyy....'];
+    const legs = walk
+        ? ['....BBBB....', '....BB.BB...', '...BB...BB..', '...BB...BB..', '..WWW..WWW..', '............']
+        : ['....BBBB....', '....BBBB....', '....BB.BB...', '....BB.BB...', '....BB.BB...', '...WWW.WWW..'];
+    return [...head, ...body, ...legs];
+}
+
+/** Recogetrón 3000 (14×16): a rusty box on treads with a warning light. */
+function robot({ walk = false } = {}) {
+    return [
+        '......k.......',
+        '......o.......',
+        '...uuuuuuuu...',
+        '...uUUUUUUu...',
+        '...uUbbUbbu...',
+        '...uUUUUUUu...',
+        '...uUkkkkUu...',
+        '...uuuuuuuu...',
+        '.....nnnn.....',
+        '..uuuuuuuuuu..',
+        'nnuUUUyyUUUunn',
+        'n.uUUUyyUUUu.n',
+        'n.uUUUUUUUUu.n',
+        '..uuuuuuuuuu..',
+        walk ? '..nknknknknk..' : '..knknknknkn..',
+        '...kkkkkkkk...',
+    ];
+}
+
 /* ---------- registry ---------- */
 
 export const SPRITES = {
@@ -493,6 +556,9 @@ export const SPRITES = {
             surprised: david({ mood: 'surprised' }),
         },
     },
+    vecina: { outline: true, frames: { idle: vecina, walk: vecinaWalk } },
+    sobrino: { outline: true, frames: { idle: sobrino(), walk: sobrino({ walk: true }), phone: sobrino({ phone: true }) } },
+    robot: { outline: true, frames: { idle: robot(), walk: robot({ walk: true }) } },
     house: { outline: true, frames: { idle: house } },
     signForSale: { outline: true, frames: { idle: signForSale } },
     signSoon: { outline: true, frames: { idle: signSoon } },

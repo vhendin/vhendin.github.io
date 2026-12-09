@@ -7,13 +7,13 @@
  * is hidden or closed.
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, COOP_LEVELS, EGG, TEXT, TICK_MS } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, NEIGHBOUR, TEXT, TICK_MS } from './data.js';
 import { renderGallery } from './render.js';
 import { createScene } from './scene.js';
 import { buildSprites } from './sprites.js';
 import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
-import { createWorld, henAt, pickEgg, stepWorld, syncHens } from './world.js';
+import { collectEgg, createWorld, eggAt, henAt, stepWorld, syncHens, syncWorkers } from './world.js';
 
 const root = document.getElementById('app');
 const sprites = buildSprites();
@@ -32,14 +32,30 @@ function startGame() {
     let resetting = false;
 
     // Warnings fire once, then stay quiet until the problem is fixed.
-    const warned = { hungry: false, yardFull: false, homeless: false };
+    const warned = { hungry: false, yardFull: false, homeless: false, basketFull: false };
+    const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
     const ui = createUI(root, state, sprites, {
         sell() {
-            if (state.eggs === 0) return ui.say(TEXT.soldNothing, 'worried');
-            const count = state.eggs;
-            const pesos = S.sellAll(state);
-            ui.say(`Sold ${formatNumber(count)} eggs to the neighbour: ${formatPesos(pesos)} pesos. ¡Bacano!`);
+            const { buyer } = state;
+            if (buyer.phase !== 'here') return ui.say(TEXT.nobodyHere, 'worried');
+            if (state.eggs === 0) return ui.say(TEXT.soldNothing(buyer.name), 'worried');
+            const { count, pesos } = S.sellToBuyer(state);
+            warned.basketFull = false;
+            ui.say(TEXT.sold(formatNumber(count), buyer.name, formatPesos(pesos)));
+        },
+        buyBasket() {
+            if (!S.buyBasket(state)) return;
+            warned.basketFull = false;
+            ui.say(TEXT.basketUp(BASKETS[state.basket].name, S.basketCap(state)), 'surprised');
+        },
+        hire(id) {
+            if (!S.hireWorker(state, id)) return;
+            syncWorkers(world);
+            ui.say(TEXT.hired[id], 'surprised', 6000);
+        },
+        buyPerk(id) {
+            if (S.buyPerk(state, id)) ui.say(TEXT.perk[id]);
         },
         buyHen() {
             if (S.buyHen(state)) syncHens(world, true);
@@ -81,11 +97,17 @@ function startGame() {
 
     /** Tap on the farm: pick up an egg, poke a hen, or ask about a locked area. */
     function onTap(x, y, radius) {
-        const egg = pickEgg(world, x, y, radius);
+        const egg = eggAt(world, x, y, radius);
         if (egg) {
+            if (!collectEgg(world, egg)) {
+                scene.float('¡Canasta llena!', egg.x, egg.y - 10, 'small');
+                if (!warned.basketFull) {
+                    warned.basketFull = true;
+                    ui.say(TEXT.basketFull, 'worried', 6000);
+                }
+                return;
+            }
             const value = egg.gold ? EGG.goldValue : 1;
-            state.eggs += value;
-            state.stats.collected += value;
             scene.float(`+${value}`, egg.x, egg.y - 10, egg.gold ? 'gold' : '');
             if (state.groundEggs.length < EGG.groundCap) warned.yardFull = false;
             return;
@@ -101,7 +123,7 @@ function startGame() {
             return;
         }
         const hen = henAt(world, x, y);
-        if (hen) scene.float(TEXT.henTaps[Math.floor(Math.random() * TEXT.henTaps.length)], hen.x, hen.y - 18, 'small');
+        if (hen) scene.float(pick(TEXT.henTaps), hen.x, hen.y - 18, 'small');
     }
 
     function handleEvents() {
@@ -114,6 +136,16 @@ function startGame() {
             if (event.type === 'homeless' && !warned.homeless) {
                 warned.homeless = true;
                 ui.say(TEXT.homeless, 'worried', 8000);
+            }
+            if (event.type === 'collected') {
+                scene.float(`+${event.value}`, event.egg.x, event.egg.y - 10, event.egg.gold ? 'gold' : 'small');
+            }
+            if (event.type === 'phone') scene.float(pick(TEXT.phone), event.worker.x, event.worker.y - 22, 'small');
+            if (event.type === 'buyerHere') scene.float(pick(TEXT.buyerHere), NEIGHBOUR.gateX, 138, 'small');
+            if (event.type === 'buyerLeft') ui.say(TEXT.buyerLeft(event.name), 'worried', 5000);
+            if (event.type === 'autoSold' && event.count) {
+                scene.float(`+${formatPesos(event.pesos)}`, NEIGHBOUR.gateX, 132, 'gold');
+                warned.basketFull = false;
             }
             if (event.type === 'yardFull' && !warned.yardFull) {
                 warned.yardFull = true;
