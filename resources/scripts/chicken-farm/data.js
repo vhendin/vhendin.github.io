@@ -30,7 +30,7 @@ export const EGG = {
 export const SPEEDS = [1, 2, 4];
 
 export const HEN = {
-    layEvery: 12, // seconds between eggs for a seated hen at laying ×1
+    layEvery: 4, // seconds between eggs for a seated hen at laying ×1
     eatEvery: 12, // seconds per ración, per hen — laying or not
     forageRate: 0.25, // laying speed with no feed (scratching for bugs)
     sitSeconds: 1.2, // time spent sitting before the egg pops out
@@ -71,9 +71,9 @@ export const SHOP = {
  */
 export const NEIGHBOUR = {
     names: ['Doña Marta', 'Don Jairo', 'La profe Gloria', 'Doña Rubiela', 'Don Eliécer'],
-    firstVisit: 12, // seconds until the very first visit
-    every: [45, 90], // seconds between visits
-    stay: 40, // seconds she waits at the gate
+    firstVisit: 6, // seconds until the very first visit
+    every: [20, 40], // seconds between visits
+    stay: 30, // seconds she waits at the gate
     want: [6, 12],
     spread: 1,
     walkSpeed: 20, // px per second
@@ -128,8 +128,8 @@ export const CHANNELS = [
 
 /** Basket levels: how many collected eggs can wait to be sold. Bought in order. */
 export const BASKETS = [
-    { name: 'Canasta', cap: 30 },
-    { name: 'Huacal', desc: 'A wooden crate. Holds 100 eggs, and most of them survive.', cap: 100, cost: 6_000 },
+    { name: 'Canasta', cap: 50 },
+    { name: 'Huacal', desc: 'A wooden crate. Holds 150 eggs, and most of them survive.', cap: 150, cost: 6_000 },
     { name: 'Cuarto de huevos', desc: 'A little storeroom behind the house. Holds 400 eggs.', cap: 400, cost: 60_000 },
     { name: 'Cuarto frío', desc: 'A cold room. Holds 2.000 eggs. Hums all night.', cap: 2_000, cost: 500_000 },
 ];
@@ -143,7 +143,7 @@ export const WORKERS = [
         id: 'sobrino',
         name: 'El sobrino',
         desc: 'Your nephew. Picks up eggs for a few pesos. Says he\'s coming "ahorita". Spends a lot of time on his phone.',
-        cost: 15_000,
+        cost: 6_000,
         speed: 14, // px per second
         work: [12, 25],
         phone: [6, 14],
