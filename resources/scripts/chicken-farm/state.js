@@ -70,7 +70,11 @@ export function scaledCost({ base, growth }, bought) {
     return Math.ceil((base * growth ** bought) / 100) * 100;
 }
 
-export const henCost = (state) => scaledCost(SHOP.hen, state.hens - START.hens);
+/** Hens: `base × (1 + bought/step)^power`, rounded up to 100 pesos. */
+export function henCost(state) {
+    const { base, step, power } = SHOP.hen;
+    return Math.ceil((base * (1 + (state.hens - START.hens) / step) ** power) / 100) * 100;
+}
 export const coopCost = (state) => scaledCost(SHOP.coop, state.coops.length - 1);
 
 export const areaDef = (id) => AREAS.find((a) => a.id === id);

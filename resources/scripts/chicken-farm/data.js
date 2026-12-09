@@ -29,13 +29,16 @@ export const HEN = {
     walkSpeed: 12, // px per second
 };
 
-/** Shop items. Scaling items cost `base × growth^bought`, rounded up to 100 pesos. */
+/** Shop items. Scaling items cost `base × growth^bought` (hens: a gentler polynomial), rounded up to 100 pesos. */
 export const SHOP = {
     hen: {
         name: 'Gallina criolla',
         desc: 'A tough little country hen. Lays eggs, judges you. Only lays with a seat in a coop; without one she just eats and wanders.',
+        // Polynomial, not exponential: a farm can hold hundreds of hens, and each
+        // one lays the same, so the price only grows about as fast as the flock.
         base: 2_500,
-        growth: 1.15,
+        step: 10, // cost = base × (1 + bought / step)^power
+        power: 1.5,
     },
     coop: {
         name: 'Nido de cajón',
