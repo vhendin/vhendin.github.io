@@ -9,7 +9,7 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, COOP_LEVELS, YARD } from './data.js';
+import { AREA_W, AREAS, COOP_LEVELS, EGG, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
 import { coopSlots, hasArea, workerDef } from './state.js';
@@ -238,6 +238,8 @@ export function createScene(host, sprites, world, { onTap }) {
         const now = performance.now();
         for (const egg of state.groundEggs) {
             if (egg.x < cam - 8 || egg.x > cam + viewW + 8) continue;
+            // Blink when it's about to go bad.
+            if (egg.age > EGG.spoilAfter - EGG.spoilWarn && Math.floor(time / 150) % 2) continue;
             const age = now - (egg.born || 0);
             const hop = age < 350 ? Math.round(Math.sin((age / 350) * Math.PI) * 5) : 0;
             things.push([egg.y - 0.1, egg.gold ? sprites.goldenEgg.idle : sprites.egg.idle, egg.x, egg.y - hop, false]);

@@ -19,7 +19,15 @@ export const EGG = {
     goldChance: 0.01,
     goldValue: 25, // a golden egg counts as this many eggs
     groundCap: 40, // hens stop laying when the yard is this full
+    spoilAfter: 60, // game seconds an egg survives on the ground in the sun
+    spoilWarn: 10, // it blinks for this long before it goes bad
 };
+
+/**
+ * Game speeds the ⏩ button cycles through. Everything runs faster, including
+ * eggs going bad on the ground, so at ×4 there's a quarter of the time to pick them up.
+ */
+export const SPEEDS = [1, 2, 4];
 
 export const HEN = {
     layEvery: 12, // seconds between eggs for a seated hen at laying ×1
@@ -228,6 +236,8 @@ export const TEXT = {
     ],
     homeless: 'Parce, some hens have no seat in a coop. They eat, they wander, they don\'t lay. Build or upgrade a coop and they\'ll move in.',
     hungry: '¡Juemadre! The concentrado ran out. The hens are scratching for bugs and barely laying. Buy a sack!',
+    spoiled: 'An egg went bad in the sun, parce. Eggs on the ground last a minute, and when time runs faster they go bad faster. Pick them up!',
+    speedUp: '¡Hágale, más rápido! Hens lay faster, buyers come faster… and eggs on the ground go bad faster too.',
     yardFull: 'The yard is full of eggs, parce. Pick them up before something else does.',
     golden: '¡Uy! A golden egg! Worth 25 eggs. Don\'t tell the neighbours.',
     soldNothing: (name) => `Nothing to sell. ${name} looks at your empty basket. You look back.`,

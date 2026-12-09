@@ -162,6 +162,8 @@ export function stepWorld(world, dt) {
         hen.x = Math.min(hen.x, maxX);
     });
 
+    spoilEggs(world, dt);
+
     if (hungry) world.events.push({ type: 'hungry' });
     if (home.includes(null)) world.events.push({ type: 'homeless' });
     if (full) world.events.push({ type: 'yardFull' });
@@ -319,6 +321,16 @@ function stepBuyer(world, dt) {
     }
 }
 
+/** Eggs on the ground age, and go bad after EGG.spoilAfter game seconds. */
+function spoilEggs(world, dt) {
+    const { state } = world;
+    for (const egg of state.groundEggs) egg.age = (egg.age || 0) + dt;
+    const bad = state.groundEggs.filter((egg) => egg.age >= EGG.spoilAfter);
+    if (!bad.length) return;
+    state.groundEggs = state.groundEggs.filter((egg) => egg.age < EGG.spoilAfter);
+    for (const egg of bad) world.events.push({ type: 'spoiled', egg });
+}
+
 function layEgg(world, hen, nest) {
     const { state } = world;
     const gold = Math.random() < (nest ? nest.gold : EGG.goldChance);
@@ -326,6 +338,7 @@ function layEgg(world, hen, nest) {
         x: Math.round(hen.x + (nest ? rand(-8, 8) : 0)),
         y: Math.round(nest ? hen.y + rand(4, 9) : hen.y),
         gold,
+        age: 0,
         born: performance.now(),
     };
     state.groundEggs.push(egg);

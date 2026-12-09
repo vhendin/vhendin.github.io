@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKETS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, START, UPGRADE_GROWTH, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKETS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -19,7 +19,8 @@ export function createState() {
         coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i
         areas: ['casa'],
         basket: 0, // BASKETS level: how many eggs can wait to be sold
-        groundEggs: [], // [{ x, y, gold }] eggs lying in the yard
+        groundEggs: [], // [{ x, y, gold, age }] eggs lying in the yard; `age` in game seconds
+        speed: 1, // game speed, one of SPEEDS
         // The neighbour's visit: away → coming → here → leaving → away.
         buyer: { phase: 'away', timer: NEIGHBOUR.firstVisit, x: -12, name: NEIGHBOUR.names[0], want: 0, bought: 0 },
         workers: [], // hired worker ids
@@ -53,6 +54,7 @@ export function load() {
             saved.coops = Array.from({ length: Math.min(saved.nests, 3) }, () => ({ level: 0, addons: [] }));
         }
         delete saved.nests;
+        if (!SPEEDS.includes(saved.speed)) saved.speed = 1;
         return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
@@ -307,6 +309,12 @@ export function toggleChannel(state, id) {
     if (!channel) return false;
     channel.on = !channel.on;
     return true;
+}
+
+/** Next game speed (×1 → ×2 → ×4 → ×1). */
+export function cycleSpeed(state) {
+    state.speed = SPEEDS[(SPEEDS.indexOf(state.speed) + 1) % SPEEDS.length];
+    return state.speed;
 }
 
 export function buyArea(state) {

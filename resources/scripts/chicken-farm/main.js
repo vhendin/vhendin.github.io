@@ -32,7 +32,7 @@ function startGame() {
     let resetting = false;
 
     // Warnings fire once, then stay quiet until the problem is fixed.
-    const warned = { hungry: false, yardFull: false, homeless: false, basketFull: false };
+    const warned = { hungry: false, yardFull: false, homeless: false, basketFull: false, spoiled: false, speedUp: false };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
     const ui = createUI(root, state, sprites, {
@@ -56,6 +56,12 @@ function startGame() {
         },
         buyPerk(id) {
             if (S.buyPerk(state, id)) ui.say(TEXT.perk[id]);
+        },
+        cycleSpeed() {
+            if (S.cycleSpeed(state) > 1 && !warned.speedUp) {
+                warned.speedUp = true;
+                ui.say(TEXT.speedUp, 'surprised', 6000);
+            }
         },
         buyChannel(id) {
             if (S.buyChannel(state, id)) ui.say(TEXT.channelOpen[id], 'surprised', 6000);
@@ -153,6 +159,13 @@ function startGame() {
                 scene.float(`+${formatPesos(event.pesos)}`, NEIGHBOUR.gateX, 132, 'gold');
                 warned.basketFull = false;
             }
+            if (event.type === 'spoiled') {
+                scene.float('💨', event.egg.x, event.egg.y - 8, 'small');
+                if (!warned.spoiled) {
+                    warned.spoiled = true;
+                    ui.say(TEXT.spoiled, 'worried', 7000);
+                }
+            }
             if (event.type === 'channelSold') onChannelSold(event);
             if (event.type === 'channelSoon') ui.say(TEXT.superSoon(formatNumber(event.have), formatNumber(event.need)), 'worried', 6000);
             if (event.type === 'fiadoPaid') ui.say(TEXT.fiadoPaid(formatPesos(event.pesos)), 'surprised');
@@ -186,9 +199,10 @@ function startGame() {
     let acc = 0;
     function frame(now) {
         // Cap the catch-up so a background tab doesn't fast-forward (offline progress is Phase 2).
+        // The ⏩ speed runs more simulation steps per real millisecond.
         const dt = Math.min(Math.max(0, now - last), 1000);
         last = now;
-        acc += dt;
+        acc += dt * state.speed;
         while (acc >= TICK_MS) {
             stepWorld(world, TICK_MS / 1000);
             acc -= TICK_MS;

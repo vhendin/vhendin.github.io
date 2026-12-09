@@ -579,3 +579,23 @@ a {
 .price.toggle {
     background: var(--straw);
 }
+
+/* Game speed button, bottom-right of the scene. */
+.speed {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    z-index: 2;
+    font-family: var(--font-pixel);
+    font-size: 0.95rem;
+    padding: 4px 8px;
+    background: rgba(243, 236, 221, 0.9);
+    border: var(--border);
+    box-shadow: 3px 3px 0 var(--roast);
+    color: var(--roast);
+    cursor: pointer;
+}
+
+.speed.fast {
+    background: var(--yellow);
+}

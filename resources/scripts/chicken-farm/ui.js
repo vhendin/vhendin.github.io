@@ -39,9 +39,9 @@ export function formatNumber(n) {
 
 export const formatPesos = (n) => `$${formatNumber(n)}`;
 
-/** Seconds as a countdown: 75 → "1:15". */
-function clock(seconds) {
-    const t = Math.max(0, Math.ceil(seconds));
+/** Game seconds as a real-time countdown at the current game speed: 75 at ×1 → "1:15". */
+function clock(seconds, speed = 1) {
+    const t = Math.max(0, Math.ceil(seconds / speed));
     return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 }
 
@@ -151,7 +151,7 @@ export function createUI(root, state, sprites, actions) {
             if (!channel) return [deal, channelBlock(state, def)].filter(Boolean).join(' · ');
             const owed = channel.owed?.length ? ` · ${formatPesos(fiadoOwed(state))} on fiado` : '';
             if (!channel.on) return `Paused${owed}`;
-            const next = def.id === 'chiva' && channel.timer <= 0 ? 'on the road now' : `next pickup in ${clock(channel.timer)}`;
+            const next = def.id === 'chiva' && channel.timer <= 0 ? 'on the road now' : `next pickup in ${clock(channel.timer, state.speed)}`;
             return `${deal} · ${next}${owed}`;
         },
         price: () => def.cost,
@@ -222,6 +222,13 @@ export function createUI(root, state, sprites, actions) {
     dock.append(face, bubble);
     sceneHost.append(dock);
 
+    // Game speed: ×1 → ×2 → ×4. Faster time also means eggs on the ground go bad faster.
+    const speedBtn = el('button', 'speed');
+    speedBtn.type = 'button';
+    speedBtn.setAttribute('aria-label', 'Game speed');
+    speedBtn.addEventListener('click', actions.cycleSpeed);
+    sceneHost.append(speedBtn);
+
     let message = null; // { mood, until }
     let baseMood = 'happy';
     let shownFrame = '';
@@ -270,6 +277,8 @@ export function createUI(root, state, sprites, actions) {
         hens.parentElement.classList.toggle('warn', housedHens(state) < state.hens);
         setText(rate, `${eggsPerSecond(state).toFixed(2).replace('.', ',')} eggs/s`);
         updateSell();
+        setText(speedBtn, `⏩ ×${state.speed}`);
+        speedBtn.classList.toggle('fast', state.speed > 1);
         for (const row of items) row.update();
         updateCoopList();
         coopPanel?.update();
@@ -285,14 +294,14 @@ export function createUI(root, state, sprites, actions) {
             main = count > 0
                 ? `Vender ${formatNumber(count)} huevos · ${formatPesos(count * EGG.price)} COP`
                 : `${buyer.name} wants eggs · basket empty`;
-            sub = `${buyer.name} wants ${formatNumber(buyer.want)} · leaves in ${clock(buyer.timer)}`;
+            sub = `${buyer.name} wants ${formatNumber(buyer.want)} · leaves in ${clock(buyer.timer, state.speed)}`;
         } else if (buyer.phase === 'coming') {
             main = `${buyer.name} is coming…`;
             sub = 'Up the road, with an empty bag';
         } else {
             main = 'Nobody at the gate';
             sub = buyer.phase === 'away'
-                ? `A neighbour comes ahorita (~${clock(buyer.timer + NEIGHBOUR.gateX / NEIGHBOUR.walkSpeed)})`
+                ? `A neighbour comes ahorita (~${clock(buyer.timer + NEIGHBOUR.gateX / NEIGHBOUR.walkSpeed, state.speed)})`
                 : `${buyer.name} is walking home`;
         }
         setText(sellMain, main);
