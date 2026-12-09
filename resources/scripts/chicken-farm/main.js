@@ -64,7 +64,8 @@ function startGame() {
         hire(id) {
             if (!S.hireWorker(state, id)) return;
             syncWorkers(world);
-            ui.say(TEXT.hired[id], 'surprised', 6000);
+            const text = TEXT.hired[id];
+            ui.say(typeof text === 'function' ? text(world.workers.at(-1).name) : text, 'surprised', 6000);
         },
         buyPerk(id) {
             if (S.buyPerk(state, id)) ui.say(TEXT.perk[id]);

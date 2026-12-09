@@ -239,7 +239,8 @@ docs/CHICKEN-FARM.md
 - [x] Basket capacity + basket upgrades (Canasta → Huacal → Cuarto de huevos → Cuarto frío)
 - [x] Automation tier 1–2: el sobrino (phone breaks, perks incl. selling at the gate), Recogetrón 3000
 - [x] Automation: roll-out trays (Nidos de rodillo add-on from coop level 3; tap a coop to empty it, helpers take a whole tray) and the Banda transportadora (empties every tray into the basket)
-- [ ] Automation: more workers (hire several sobrinos?)
+- [x] Automation: more workers: los primos, up to 3 more nephews (20.000 ×3 each), sharing the sobrino's perks; each adds ~1,25 eggs/s
+- [ ] Helper perks that act on the pick, not the walk (speed perks barely help: picking up dominates): *Balde* for the nephews (scoop every egg nearby in one stop), *Doble pinza* for the robot; cheaper speed perks
 - [x] Sales channels (tienda fiado, chiva to the plaza, supermarket contract with a minimum and a penalty) — batch buyers that pay more per egg, each can be paused
 - [x] Rebalance the hen price curve: polynomial instead of ×1.15 per hen (hen #35: 22k instead of 290k; pacing sim at 120 min: 81 hens instead of 36)
 - [x] Game speed button (×1/×2/×4) for the slow start; eggs on the ground go bad after 60 game seconds, so speeding up costs eggs unless you (or helpers) keep up

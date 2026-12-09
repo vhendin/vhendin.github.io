@@ -9,7 +9,7 @@
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
 import {
-    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, housing, trayCap, sellToBuyer, sellToChannel, workerDef, workerStats,
+    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, housing, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
@@ -27,13 +27,18 @@ export function createWorld(state) {
     return world;
 }
 
-/** Add a worker entity for every hired worker; new ones walk out of the house door. */
+/**
+ * Add a worker entity for every hired worker; new ones walk out of the house door.
+ * A worker hired more than once (the primos) gets the nth name and sprite.
+ */
 export function syncWorkers(world) {
-    for (const id of world.state.workers) {
-        if (world.workers.some((w) => w.id === id)) continue;
+    for (const id of new Set(world.state.workers)) {
         const def = workerDef(id);
-        world.workers.push({
+        const hired = workerCount(world.state, id);
+        for (let n = world.workers.filter((w) => w.id === id).length; n < hired; n++) world.workers.push({
             id,
+            name: def.names?.[n] ?? def.name,
+            sprite: def.sprites?.[n] ?? def.sprite,
             x: 40,
             y: YARD.top + 4,
             flip: false,

@@ -12,7 +12,7 @@
 import { AREA_W, AREAS, COOP_LEVELS, EGG, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { coopSlots, hasArea, housing, trayCap, workerDef } from './state.js';
+import { coopSlots, hasArea, housing, trayCap } from './state.js';
 import { WORLD_W } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -232,7 +232,7 @@ export function createScene(host, sprites, world, { onTap }) {
         });
         for (const w of world.workers) {
             if (w.x < cam - 16 || w.x > cam + viewW + 16) continue;
-            const frames = sprites[workerDef(w.id).sprite];
+            const frames = sprites[w.sprite];
             const frame = w.mode === 'phone' ? 'phone' : w.mode === 'walk' && Math.floor(time / 160 + w.anim) % 2 ? 'walk' : 'idle';
             things.push([w.y, frames[frame], w.x, w.y, w.flip]);
         }

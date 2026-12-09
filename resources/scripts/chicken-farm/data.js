@@ -178,6 +178,9 @@ export const BASKETS = [
 /**
  * Workers pick up eggs in the yard (and can learn to sell at the gate).
  * `work`/`phone`: seconds of work between phone breaks, and how long a break lasts.
+ * `max`: how many can be hired (default 1); the nth costs `cost × growth^(n-1)`.
+ * `family`: whose perks apply (the primos get the sobrino's). `needsWorker`: hired first.
+ * `names`/`sprites`: one per hire.
  */
 export const WORKERS = [
     {
@@ -190,6 +193,22 @@ export const WORKERS = [
         work: [12, 25],
         phone: [6, 14],
         sprite: 'sobrino',
+    },
+    {
+        id: 'primo',
+        name: 'Los primos',
+        desc: 'More nephews: your sister\'s boys. Same phone, same "ahorita", different shirt. Whatever the sobrino learns, they learn too.',
+        cost: 20_000,
+        growth: 3,
+        max: 3,
+        family: 'sobrino',
+        needsWorker: 'sobrino',
+        speed: 14,
+        pickRate: 1.43,
+        work: [12, 25],
+        phone: [6, 14],
+        names: ['Brayan', 'Yeison', 'Stiven'],
+        sprites: ['primoRed', 'primoGreen', 'primoWhite'],
     },
     {
         id: 'robot',
@@ -298,6 +317,7 @@ export const TEXT = {
         upgrade: 'We can afford a coop upgrade! Tap a coop on the farm (or its button in the shop) to see what it can become.',
         feedLow: 'The feed sack is almost empty. Without concentrado the hens scratch for bugs and barely lay. Buy a bulto in the shop.',
         sobrino: 'We can pay my sobrino to pick up eggs now. "El sobrino", in the shop under Ayudantes. Don\'t expect miracles.',
+        primo: 'Eggs everywhere and one nephew. My sister has more boys: "Los primos", under Ayudantes. Each one picks up about as much as the sobrino.',
         area: (name) => `${name} is for sale, to the right of the farm. Swipe the farm to have a look.`,
         tienda: 'Don Chepe\'s tienda would buy our eggs every minute, at a better price. Look under Ventas in the shop.',
         rollout: 'A Gallinero de teja can get Nidos de rodillo: the eggs roll into a tray instead of the mud, and one tap on the coop empties it. Tap the coop to see.',
@@ -332,6 +352,7 @@ export const TEXT = {
     hired: {
         sobrino: '¡Llegó mi sobrino! He\'ll pick up the eggs. When he\'s not on his phone. Ahorita.',
         robot: '¡El Recogetrón 3000! My cousin swears it only caught fire once. Stand back.',
+        primo: (name) => `¡Llegó ${name}! Another nephew. He brought his own charger. That's a good sign. I think.`,
     },
     perk: {
         almuerzo: 'A corrientazo with soup and juice. Look at him go. Well. Walk.',

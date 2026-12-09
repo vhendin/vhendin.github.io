@@ -572,8 +572,11 @@ const vecinaTop = [
 const vecina = [...vecinaTop, '....pp..pp....', '....pp..pp....', '...kkk..kkk...'];
 const vecinaWalk = [...vecinaTop, '.....pp.pp....', '....pp...pp...', '...kk.....kk..'];
 
-/** El sobrino (12×17): backwards cap, yellow jersey, jeans; `phone` = head down, phone up. */
-function sobrino({ walk = false, phone = false } = {}) {
+/**
+ * El sobrino (12×17): backwards cap, yellow jersey, jeans; `phone` = head down, phone up.
+ * The primos are the same boy in another `cap` and `shirt` colour.
+ */
+function sobrino({ walk = false, phone = false, cap = 'b', shirt = 'y' } = {}) {
     const head = [
         '....bbbb....',
         '...bbbbbb...',
@@ -588,8 +591,15 @@ function sobrino({ walk = false, phone = false } = {}) {
     const legs = walk
         ? ['....BBBB....', '....BB.BB...', '...BB...BB..', '...BB...BB..', '..WWW..WWW..', '............']
         : ['....BBBB....', '....BBBB....', '....BB.BB...', '....BB.BB...', '....BB.BB...', '...WWW.WWW..'];
-    return [...head, ...body, ...legs];
+    const tint = (rows, from, to) => rows.map((row) => row.replaceAll(from, to));
+    return [...tint(head, 'b', cap), ...tint(body, 'y', shirt), ...legs];
 }
+
+/** A worker's frames: idle, walk and on the phone. */
+const boy = (colours) => ({
+    outline: true,
+    frames: { idle: sobrino(colours), walk: sobrino({ ...colours, walk: true }), phone: sobrino({ ...colours, phone: true }) },
+});
 
 /** Recogetrón 3000 (14×16): a rusty box on treads with a warning light. */
 function robot({ walk = false } = {}) {
@@ -638,7 +648,10 @@ export const SPRITES = {
         },
     },
     vecina: { outline: true, frames: { idle: vecina, walk: vecinaWalk } },
-    sobrino: { outline: true, frames: { idle: sobrino(), walk: sobrino({ walk: true }), phone: sobrino({ phone: true }) } },
+    sobrino: boy({}),
+    primoRed: boy({ cap: 'y', shirt: 'r' }),
+    primoGreen: boy({ cap: 'B', shirt: 'h' }),
+    primoWhite: boy({ cap: 'r', shirt: 'W' }),
     robot: { outline: true, frames: { idle: robot(), walk: robot({ walk: true }) } },
     house: { outline: true, frames: { idle: house } },
     signForSale: { outline: true, frames: { idle: signForSale } },

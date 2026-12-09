@@ -6,8 +6,8 @@
 
 import { ADDONS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
-    addonCost, areaDef, basketCap, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, hasArea, henCost, housedHens, housing,
-    fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost,
+    addonCost, basketCap, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -177,20 +177,33 @@ export function createUI(root, state, sprites, actions) {
     items.push(...channelRows);
 
     // Helpers: hire workers, then buy their perks (perk rows appear once the worker is hired).
+    // The primos can be hired up to `max` times; the sobrino's perks count for them too.
     shop.append(el('h2', 'shop-sub', 'Ayudantes'));
+    const workerRows = {};
     const helperRows = WORKERS.flatMap((worker) => [
-        shopRow(shop, {
+        (workerRows[worker.id] = shopRow(shop, {
             ...worker,
-            meta: () => (worker.needsArea && !hasArea(state, worker.needsArea) ? `Needs ${areaDef(worker.needsArea).name}` : ''),
-            price: () => worker.cost,
-            blocked: () => (state.workers.includes(worker.id) ? '✓ Contratado'
-                : worker.needsArea && !hasArea(state, worker.needsArea) ? 'Bloqueado' : ''),
+            meta: () => {
+                const block = workerBlock(state, worker.id);
+                if (block && block !== 'hired') return block;
+                const count = workerCount(state, worker.id);
+                if (!worker.max || !count) return '';
+                return count < worker.max ? `${count}/${worker.max} hired · next: ${worker.names[count]}` : `${count}/${worker.max} hired`;
+            },
+            price: () => workerCost(state, worker.id),
+            blocked: () => {
+                const block = workerBlock(state, worker.id);
+                return block === 'hired' ? '✓ Contratado' : block ? 'Bloqueado' : '';
+            },
             buy: () => actions.hire(worker.id),
-        }),
+        })),
         ...PERKS.filter((perk) => perk.worker === worker.id).map((perk) => shopRow(shop, {
             ...perk,
             visible: () => state.workers.includes(worker.id),
-            meta: () => `For ${worker.name.toLowerCase()}`,
+            meta: () => {
+                const family = WORKERS.find((w) => w.family === worker.id && state.workers.includes(w.id));
+                return `For ${worker.name.toLowerCase()}${family ? ` and ${family.name.toLowerCase()}` : ''}`;
+            },
             price: () => perk.cost,
             blocked: () => (state.perks.includes(perk.id) ? '✓ Tiene' : ''),
             buy: () => actions.buyPerk(perk.id),
@@ -487,7 +500,8 @@ export function createUI(root, state, sprites, actions) {
         basket: basketRow.row,
         area: areaRow.row,
         coops: coopList,
-        sobrino: helperRows[0].row,
+        sobrino: workerRows.sobrino.row,
+        primo: workerRows.primo.row,
         belt: helperRows[helperRows.length - 1].row,
         tienda: channelRows[0].row,
         sell: sellBtn,

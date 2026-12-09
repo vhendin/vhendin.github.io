@@ -6,7 +6,7 @@
  */
 
 import { BELT, FEED_ORDER, TEXT } from './data.js';
-import { addonCost, addonDef, channelDef, hasArea, hasRollout, henCost, nextArea, totalCapacity, upgradeBlock, upgradeCost, workerDef } from './state.js';
+import { addonCost, addonDef, channelDef, hasArea, hasRollout, henCost, nextArea, totalCapacity, upgradeBlock, upgradeCost, workerCost, workerDef } from './state.js';
 
 const GAP = 8; // seconds of quiet between two tips
 const SPEED_AFTER = 180; // seconds of play before the speed button is suggested
@@ -23,6 +23,11 @@ const RULES = [
     { id: 'feedLow', when: (s) => s.feed > 0 && s.feed < 15, target: 'feed', mood: 'worried' },
     { id: 'upgrade', when: (s) => s.coops.some((c, i) => !upgradeBlock(s, i) && s.pesos >= upgradeCost(s, i)), target: 'coops' },
     { id: 'sobrino', when: (s) => !s.workers.includes('sobrino') && s.pesos >= workerDef('sobrino').cost, target: 'sobrino' },
+    {
+        id: 'primo',
+        when: (s) => s.workers.includes('sobrino') && !s.workers.includes('primo') && s.groundEggs.length >= 20 && s.pesos >= workerCost(s, 'primo'),
+        target: 'primo',
+    },
     { id: 'tienda', when: (s) => !s.channels.tienda && s.pesos >= channelDef('tienda').cost, target: 'tienda' },
     { id: 'feedOrder', when: (s) => !s.feedOrder && s.hens >= 12 && s.pesos >= FEED_ORDER.cost, target: 'feedOrder' },
     {

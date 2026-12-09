@@ -231,10 +231,28 @@ export const workerDef = (id) => WORKERS.find((w) => w.id === id);
 export const perkDef = (id) => PERKS.find((p) => p.id === id);
 export const hasPerk = (state, id) => state.perks.includes(id);
 
-/** A worker's walking speed and phone-break scale, with perks. */
+/** How many of a worker are hired (the primos can be hired more than once). */
+export const workerCount = (state, id) => state.workers.filter((w) => w === id).length;
+
+/** What hiring the next one costs: `cost × growth^(already hired)`, rounded up to 100 pesos. */
+export function workerCost(state, id) {
+    const def = workerDef(id);
+    return Math.ceil((def.cost * (def.growth || 1) ** workerCount(state, id)) / 100) * 100;
+}
+
+/** Why a worker can't be hired (empty string if he can): all hired, or something missing. */
+export function workerBlock(state, id) {
+    const def = workerDef(id);
+    if (workerCount(state, id) >= (def.max || 1)) return 'hired';
+    if (def.needsArea && !hasArea(state, def.needsArea)) return `Needs ${areaDef(def.needsArea).name}`;
+    if (def.needsWorker && !state.workers.includes(def.needsWorker)) return `Needs ${workerDef(def.needsWorker).name.toLowerCase()}`;
+    return '';
+}
+
+/** A worker's walking speed and phone-break scale, with perks (his family's, for the primos). */
 export function workerStats(state, id) {
     const def = workerDef(id);
-    const perks = PERKS.filter((p) => p.worker === id && hasPerk(state, p.id));
+    const perks = PERKS.filter((p) => p.worker === (def.family || id) && hasPerk(state, p.id));
     return {
         speed: def.speed * (1 + perks.reduce((sum, p) => sum + (p.speed || 0), 0)),
         phone: perks.reduce((scale, p) => scale * (p.phone ?? 1), 1),
@@ -348,9 +366,7 @@ export function buyBasket(state) {
 }
 
 export function hireWorker(state, id) {
-    const def = workerDef(id);
-    if (state.workers.includes(id) || (def.needsArea && !hasArea(state, def.needsArea))) return false;
-    if (!spend(state, def.cost)) return false;
+    if (workerBlock(state, id) || !spend(state, workerCost(state, id))) return false;
     state.workers.push(id);
     return true;
 }
