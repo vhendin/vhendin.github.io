@@ -33,7 +33,10 @@ export function pickRate(state) {
             const work = (def.work[0] + def.work[1]) / 2;
             working = work / (work + ((def.phone[0] + def.phone[1]) / 2) * stats.phone);
         }
-        return sum + def.pickRate * speed * working;
+        // Measured: about half a helper's time is the stop to pick up, and a balde about doubles a stop's haul.
+        const pick = 1 / (1 - 0.5 * (1 - stats.pick));
+        const scoop = stats.scoop ? 2 : 1;
+        return sum + def.pickRate * speed * working * pick * scoop;
     }, 0);
 }
 

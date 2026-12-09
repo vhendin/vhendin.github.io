@@ -233,12 +233,18 @@ export const BELT = {
     needsArea: 'gallinero',
 };
 
-/** Perks for a worker, bought once. `speed` adds to walking speed, `phone` scales phone breaks, `sells` = sells at the gate. */
+/**
+ * Perks for a worker, bought once. `speed` adds to walking speed, `phone` scales phone breaks, `sells` = sells at the gate,
+ * `scoop` = also picks up every egg within this many px of the one he stops at, `pick` scales the time a pick-up takes.
+ * Picking up takes longer than walking, so `scoop` and `pick` help far more than `speed`.
+ */
 export const PERKS = [
-    { id: 'almuerzo', worker: 'sobrino', name: 'Almuerzo corrientazo', desc: 'Feed him lunch and he walks faster. +40% speed.', speed: 0.4, cost: 12_000 },
+    { id: 'almuerzo', worker: 'sobrino', name: 'Almuerzo corrientazo', desc: 'Feed him lunch and he walks faster. +40% speed.', speed: 0.4, cost: 6_000 },
     { id: 'puerta', worker: 'sobrino', name: 'Atender la puerta', desc: 'He sells to the neighbour for you, when he\'s not on his phone.', sells: true, cost: 30_000 },
     { id: 'datos', worker: 'sobrino', name: 'Se acabaron los datos', desc: 'You stop paying for his phone plan. Half the phone breaks.', phone: 0.5, cost: 45_000 },
-    { id: 'aceite', worker: 'robot', name: 'Aceite 3 en 1', desc: 'Oil for the joints. +50% speed, less squeaking.', speed: 0.5, cost: 250_000 },
+    { id: 'balde', worker: 'sobrino', name: 'Balde', desc: 'A bucket instead of his hands. Every stop, he scoops up all the eggs around him.', scoop: 16, cost: 90_000 },
+    { id: 'aceite', worker: 'robot', name: 'Aceite 3 en 1', desc: 'Oil for the joints. +50% speed, less squeaking.', speed: 0.5, cost: 120_000 },
+    { id: 'pinza', worker: 'robot', name: 'Doble pinza', desc: 'A second gripper, welded on by the same cousin. Picks up eggs twice as fast. Mostly.', pick: 0.5, cost: 350_000 },
 ];
 
 /** Internal pixel width of one farm area; the world is AREA_W × AREAS.length wide. */
@@ -359,6 +365,8 @@ export const TEXT = {
         puerta: 'Now he talks to the neighbours. Mostly about his phone.',
         datos: 'I cut his phone plan. He is not talking to me. More eggs, though.',
         aceite: 'Oiled. It squeaks in a lower key now.',
+        balde: 'A bucket! He swings it like a handbag. Not one egg broken. Yet.',
+        pinza: 'Two grippers. It picks up an egg with one and waves at me with the other. I think it\'s waving.',
     },
     channelOpen: {
         tienda: 'Don Chepe will take eggs for the tienda. "¿Fiado? Claro, vecino, I pay you next week." Hmm.',

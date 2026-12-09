@@ -249,7 +249,7 @@ export function workerBlock(state, id) {
     return '';
 }
 
-/** A worker's walking speed and phone-break scale, with perks (his family's, for the primos). */
+/** A worker's walking speed, phone-break scale, gate selling, scoop radius and pick-up time scale, with perks (his family's, for the primos). */
 export function workerStats(state, id) {
     const def = workerDef(id);
     const perks = PERKS.filter((p) => p.worker === (def.family || id) && hasPerk(state, p.id));
@@ -257,6 +257,8 @@ export function workerStats(state, id) {
         speed: def.speed * (1 + perks.reduce((sum, p) => sum + (p.speed || 0), 0)),
         phone: perks.reduce((scale, p) => scale * (p.phone ?? 1), 1),
         sells: perks.some((p) => p.sells),
+        scoop: Math.max(0, ...perks.map((p) => p.scoop || 0)),
+        pick: perks.reduce((scale, p) => scale * (p.pick ?? 1), 1),
     };
 }
 

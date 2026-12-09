@@ -229,10 +229,11 @@ function stepWorkers(world, dt, maxX) {
                     if (value) world.events.push({ type: 'collected', egg, value });
                 } else if (collectEgg(world, egg)) {
                     world.events.push({ type: 'collected', egg, value: eggValue(egg) });
+                    if (stats.scoop) scoopAround(world, egg, stats.scoop);
                 }
                 w.target = null;
                 w.mode = 'pick';
-                w.timer = 0.35;
+                w.timer = PICK_SECONDS * stats.pick;
             } else {
                 w.mode = 'walk';
             }
@@ -257,6 +258,15 @@ function stepWorkers(world, dt, maxX) {
 }
 
 const TRAY_TRIP = 5; // a helper walks to a roll-out tray once it has this many eggs
+const PICK_SECONDS = 0.35; // a helper's stop to pick something up
+
+/** The balde: pick up every other yard egg within `radius` px of `at` (while the basket has room). */
+function scoopAround(world, at, radius) {
+    for (const egg of [...world.state.groundEggs]) {
+        if (Math.hypot(egg.x - at.x, egg.y - at.y) > radius) continue;
+        if (collectEgg(world, egg)) world.events.push({ type: 'collected', egg, value: eggValue(egg) });
+    }
+}
 
 /** A worker's target is either an egg in the yard or { tray: coop index, x, y }. */
 function targetValid(state, target, room) {
