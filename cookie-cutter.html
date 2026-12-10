@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!--
+    Cookie Cutter Stencil Generator — pose gingerbread figures, add props or your own
+    SVGs, merge them into one outline and print it 1:1 as a template for a hand-bent
+    metal cookie cutter (with the strip length to cut).
+    Plan: docs/COOKIE-CUTTER-PLAN.md, docs: docs/COOKIE-CUTTER.md.
+    Prefabs live in resources/scripts/cookie-cutter/prefabs.js.
+-->
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Cookie Cutter Stencil Generator</title>
+        <link rel="stylesheet" href="resources/styles/cookie-cutter.css">
+        <!-- Clipper: polygon boolean union and offsetting (rounding, padding). -->
+        <script src="https://cdn.jsdelivr.net/npm/clipper-lib@6.4.2/clipper.js"></script>
+    </head>
+    <body>
+        <header class="topbar">
+            <h1><span aria-hidden="true">🍪</span> Cookie Cutter Stencil Generator</h1>
+            <span class="seg-label">New items:</span>
+            <div class="seg" id="viewToggle" role="group" aria-label="View for the palette and new items" title="Perspective for the palette and newly added items. Change an item's own view in its panel.">
+                <button type="button" data-view="side" aria-pressed="false">Side view</button>
+                <button type="button" data-view="front" aria-pressed="true">Front view</button>
+            </div>
+            <div class="spacer"></div>
+            <button type="button" id="undoBtn" title="Undo (Ctrl/⌘+Z)">↶ Undo</button>
+            <button type="button" id="redoBtn" title="Redo (Ctrl/⌘+Shift+Z)">↷ Redo</button>
+            <button type="button" id="clearBtn">Clear</button>
+        </header>
+
+        <div class="layout">
+            <aside class="palette" aria-label="Figures, props and import">
+                <section class="pal-section">
+                    <h2>Figures</h2>
+                    <div class="tiles" id="figureTiles"></div>
+                </section>
+                <div id="prefabSections"></div>
+                <section class="pal-section">
+                    <h2>Import custom SVG</h2>
+                    <label class="dropzone">
+                        <input type="file" id="svgInput" accept=".svg,image/svg+xml" multiple>
+                        <strong>Import SVG</strong>
+                        <span>Click to browse, or drop an .svg anywhere</span>
+                    </label>
+                    <p class="hint">Strokes become solid bands; text and images are dropped.</p>
+                    <div class="tiles" id="importTiles"></div>
+                </section>
+            </aside>
+
+            <main class="stage-wrap">
+                <svg id="stage" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Design canvas">
+                    <defs>
+                        <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                            <path d="M20 0 H0 V20" fill="none" class="grid-line"/>
+                        </pattern>
+                    </defs>
+                    <rect x="-100000" y="-100000" width="200000" height="200000" fill="url(#grid)" class="grid-bg"/>
+                    <g id="layerParts"></g>
+                    <path id="outlinePath" class="outline"/>
+                    <g id="layerThin"></g>
+                    <g id="layerRuler" class="ruler"></g>
+                    <g id="layerOverlay"></g>
+                </svg>
+                <div class="stage-tools">
+                    <button type="button" id="zoomOut" title="Zoom out">−</button>
+                    <button type="button" id="fitBtn" title="Fit to content">Fit</button>
+                    <button type="button" id="zoomIn" title="Zoom in">+</button>
+                </div>
+                <p class="stage-help">Drag parts to move · drag orange dots to pose · wheel to zoom · drag background to pan · <kbd>F</kbd> flip · <kbd>[</kbd> <kbd>]</kbd> rotate · <kbd>Del</kbd> delete</p>
+                <p class="empty-hint" id="emptyHint" hidden>Add a figure or prop from the left to start.</p>
+                <div class="drop-overlay" aria-hidden="true">Drop SVG to import</div>
+                <div id="toasts" class="toasts" aria-live="polite"></div>
+            </main>
+
+            <aside class="controls" aria-label="Selection, geometry, scale and export">
+                <section class="panel" id="inspector" hidden>
+                    <h2 id="inspectorTitle">Selection</h2>
+                    <div id="inspectorBody"></div>
+                </section>
+
+                <section class="panel">
+                    <h2>Geometry</h2>
+                    <label class="slider"><span>Limb thickness</span><input type="range" id="setLimb" min="20" max="64" step="1"><output></output></label>
+                    <label class="slider"><span>Bend radius</span><input type="range" id="setBend" min="0" max="8" step="0.1"><output></output></label>
+                    <label class="slider"><span>Padding</span><input type="range" id="setPad" min="0" max="6" step="0.1"><output></output></label>
+                    <label class="slider"><span>Min dough width</span><input type="range" id="setMinDough" min="2" max="12" step="0.5"><output></output></label>
+                    <label class="slider"><span>Min hole width</span><input type="range" id="setMinHole" min="3" max="30" step="1"><output></output></label>
+                    <p class="hint">Bend radius rounds every corner so the strip bends without kinking. Parts thinner than twice the radius melt away; add padding to keep them. Enclosed gaps wider than the min hole width stay open as inner cutouts.</p>
+                    <label class="check"><input type="checkbox" id="setHandles"> Show joint handles &amp; skeleton</label>
+                    <label class="check"><input type="checkbox" id="setParts"> Show part fills</label>
+                </section>
+
+                <section class="panel">
+                    <h2>Scale &amp; strip length</h2>
+                    <div class="row">
+                        <label class="field"><span>Target size</span><span class="unit"><input type="number" id="setTarget" min="10" max="400" step="1"> mm</span></label>
+                        <label class="field"><span>Measured as</span>
+                            <select id="setAxis"><option value="height">Height</option><option value="width">Width</option></select>
+                        </label>
+                    </div>
+                    <dl class="readouts">
+                        <dt>Outline size</dt><dd id="outSize">–</dd>
+                        <dt>Outer strip</dt><dd id="outStrip">–</dd>
+                        <dt id="outInnerRow" hidden>Inner hole strips</dt><dd id="outInner" hidden>–</dd>
+                        <dt>Strip to cut</dt><dd id="outCut" class="big">–</dd>
+                        <dt>Tightest bend</dt><dd id="outBend">–</dd>
+                    </dl>
+                    <label class="check"><input type="checkbox" id="setAllowance"> Add overlap allowance
+                        <span class="unit"><input type="number" id="setAllowanceMm" min="1" max="40" step="1"> mm</span></label>
+                    <ul class="warnings" id="warnings" hidden></ul>
+                </section>
+
+                <section class="panel">
+                    <h2>Export</h2>
+                    <label class="field"><span>Paper</span>
+                        <select id="setPage"><option value="a4">A4 (210 × 297 mm)</option><option value="letter">US Letter (8.5 × 11 in)</option></select>
+                    </label>
+                    <div class="btn-col">
+                        <button type="button" id="exportPdf" class="primary">Download 1:1 PDF</button>
+                        <button type="button" id="exportPng">Download 1:1 PNG (300 dpi)</button>
+                        <button type="button" id="exportSvg">Download SVG outline</button>
+                    </div>
+                    <p class="hint">Print at 100% / “Actual size”, then check the 50 mm bar with a ruler.</p>
+                </section>
+            </aside>
+        </div>
+
+        <script type="module" src="resources/scripts/cookie-cutter/main.js"></script>
+    </body>
+</html>
