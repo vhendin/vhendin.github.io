@@ -267,6 +267,7 @@ docs/CHICKEN-FARM.md
 - [ ] Leakier automation (on the back burner, from the playtest): automation keeps the farm alive but being there and deciding pays noticeably more
 - [ ] Disease (with the gallinazo omen), sicarios, apagón, and the rest of the threat table
 - [x] First countermeasures + memorials: shop section *Defensa* (from the first threat): Cerca de púas (40% of foxes), Cerca eléctrica (75%, needs púas), Firulais (60% of foxes, runs at it), Michi (60% of chuchas); a pet and a fence stack. Killed hens: body in blood for 6 s, a cross with a candle by the fence for 10 min, David sad (sad messages aren't cut short). First loss without defences: David's advice + highlight
+- [x] Defences re-priced after playtest (they were bought within minutes and the threats felt harmless): Michi 120k, púas 150k, Firulais 250k, electric fence 2M (≈ 10 min of income at 8 hens for the first pet); the "Buy a defence" goal moved to after 25 hens (40k)
 - [ ] More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)
 - [ ] La escopeta: shotgun button during a threat, one aimed shot with spread; can hit hens or the neighbour; corpses stay as hen food and shrink as they're eaten
 

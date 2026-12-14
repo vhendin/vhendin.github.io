@@ -338,9 +338,9 @@ export const GOALS = [
     { kind: 'worker', id: 'sobrino', text: 'Hire the sobrino', reward: 8_000 },
     { kind: 'hens', n: 12, text: 'Get 12 hens', reward: 12_000 },
     { kind: 'channel', id: 'tienda', text: 'Open the tienda de la esquina', reward: 15_000 },
-    { kind: 'defence', text: 'Buy a defence (Defensa)', reward: 10_000 },
     { kind: 'area', id: 'gallinero', text: 'Buy El Gallinero', reward: 30_000 },
     { kind: 'hens', n: 25, text: 'Get 25 hens', reward: 40_000 },
+    { kind: 'defence', text: 'Buy a defence (Defensa)', reward: 40_000 },
     { kind: 'coop', n: 2, text: 'Build a Gallinero de teja', reward: 50_000 },
     { kind: 'channel', id: 'chiva', text: 'Send eggs on the chiva', reward: 60_000 },
     { kind: 'addon', id: 'rollout', text: 'Put Nidos de rodillo in a coop', reward: 60_000 },
@@ -362,10 +362,10 @@ export const GOALS = [
  * threat while it lurks. The best fence counts, and a pet on top of it.
  */
 export const DEFENCES = [
-    { id: 'puas', name: 'Cerca de púas', desc: 'Barbed wire along the back fence. Stops 4 of 10 foxes. The rest find the hole.', threat: 'fox', fence: true, stop: 0.4, cost: 15_000 },
-    { id: 'electrica', name: 'Cerca eléctrica', desc: 'The barbed wire, now with 12 volts from a car battery. Stops 3 of 4 foxes. Also the sobrino, once.', threat: 'fox', fence: true, stop: 0.75, cost: 300_000, needs: 'puas' },
-    { id: 'firulais', name: 'Firulais', desc: 'A street dog of no known breed. Sleeps by the house, and runs at any fox he smells: 6 of 10 never get in.', threat: 'fox', pet: 'dog', stop: 0.6, cost: 30_000 },
-    { id: 'michi', name: 'Michi', desc: 'A black cat who showed up and stayed. Chases off 6 of 10 chuchas. Ignores you.', threat: 'chucha', pet: 'cat', stop: 0.6, cost: 10_000 },
+    { id: 'puas', name: 'Cerca de púas', desc: 'Barbed wire along the back fence. Stops 4 of 10 foxes. The rest find the hole.', threat: 'fox', fence: true, stop: 0.4, cost: 150_000 },
+    { id: 'electrica', name: 'Cerca eléctrica', desc: 'The barbed wire, now with 12 volts from a car battery. Stops 3 of 4 foxes. Also the sobrino, once.', threat: 'fox', fence: true, stop: 0.75, cost: 2_000_000, needs: 'puas' },
+    { id: 'firulais', name: 'Firulais', desc: 'A street dog of no known breed. Sleeps by the house, and runs at any fox he smells: 6 of 10 never get in.', threat: 'fox', pet: 'dog', stop: 0.6, cost: 250_000 },
+    { id: 'michi', name: 'Michi', desc: 'A black cat who showed up and stayed. Chases off 6 of 10 chuchas. Ignores you.', threat: 'chucha', pet: 'cat', stop: 0.6, cost: 120_000 },
 ];
 
 /** Internal pixel width of one farm area; the world is AREA_W × AREAS.length wide. */
