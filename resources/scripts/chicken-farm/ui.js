@@ -284,15 +284,21 @@ export function createUI(root, state, sprites, actions) {
     const retireBtn = el('button', 'btn price', 'Jubilar');
     const potBtn = el('button', 'btn price');
     for (const btn of [retireBtn, potBtn]) btn.type = 'button';
-    retireBtn.addEventListener('click', actions.retireHens);
-    potBtn.addEventListener('click', actions.sancocho);
+    // The row pops in when the first hen gets old and pushes the shop down: a
+    // tap meant for the row below shouldn't land on these, so they wait a second.
+    let flockShownAt = 0;
+    const settled = () => performance.now() - flockShownAt > 1000;
+    retireBtn.addEventListener('click', () => settled() && actions.retireHens());
+    potBtn.addEventListener('click', () => settled() && actions.sancocho());
     flockBtns.append(retireBtn, potBtn);
     flockRow.append(flockText, flockBtns);
     items[0].row.after(flockRow);
     function updateFlock() {
         const old = oldHens(state);
-        flockRow.hidden = !old && !state.retired;
-        if (flockRow.hidden) return;
+        const hidden = !old && !state.retired;
+        if (flockRow.hidden && !hidden) flockShownAt = performance.now();
+        flockRow.hidden = hidden;
+        if (hidden) return;
         const leaving = leavingHens(state);
         const bonus = Math.round(pastureBonus(state) * 1000) / 10;
         setText(flockMeta, [
@@ -637,6 +643,35 @@ export function createUI(root, state, sprites, actions) {
         node.addEventListener('click', off, { once: true });
     }
 
+    /* ---------- a question from David: a choice that can't be missed ---------- */
+
+    /**
+     * A dialog with David's portrait, `text` and one button per choice
+     * ({ label, primary, run }). The game keeps running behind it. Buttons
+     * ignore taps for a moment, so a tap meant for something else can't answer.
+     */
+    function ask(text, choices, mood = 'worried') {
+        const backdrop = el('div', 'dialog-backdrop');
+        const card = el('div', 'dialog card ask');
+        const big = portraitCanvas();
+        drawPortrait(big, sprites, mood);
+        const buttons = el('div', 'ask-btns');
+        const opened = performance.now();
+        for (const choice of choices) {
+            const btn = el('button', `btn${choice.primary ? ' btn-primary' : ''}`, choice.label);
+            btn.type = 'button';
+            btn.addEventListener('click', () => {
+                if (performance.now() - opened < 600) return;
+                backdrop.remove();
+                choice.run?.();
+            });
+            buttons.append(btn);
+        }
+        card.append(big, el('p', '', text), buttons);
+        backdrop.append(card);
+        document.body.append(backdrop);
+    }
+
     /* ---------- intro dialog (first visit) ---------- */
 
     function intro(onDone) {
@@ -664,5 +699,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, openCoop, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, openCoop, highlight };
 }

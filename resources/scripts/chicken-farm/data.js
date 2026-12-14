@@ -430,6 +430,7 @@ export const TEXT = {
         : `The zorro killed ${n} hens. ${n} candles by the fence tonight.`),
     eaten: (n) => `The chucha ate ${n} ${n === 1 ? 'egg' : 'eggs'}. And left the shells all over the yard. Cochina.`,
     // Back from a short absence (no vacation report) when something came by.
+    sancochoSure: (n, pesos) => `Sancocho: ${n === 1 ? 'one old hen' : `${n} old hens`} into the pot for ${pesos}? There's no taking it back.`,
     whileAway: (r) => [r.killed ? `While you were out the zorro got ${r.killed} ${r.killed === 1 ? 'hen' : 'hens'}.` : '', r.eaten ? `The chucha ate ${r.eaten} eggs.` : ''].filter(Boolean).join(' '),
     feedOrderOpen: 'The agropecuaria will send feed when we run low. The delivery boy wants a tip. Of course he does.',
     feedDelivered: ['🛵 concentrado!', '🛵 ¡domicilio!', '🛵 pa\' las gallinas'],

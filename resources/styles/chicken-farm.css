@@ -545,6 +545,19 @@ a {
     text-align: center;
 }
 
+/* A question from David (the sancocho): one button per choice. */
+.ask p {
+    white-space: pre-line;
+}
+
+.ask-btns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
 .dialog .portrait {
     width: 128px;
     height: 112px;

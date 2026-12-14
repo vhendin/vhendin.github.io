@@ -97,11 +97,12 @@ function startGame() {
             ui.say(TEXT.retired(count), 'happy', 6000);
         },
         sancocho() {
-            const leaving = removeHens(world, S.leavingHens(state));
-            const { count, pesos } = S.sancocho(state);
+            const count = S.leavingHens(state);
             if (!count) return;
-            for (const hen of leaving) scene.float('🍲', hen.x, hen.y - 14, 'small');
-            ui.say(TEXT.sancocho(count, formatPesos(pesos)), 'surprised', 6000);
+            ui.ask(TEXT.sancochoSure(count, formatPesos(S.sancochoPay(state))), [
+                { label: '🍲 Sancocho', primary: true, run: makeSancocho },
+                { label: 'No' },
+            ], 'surprised');
         },
         buyDefence(id) {
             if (!S.buyDefence(state, id)) return;
@@ -147,6 +148,15 @@ function startGame() {
             location.reload();
         },
     });
+
+    /** The old hens go in the pot (after the player confirmed). */
+    function makeSancocho() {
+        const leaving = removeHens(world, S.leavingHens(state));
+        const { count, pesos } = S.sancocho(state);
+        if (!count) return;
+        for (const hen of leaving) scene.float('🍲', hen.x, hen.y - 14, 'small');
+        ui.say(TEXT.sancocho(count, formatPesos(pesos)), 'surprised', 6000);
+    }
 
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
     const tips = createTips(state, ui, () => state.seenIntro);
