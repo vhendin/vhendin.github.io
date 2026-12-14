@@ -43,6 +43,8 @@ export const PALETTE = {
     F: '#C08F5E', // brown egg shade
     o: '#FFD84A', // gold
     O: '#E0A81E', // gold shade
+    a: '#9C968E', // opossum grey
+    A: '#6B6560', // dark grey
 };
 
 /* ---------- painter helper for larger sprites ---------- */
@@ -227,8 +229,10 @@ const coop = (() => {
 
 /* ---------- David (30×46 → 32×48) ---------- */
 
-// mood: 'happy' (grin, eyes squint), 'worried' (brows up, frown), 'surprised' (wide eyes, O mouth).
+// mood: 'happy' (grin, eyes squint), 'worried' (brows up, frown), 'surprised' (wide eyes, O mouth),
+// 'sad' (worried, with a tear).
 function david({ blink = false, mood = 'happy' } = {}) {
+    if (mood === 'sad') return paint(30, 46).blit(0, 0, david({ mood: 'worried' })).px(11, 11, 's').px(11, 12, 's').rows();
     const p = paint(30, 46);
     // Face (drawn first so the hair can overlap it).
     p.rect(9, 5, 12, 13, 'p');
@@ -626,6 +630,105 @@ function robot({ walk = false } = {}) {
     ];
 }
 
+/* ---------- threats (facing right) ---------- */
+
+/** El zorro (16×10): orange, white chest and tail tip; `run` spreads the legs. */
+function fox({ run = false } = {}) {
+    return [
+        '............t.t.',
+        '............ttt.',
+        '.W.........ttkt.',
+        'tWt........ttttk',
+        'ttt.tttttttWWW..',
+        '.ttttttttttWW...',
+        '..tTtttttttW....',
+        '...ttttttttt....',
+        run ? '..k...k..k...k..' : '...k.k....k.k...',
+        run ? '.k.....kk.....k.' : '...k.k....k.k...',
+    ];
+}
+/** La chucha (15×7): a grey opossum with a white face, pink nose and a bare pink tail. */
+function chucha({ run = false } = {}) {
+    return [
+        '...........AA..',
+        '....aaaaaaWWW..',
+        '...aaaaaaaWkWW.',
+        '..aaaaaaaaaWWWq',
+        'qqaAaaaaaaaWW..',
+        'q..aaaaaaaa....',
+        run ? '...k...kk...k..' : '....k.k..k.k...',
+    ];
+}
+
+/** Firulais (14×10): a brown street dog with a white muzzle and a tail up. */
+function dog({ run = false } = {}) {
+    return [
+        '..........n...',
+        '.........nLLL.',
+        '.........LkLL.',
+        'n........LLLWk',
+        '.n.......LLL..',
+        '..LLLLLLLLLL..',
+        '..LWWLLLLLLL..',
+        '..LLLLLLLLL...',
+        run ? '.L...L...L..L.' : '..L.L....L.L..',
+        run ? 'L.....L.L....L' : '..L.L....L.L..',
+    ];
+}
+
+/** Michi (11×7): a black cat with yellow eyes. */
+function cat({ run = false } = {}) {
+    return [
+        '.......d.d.',
+        '.......dddd',
+        'd......dydy',
+        'd......dddd',
+        '.dddddddd..',
+        '..ddddddd..',
+        run ? '.d...dd...d' : '..d.d..d.d.',
+    ];
+}
+
+/** A dead hen (16×7): flat on her side, legs in the air, comb limp, eye shut. */
+const henDead = [
+    '.....Y...Y......',
+    '.....Y...Y......',
+    '....YY..YY......',
+    '..LLLLLLLLLLrr..',
+    '.LLLnnnnnLLLLLr.',
+    'nLLLLnnnLLLLkkLy',
+    '.nLLLLLLLLLLLLL.',
+];
+
+/** Blood and loose feathers under a body (20×5, no outline). */
+const blood = [
+    'L.......R......e....',
+    '...RRRRRRRRR.R......',
+    '.RRRRRRRRRRRRRRR...L',
+    '..RRRRrRRRRRRRRRR...',
+    'e...RR..RRRR..RR.R..',
+];
+
+/** A memorial cross with a candle (8×11); the flame flickers between two frames. */
+function cross(flame) {
+    return [
+        '...c....',
+        '...c....',
+        '.ccccc..',
+        '...c..' + flame[0] + '.',
+        '...c..' + flame[1] + '.',
+        '...c..W.',
+        '...c..W.',
+        '...c..W.',
+        '...c..W.',
+        '.uuuuuuu',
+        'uuuuuuuu',
+    ];
+}
+
+/** A red "!" over a threat behind the fence (3×8). */
+const alert = ['.r.', 'rrr', 'rrr', 'rrr', '.r.', '.r.', '...', '.r.'];
+
 /* ---------- registry ---------- */
 
 export const SPRITES = {
@@ -649,8 +752,17 @@ export const SPRITES = {
             blink: david({ blink: true }),
             worried: david({ mood: 'worried' }),
             surprised: david({ mood: 'surprised' }),
+            sad: david({ mood: 'sad' }),
         },
     },
+    fox: { outline: true, frames: { idle: fox(), run: fox({ run: true }) } },
+    chucha: { outline: true, frames: { idle: chucha(), run: chucha({ run: true }) } },
+    dog: { outline: true, frames: { idle: dog(), run: dog({ run: true }) } },
+    cat: { outline: true, frames: { idle: cat(), run: cat({ run: true }) } },
+    henDead: { outline: true, frames: { idle: henDead } },
+    blood: { outline: false, frames: { idle: blood } },
+    cross: { outline: true, frames: { a: cross('oO'), b: cross('.y') } },
+    alert: { outline: true, frames: { idle: alert } },
     vecina: { outline: true, frames: { idle: vecina, walk: vecinaWalk } },
     sobrino: boy({}),
     primoRed: boy({ cap: 'y', shirt: 'r' }),

@@ -1,0 +1,246 @@
+/*
+ * The Egg Finca — threats on the live farm: el zorro (kills hens) and la
+ * chucha (eats eggs). One threat at a time:
+ *
+ *   warn  – it lurks behind the back fence for THREATS.warn real seconds
+ *           (a pet that stops it runs at it meanwhile, and the warning lasts
+ *           until the pet gets there);
+ *   hunt  – it's in the yard: the fox goes for the nearest hen outside a coop,
+ *           the chucha for yard eggs, then a roll-out tray, then the basket;
+ *   flee  – it runs back over the fence and is gone.
+ *
+ * Tapping it during warn or hunt chases it off. A fence that holds stops it
+ * at the end of the warning. Killed hens leave a body for a few seconds and
+ * a cross by the fence (state.memorials). The pets (Firulais, Michi) live by
+ * the house and are runtime-only, like the hens.
+ */
+
+import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, THREATS, YARD } from './data.js';
+import { ageMemorials, chuchaEats, coopSlots, foxKills, hasDefence, loseHen, rollStopper, takeEggs, threatDue } from './state.js';
+
+/** Feet of a threat behind the back fence, and where it lands in the yard. */
+export const FENCE_Y = YARD.top - 6;
+const BASKET_SPOT = { x: 58, y: YARD.top + 4 }; // the basket, by the house door
+const PET_HOMES = { dog: { x: 20, y: YARD.top + 14 }, cat: { x: 64, y: YARD.top + 1 } };
+const PET_SPEED = 70; // px per game second
+
+const rand = (min, max) => min + Math.random() * (max - min);
+const KINDS = { fox: FOX, chucha: CHUCHA };
+
+/** Add a pet entity for every bought pet defence; it trots out of the house. */
+export function syncPets(world) {
+    world.pets ??= [];
+    for (const def of DEFENCES) {
+        if (!def.pet || !hasDefence(world.state, def.id) || world.pets.some((p) => p.kind === def.pet)) continue;
+        const home = PET_HOMES[def.pet];
+        world.pets.push({ kind: def.pet, x: 40, y: YARD.top + 2, home, mode: 'home', flip: false });
+    }
+}
+
+/**
+ * Advance the threat, the pets, the bodies and the memorials. `dt` is game
+ * seconds; `real` is real seconds (the warning runs in real time, so a fast
+ * game still gives the player time to react).
+ */
+export function stepThreats(world, dt, real) {
+    const { state } = world;
+    ageMemorials(state, dt);
+    world.corpses = (world.corpses || []).filter((c) => (c.time -= dt) > 0);
+    stepPets(world, dt);
+    if (!world.threat) {
+        if (threatDue(state, dt)) spawn(world);
+        return;
+    }
+    const t = world.threat;
+    if (t.phase === 'warn') stepWarn(world, t, real);
+    else if (t.phase === 'hunt') (t.kind === 'fox' ? stepFox : stepChucha)(world, t, dt);
+    else if (moveTo(t, t.x, FENCE_Y, KINDS[t.kind].flee * dt)) {
+        world.threat = null;
+        world.events.push({ type: 'threatGone', kind: t.kind, killed: t.killed, eaten: t.eaten, stopped: t.stopped });
+    }
+}
+
+/** Something comes to the fence: the fox near a hen, the chucha near the eggs. */
+function spawn(world) {
+    const { state } = world;
+    const eggs = state.groundEggs.length + state.eggs + state.coops.reduce((sum, c) => sum + (c.tray || 0), 0);
+    const kind = eggs > 0 && Math.random() < 0.5 ? 'chucha' : 'fox';
+    const near = kind === 'fox'
+        ? world.hens[Math.floor(Math.random() * world.hens.length)]
+        : state.groundEggs[Math.floor(Math.random() * state.groundEggs.length)] || BASKET_SPOT;
+    // Somewhere along the fence near it, but not behind a coop (or the house), where nobody would see it.
+    const maxX = state.areas.length * AREA_W - 12;
+    const hidden = [{ x: 40, half: 34 }, ...state.coops.map((coop, i) => ({ x: coopSlots(state)[i].x, half: COOP_LEVELS[coop.level].big ? 44 : 26 }))];
+    let x = 0;
+    for (let tries = 0; tries < 20; tries++) {
+        x = Math.round(Math.max(12, Math.min(maxX, (near?.x ?? 120) + rand(-40 - tries * 10, 40 + tries * 10))));
+        if (!hidden.some((h) => Math.abs(x - h.x) < h.half)) break;
+    }
+    const stopper = rollStopper(state, kind);
+    world.threat = {
+        kind,
+        phase: 'warn',
+        x,
+        y: FENCE_Y,
+        flip: false,
+        timer: THREATS.warn,
+        stopper, // the defence that will stop it (null: it gets in)
+        left: kind === 'fox' ? foxKills(state) : chuchaEats(state), // hens to kill / eggs to eat
+        killed: 0,
+        eaten: 0,
+        stopped: null,
+        target: null,
+        pause: 0,
+    };
+    world.events.push({ type: 'threatWarn', kind, x });
+}
+
+function stepWarn(world, t, real) {
+    // A pet that will stop it runs at it: the warning holds until it gets there.
+    if (t.stopper?.pet) {
+        const pet = world.pets.find((p) => p.kind === t.stopper.pet);
+        if (pet && Math.hypot(pet.x - t.x, pet.y - (YARD.top + 2)) < 8) return flee(world, t, t.stopper.id);
+        if (pet) return;
+    }
+    t.timer -= real;
+    if (t.timer > 0) return;
+    if (t.stopper?.fence) return flee(world, t, t.stopper.id);
+    t.phase = 'hunt';
+    t.y = YARD.top + 2;
+    world.events.push({ type: 'threatIn', kind: t.kind, x: t.x });
+}
+
+/** It runs off: stopped by a defence (`by` = its id) or a tap ('tap'), or done (null). */
+function flee(world, t, by) {
+    t.phase = 'flee';
+    t.stopped = by;
+    t.target = null;
+    if (by) world.events.push({ type: 'threatStopped', kind: t.kind, by, x: t.x, y: t.y });
+}
+
+/** Tap on the farm: chase off the threat if it's under the tap. Returns true if it was. */
+export function shooThreat(world, x, y, radius) {
+    const t = world.threat;
+    if (!t || t.phase === 'flee') return false;
+    if (Math.abs(t.x - x) > radius + 8 || y > t.y + 4 || y < t.y - 20) return false;
+    flee(world, t, 'tap');
+    return true;
+}
+
+/** The fox: run to the nearest hen in the open, kill her, then the next. */
+function stepFox(world, t, dt) {
+    const { state } = world;
+    if (t.left <= 0 || state.hens <= 1) return flee(world, t, null);
+    if (!t.target || !world.hens.includes(t.target) || t.target.mode === 'inside') {
+        t.target = nearest(world.hens.filter((h) => h.mode !== 'inside'), t);
+        if (!t.target) return; // everyone's inside: it waits
+    }
+    const hen = t.target;
+    if (!moveTo(t, hen.x - (hen.x < t.x ? -6 : 6), hen.y, FOX.speed * dt)) return;
+    const i = world.hens.indexOf(hen);
+    world.hens.splice(i, 1);
+    loseHen(state, i, hen.x);
+    world.corpses.push({ x: hen.x, y: hen.y, flip: hen.flip, time: THREATS.corpse });
+    t.left -= 1;
+    t.killed += 1;
+    t.target = null;
+    world.events.push({ type: 'henKilled', x: hen.x, y: hen.y });
+}
+
+/** The chucha: eat yard eggs one by one; with none left, a roll-out tray or the basket, in bites. */
+function stepChucha(world, t, dt) {
+    const { state } = world;
+    if (t.pause > 0) {
+        t.pause -= dt;
+        return;
+    }
+    if (t.left <= 0) return flee(world, t, null);
+    if (!validTarget(state, t.target)) t.target = chuchaTarget(world, t);
+    if (!t.target) return flee(world, t, null);
+    const goal = t.target;
+    if (!moveTo(t, goal.x - (goal.x < t.x ? -5 : 5), goal.y, CHUCHA.speed * dt)) return;
+    let ate = 0;
+    if (goal.tray !== undefined) {
+        const coop = state.coops[goal.tray];
+        ate = Math.min(coop.tray || 0, Math.ceil(t.left / CHUCHA.bites));
+        coop.tray -= ate;
+    } else if (goal.basket) {
+        ate = takeEggs(state, Math.ceil(t.left / CHUCHA.bites)).reduce((sum, b) => sum + b.n, 0);
+    } else {
+        state.groundEggs.splice(state.groundEggs.indexOf(goal), 1);
+        ate = 1;
+        t.target = null;
+    }
+    if (!ate) {
+        t.target = null;
+        return;
+    }
+    t.left -= ate;
+    t.eaten += ate;
+    state.stats.eaten += ate;
+    t.pause = CHUCHA.bite;
+    world.events.push({ type: 'eggEaten', x: t.x, y: t.y, count: ate });
+}
+
+function validTarget(state, target) {
+    if (!target) return false;
+    if (target.tray !== undefined) return (state.coops[target.tray]?.tray || 0) > 0;
+    if (target.basket) return state.eggs > 0;
+    return state.groundEggs.includes(target);
+}
+
+/** Yard eggs (the nearest), else the fullest roll-out tray, else the basket. */
+function chuchaTarget(world, t) {
+    const { state } = world;
+    const egg = nearest(state.groundEggs.filter((e) => !e.gold), t);
+    if (egg) return egg;
+    const slots = coopSlots(state);
+    let tray = null;
+    state.coops.forEach((coop, i) => {
+        if ((coop.tray || 0) > (tray ? state.coops[tray.tray].tray : 0)) {
+            tray = { tray: i, x: slots[i].x + COOP_LEVELS[coop.level].door, y: slots[i].y + 4 };
+        }
+    });
+    if (tray) return tray;
+    return state.eggs > 0 ? { basket: true, ...BASKET_SPOT } : null;
+}
+
+/** Pets sit at home; the one that stops the lurking threat runs at it, then trots back. */
+function stepPets(world, dt) {
+    const t = world.threat;
+    for (const pet of world.pets || []) {
+        const chasing = t && t.phase === 'warn' && t.stopper?.pet === pet.kind;
+        const goal = chasing ? { x: t.x, y: YARD.top + 2 } : pet.home;
+        const speed = PET_SPEED * (chasing ? 1 : 0.4) * dt;
+        pet.mode = moveTo(pet, goal.x, goal.y, speed) ? (chasing ? 'bark' : 'home') : 'run';
+    }
+}
+
+function nearest(list, from) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const item of list) {
+        const d = Math.hypot(item.x - from.x, item.y - from.y);
+        if (d < bestDist) {
+            best = item;
+            bestDist = d;
+        }
+    }
+    return best;
+}
+
+/** Step an entity towards (x, y); returns true on arrival. */
+function moveTo(e, x, y, step) {
+    const dx = x - e.x;
+    const dy = y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= step) {
+        e.x = x;
+        e.y = y;
+        return true;
+    }
+    e.x += (dx / dist) * step;
+    e.y += (dy / dist) * step;
+    if (Math.abs(dx) > 0.5) e.flip = dx < 0;
+    return false;
+}

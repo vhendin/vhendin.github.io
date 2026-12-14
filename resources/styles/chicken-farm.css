@@ -228,6 +228,13 @@ a {
 .edge-right { right: 6px; --dir: 1; }
 .edge-left { --dir: -1; }
 
+/* A threat out of view: the edge button turns red and points at it. */
+.edge.alarm {
+    background: var(--red);
+    color: var(--cream);
+    animation-duration: 0.4s;
+}
+
 @keyframes nudge {
     50% { transform: translateX(calc(var(--dir) * 3px)); }
 }

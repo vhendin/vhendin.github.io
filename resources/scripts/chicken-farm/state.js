@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, HEN, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -32,9 +32,12 @@ export function createState() {
         perks: [], // bought perk ids
         // Sales channels bought, by id: { on, timer } (+ `owed` for the tienda's fiado).
         channels: {},
+        threatTimer: null, // game seconds until the next threat; null until the flock first reaches THREATS.minHens
+        defences: [], // bought defence ids
+        memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0 },
     };
 }
 
@@ -405,6 +408,97 @@ export function sancocho(state) {
     state.pesos += pesos;
     state.stats.earned += pesos;
     return { count, pesos };
+}
+
+/* ---------- threats: the timer, losses and defences ---------- */
+
+const rand = (min, max) => min + Math.random() * (max - min);
+
+/** Game seconds until the next threat: sooner as the flock grows. */
+export function threatWait(state) {
+    const busy = Math.min(1, (THREATS.minHens / Math.max(state.hens, THREATS.minHens)) ** 0.3);
+    return Math.max(THREATS.minEvery, rand(...THREATS.every) * busy);
+}
+
+/**
+ * Count down to the next threat (`dt` game seconds). The timer starts when
+ * the flock first reaches THREATS.minHens; a smaller flock is left alone.
+ * Returns true when a threat is due.
+ */
+export function threatDue(state, dt) {
+    if (state.threatTimer === null) {
+        if (state.hens < THREATS.minHens) return false;
+        state.threatTimer = rand(...THREATS.first);
+    }
+    state.threatTimer -= dt;
+    if (state.threatTimer > 0) return false;
+    state.threatTimer = threatWait(state);
+    return state.hens >= THREATS.minHens;
+}
+
+/** How many hens the fox kills on one visit, and how many eggs the chucha eats. */
+export const foxKills = (state) => Math.min(FOX.max, 1 + Math.floor(state.hens / FOX.perHens));
+export const chuchaEats = (state) => Math.round(CHUCHA.eggs + state.hens * CHUCHA.perHen);
+
+export const defenceDef = (id) => DEFENCES.find((d) => d.id === id);
+export const hasDefence = (state, id) => state.defences.includes(id);
+
+/** The defences against `kind` that are bought: the best fence, and the pet. */
+function guards(state, kind) {
+    const owned = DEFENCES.filter((d) => d.threat === kind && hasDefence(state, d.id));
+    const fence = owned.filter((d) => d.fence).sort((a, b) => b.stop - a.stop)[0] || null;
+    return { fence, pet: owned.find((d) => d.pet) || null };
+}
+
+/** The chance a threat of `kind` is stopped before it gets in (0–1). */
+export function stopChance(state, kind) {
+    const { fence, pet } = guards(state, kind);
+    return 1 - (1 - (fence?.stop || 0)) * (1 - (pet?.stop || 0));
+}
+
+/** Roll which defence stops this threat: the pet goes first, then the fence. Returns its def, or null. */
+export function rollStopper(state, kind) {
+    const { fence, pet } = guards(state, kind);
+    if (pet && Math.random() < pet.stop) return pet;
+    if (fence && Math.random() < fence.stop) return fence;
+    return null;
+}
+
+/** Why a defence can't be bought (empty string if it can). */
+export function defenceBlock(state, def) {
+    if (hasDefence(state, def.id)) return 'owned';
+    if (def.needs && !hasDefence(state, def.needs)) return `Needs ${defenceDef(def.needs).name}`;
+    return '';
+}
+
+export function buyDefence(state, id) {
+    const def = defenceDef(id);
+    if (defenceBlock(state, def) || !spend(state, def.cost)) return false;
+    state.defences.push(id);
+    return true;
+}
+
+/** Hen i (in hen order) is killed: she leaves the flock, and gets a cross by the fence at `x`. */
+export function loseHen(state, i, x) {
+    let k = i;
+    for (let b = 0; b < state.henAges.length; b++) {
+        const batch = state.henAges[b];
+        if (k < batch.n) {
+            batch.n -= 1;
+            if (!batch.n) state.henAges.splice(b, 1);
+            break;
+        }
+        k -= batch.n;
+    }
+    state.hens -= 1;
+    state.stats.killed += 1;
+    state.memorials.push({ x: Math.round(x), age: 0 });
+}
+
+/** Memorial crosses age by `dt` game seconds and are taken down after THREATS.memorial. */
+export function ageMemorials(state, dt) {
+    for (const m of state.memorials) m.age += dt;
+    if (state.memorials.some((m) => m.age >= THREATS.memorial)) state.memorials = state.memorials.filter((m) => m.age < THREATS.memorial);
 }
 
 export const feedPerSecond = (state) => state.hens / HEN.eatEvery;

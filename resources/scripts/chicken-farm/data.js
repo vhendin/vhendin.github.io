@@ -273,6 +273,46 @@ export const PERKS = [
     { id: 'pinza', worker: 'robot', name: 'Doble pinza', desc: 'A second gripper, welded on by the same cousin. Picks up eggs twice as fast. Mostly.', pick: 0.5, cost: 350_000 },
 ];
 
+/**
+ * Threats: once the flock first reaches `minHens`, something comes for the
+ * farm every `every` game seconds (sooner as the flock grows, never under
+ * `minEvery`). It lurks behind the back fence for `warn` real seconds, then
+ * jumps in. Tap it to chase it off. Defences can stop it before it gets in.
+ * The dead are remembered with a cross by the fence for `memorial` game seconds.
+ * Away from the farm, the fox takes at most `offlineHens` hens per absence.
+ */
+export const THREATS = {
+    minHens: 8,
+    first: [60, 120],
+    every: [240, 420],
+    minEvery: 90,
+    warn: 5,
+    memorial: 600,
+    corpse: 6, // game seconds a body lies in the yard
+    offlineHens: 3,
+};
+
+/**
+ * El zorro kills hens in the yard (not inside a coop): 1, plus one more for
+ * every `perHens` hens, up to `max`. It never takes David's last hen.
+ * La chucha eats eggs: yard eggs first, then a roll-out tray, then the basket
+ * by the house; `eggs` plus `perHen` × the flock, `bite` seconds a bite.
+ */
+export const FOX = { name: 'el zorro', speed: 34, flee: 60, perHens: 60, max: 4 };
+export const CHUCHA = { name: 'la chucha', speed: 22, flee: 40, eggs: 6, perHen: 0.25, bite: 0.6, bites: 6 };
+
+/**
+ * Defences, bought once. `stop`: the chance a threat of kind `threat` never
+ * gets in. Fences hold at the end of the warning; a pet (`pet`) runs at the
+ * threat while it lurks. The best fence counts, and a pet on top of it.
+ */
+export const DEFENCES = [
+    { id: 'puas', name: 'Cerca de púas', desc: 'Barbed wire along the back fence. Stops 4 of 10 foxes. The rest find the hole.', threat: 'fox', fence: true, stop: 0.4, cost: 15_000 },
+    { id: 'electrica', name: 'Cerca eléctrica', desc: 'The barbed wire, now with 12 volts from a car battery. Stops 3 of 4 foxes. Also the sobrino, once.', threat: 'fox', fence: true, stop: 0.75, cost: 300_000, needs: 'puas' },
+    { id: 'firulais', name: 'Firulais', desc: 'A street dog of no known breed. Sleeps by the house, and runs at any fox he smells: 6 of 10 never get in.', threat: 'fox', pet: 'dog', stop: 0.6, cost: 30_000 },
+    { id: 'michi', name: 'Michi', desc: 'A black cat who showed up and stayed. Chases off 6 of 10 chuchas. Ignores you.', threat: 'chucha', pet: 'cat', stop: 0.6, cost: 10_000 },
+];
+
 /** Internal pixel width of one farm area; the world is AREA_W × AREAS.length wide. */
 export const AREA_W = 240;
 
@@ -358,7 +398,39 @@ export const TEXT = {
         oldHens: 'Some hens are getting old, parce: they lay less than half, but eat just as much and keep their seat. Look under "Gallinas viejas" in the shop: the pasture or the pot.',
         basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket: eggs keep longer in it.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
+        defence: 'We can\'t watch the fence all day, parce. Look under Defensa in the shop: barbed wire, Firulais, Michi. They stop most of them before they get in.',
     },
+    // Threats (threats.js): the first warning of each kind explains what to do.
+    threatFirst: {
+        fox: '¡Ojo, parce! A zorro behind the fence. It\'s after the hens. Tap it to chase it off!',
+        chucha: '¡Uy! A chucha by the fence: it smells the eggs. Tap it to chase it off!',
+    },
+    threatWarn: {
+        fox: ['¡El zorro! Behind the fence!', '¡Zorro! Tap it, tap it!', 'Something orange behind the fence. ¡Ojo!'],
+        chucha: ['¡La chucha! After the eggs again.', 'That smell… ¡la chucha!', '¡Chucha! Behind the fence!'],
+    },
+    stopped: {
+        firulais: '¡Eso, Firulais! The zorro ran off with its tail between its legs.',
+        michi: 'Michi stared at the chucha until it left. Then Michi left too.',
+        puas: 'The zorro got stuck on the barbed wire and thought better of it.',
+        electrica: '¡Zzzt! The zorro touched the cerca eléctrica. It won\'t come back today.',
+    },
+    shooed: {
+        fox: ['¡Fuera, zorro! ¡Fuera!', 'The zorro ran back into the monte. ¡Bien!', '¡Juemadre, that was close!'],
+        chucha: ['¡Fuera, cochina! And take your smell with you.', 'The chucha waddled off. Slowly. Insultingly slowly.'],
+    },
+    defenceBought: {
+        puas: 'Barbed wire all along the back fence. I scratched myself 14 times. Worth it.',
+        electrica: 'A car battery on the fence. Don\'t touch it, parce. I mean it. Ask the sobrino.',
+        firulais: '¡Firulais! He followed me home from the tienda. He sleeps all day, but he smells a zorro a kilometre away.',
+        michi: 'This is Michi. Nobody bought Michi. Michi just lives here now. Chuchas hate Michi.',
+    },
+    henKilled: (n) => (n === 1
+        ? 'The zorro got one of the hens. Que descanse. I\'ll put a candle by the fence.'
+        : `The zorro killed ${n} hens. ${n} candles by the fence tonight.`),
+    eaten: (n) => `The chucha ate ${n} ${n === 1 ? 'egg' : 'eggs'}. And left the shells all over the yard. Cochina.`,
+    // Back from a short absence (no vacation report) when something came by.
+    whileAway: (r) => [r.killed ? `While you were out the zorro got ${r.killed} ${r.killed === 1 ? 'hen' : 'hens'}.` : '', r.eaten ? `The chucha ate ${r.eaten} eggs.` : ''].filter(Boolean).join(' '),
     feedOrderOpen: 'The agropecuaria will send feed when we run low. The delivery boy wants a tip. Of course he does.',
     feedDelivered: ['🛵 concentrado!', '🛵 ¡domicilio!', '🛵 pa\' las gallinas'],
     // "While you were away": `r` is the report from offline.js, already formatted.
@@ -368,6 +440,9 @@ export const TEXT = {
         r.spent ? `The trip cost ${r.spent}. Worth it.` : '',
         r.fines ? `The supermercado fined us ${r.fines}.` : '',
         [r.spoiled ? `${r.spoiled} eggs went bad` : '', r.hungry ? 'the feed ran out' : ''].filter(Boolean).join(', and ').replace(/^./, (c) => c.toUpperCase()) + (r.spoiled || r.hungry ? '.' : ''),
+        r.killed ? `The zorro got ${r.killed} ${r.killed === '1' ? 'hen' : 'hens'}: there are candles by the fence.` : '',
+        r.eaten ? `The chucha ate ${r.eaten} eggs.` : '',
+        r.stopped ? `The defences stopped ${r.stopped} ${r.stopped === '1' ? 'visitor' : 'visitors'}.` : '',
     ].filter(Boolean).join(' '),
     beltOn: '¡La banda! It clanks, it squeaks, and the eggs ride to the basket on their own. I could watch this all day.',
     trayFull: 'A roll-out tray is full, parce: the eggs are rolling into the mud again. Tap the coop to empty it.',

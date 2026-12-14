@@ -47,12 +47,18 @@ npx http-serve -p 3002 -c-1
 - **Banda transportadora** (1,2 millones, needs El Gallinero, under Ayudantes): a conveyor belt in front of the coops, from the last coop to the house, that empties every tray into the basket as fast as the hens lay. Eggs ride it while it's busy. Pacing sim: sobrino + trays collect ~5–6 eggs/s at 80 hens, sobrino + robot + trays or the belt collect everything.
 - The farm is wider than the screen: swipe/drag (or arrow keys, trackpad) to pan. Yellow arrows at the edges show eggs out of view; tap one to jump there.
 - Areas unlock left to right: *La Casa* (start), *El Gallinero* (bought in the shop, three big coop slots), *El Potrero* and *El Monte* ("ahorita").
-- **David** is not in the yard: his portrait sits in the sky corner and shows his mood (happy, worried when feed runs out or the yard is full, surprised for golden eggs and big buys). He talks in a speech bubble; tap him for a quip.
-- **Tips instead of a tutorial**: the intro is a short welcome. After that David gives one tip at a time, each once per farm, when it becomes useful: buy a second hen, tap an egg, sell to the neighbour, hens without a seat, low feed, a coop upgrade you can afford, the sobrino, los primos (once the sobrino is hired and 20 eggs lie in the yard), the tienda, the feed order (from 12 hens), roll-out nests (once a coop can take them), the belt, the next area, the first old hens, eggs gone bad in the basket and (after 3 minutes) the speed button. At least 8 s pass between tips, a tip closes once you've done what it says, and the shop row, button or coop list it talks about blinks with a dashed frame. Seen tips are saved (`tips`). The feed and basket-full warnings also point at their shop rows.
+- **Threats** (`threats.js`): once the flock first reaches 8 hens, something comes for the farm every 4–7 game minutes, sooner as the flock grows (≈ 3 min at 50 hens, 2 at 200, never under 1,5). Two kinds so far, one at a time:
+  - **El zorro** kills hens in the yard (hens inside a coop are safe): 1, plus one more per 60 hens, up to 4, and never David's last hen.
+  - **La chucha** eats eggs: yard eggs first (not golden ones), then the fullest roll-out tray, then the basket by the house (in bites, oldest eggs first): 6 + a quarter of the flock.
+  - It first lurks behind the back fence under a red "!" for 5 real seconds (real time, so ×4 speed still gives you time to react), never behind a coop or the house. David shouts (the first time of each kind he explains: tap it). If it's out of view, that side's edge arrow turns red with 🦊/🐀 and jumps to it. Then it jumps in and goes for its target. **Tap it** while it lurks or hunts to chase it off ("¡Fuera!").
+  - **Dark, not whimsical**: a killed hen leaves a body (on her side, legs up, in blood and feathers) for 6 game seconds, and a white cross with a flickering candle by the fence for 10 game minutes (`memorials`, saved). When the fox is gone David mourns with a sad face (a tear); a sad message isn't replaced by chatter until it times out. The first loss on a farm without defences adds his advice to buy some, and the Defensa section blinks.
+  - **Defensa** (shop section, shown once threats have started; `defences`): *Cerca de púas* (15.000, stops 40% of foxes), *Cerca eléctrica* (300.000, needs the púas, 75%; the best fence counts), *Firulais* the dog (30.000, 60% of foxes) and *Michi* the cat (10.000, 60% of chuchas). A pet sleeps by the house and runs at the threat while it lurks (the warning lasts until he gets there); a fence holds at the end of the warning (⚡ ¡zzzt!). A pet and a fence stack: púas + Firulais stop 76%, the electric fence + Firulais 90%. Each row shows the current chance.
+- **David** is not in the yard: his portrait sits in the sky corner and shows his mood (happy, worried when feed runs out or the yard is full, surprised for golden eggs, big buys and threats, sad when hens die). He talks in a speech bubble; tap him for a quip.
+- **Tips instead of a tutorial**: the intro is a short welcome. After that David gives one tip at a time, each once per farm, when it becomes useful: buy a second hen, tap an egg, sell to the neighbour, hens without a seat, low feed, a coop upgrade you can afford, the sobrino, los primos (once the sobrino is hired and 20 eggs lie in the yard), the tienda, the feed order (from 12 hens), roll-out nests (once a coop can take them), the belt, the next area, the first old hens, eggs gone bad in the basket and (after 3 minutes) the speed button. The first warning of each threat and the first loss without defences are one-time explanations too (saved in `tips` as `threat-fox`, `threat-chucha`, `defence`). At least 8 s pass between tips, a tip closes once you've done what it says, and the shop row, button or coop list it talks about blinks with a dashed frame. Seen tips are saved (`tips`). The feed and basket-full warnings also point at their shop rows.
 - Hens without a seat in a coop have a bobbing **?** over their heads.
 - The neighbour, the chiva and the helpers are drawn in the scene: she and the chiva use the road at the front, the helpers in the yard (📱 floaters show the nephews' phone breaks).
 - The game autosaves to `localStorage` (`egg-finca-save-v1`) every 10 s and when the tab is hidden. "Start over" in the footer wipes it.
-- **Offline progress**: time away (a closed tab, or a tab in the background) is caught up on return, up to 2 h, in a quick 1 s-step simulation without walking hens. Hens lay and age as usual, but only helpers pick up eggs from the yard (at their measured pick rate: each nephew ≈ 0,9–2,7 eggs/s with perks, robot ≈ 1,8–3); roll-out trays are emptied by the belt or, with any helper hired, by the helpers; eggs nobody picks up go bad, basket eggs past their shelf life are thrown out (both count as "went bad" in the report), and the basket cap still applies. Only automated sales happen: the sales channels (fiado and supermarket fines included) and the sobrino at the gate if he has *Atender la puerta*. Feed and the feed order work as live. An absence of more than 10 minutes is **David's vacation**: without him the helpers pick up only 70% of the eggs they would, he spends 30% of what the farm earned on the trip, and back home he tells you where he went and what happened. Being there always pays about twice as well as being away. Shorter absences (switching apps, a quick break) are caught up at full rate, without a report.
+- **Offline progress**: time away (a closed tab, or a tab in the background) is caught up on return, up to 2 h, in a quick 1 s-step simulation without walking hens. Hens lay and age as usual, but only helpers pick up eggs from the yard (at their measured pick rate: each nephew ≈ 0,9–2,7 eggs/s with perks, robot ≈ 1,8–3); roll-out trays are emptied by the belt or, with any helper hired, by the helpers; eggs nobody picks up go bad, basket eggs past their shelf life are thrown out (both count as "went bad" in the report), and the basket cap still applies. Only automated sales happen: the sales channels (fiado and supermarket fines included) and the sobrino at the gate if he has *Atender la puerta*. Feed and the feed order work as live. Threats come on the same timer with the same defences, but mildly: nobody taps them, the fox takes at most 3 hens per absence (crosses go up by the fence), and the chucha eats from the trays and the basket; the report lists hens lost, eggs eaten and visitors the defences stopped (after a short absence David still tells you if something got in). An absence of more than 10 minutes is **David's vacation**: without him the helpers pick up only 70% of the eggs they would, he spends 30% of what the farm earned on the trip, and back home he tells you where he went and what happened. Being there always pays about twice as well as being away. Shorter absences (switching apps, a quick break) are caught up at full rate, without a report.
 
 ## Files
 
@@ -64,14 +70,15 @@ npx http-serve -p 3002 -c-1
 | `resources/scripts/chicken-farm/data.js` | All balance numbers, shop items, coop levels, add-ons, areas with coop slots, and texts |
 | `resources/scripts/chicken-farm/state.js` | Saved state, save/load, prices (`base × growth^bought`; hens `base × (1 + bought/10)^1.5`), buy/sell actions, sales channels |
 | `resources/scripts/chicken-farm/world.js` | Runtime farm: hen AI (wander, walk to coop, go inside, lay), feed use, ground eggs, helper AI (fetch eggs or whole trays, phone breaks), roll-out trays, the conveyor belt, the neighbour's visits, sales channel timers, fiado and the chiva, tap hit tests |
-| `resources/scripts/chicken-farm/scene.js` | Swipeable camera, parallax layers, cached ground, y-sorted drawing, edge arrows, floating text |
-| `resources/scripts/chicken-farm/offline.js` | Offline progress: catches up time away on the saved state (laying, helper pick rate, trays and the belt, feed, channels, the sobrino at the gate) and returns the report |
+| `resources/scripts/chicken-farm/threats.js` | Live threats: the timer's spawn, warn → hunt → flee, the fox and the chucha, tap to shoo, pets (Firulais, Michi), bodies and memorials |
+| `resources/scripts/chicken-farm/scene.js` | Swipeable camera, parallax layers, cached ground, y-sorted drawing, edge arrows (red for a threat out of view), floating text |
+| `resources/scripts/chicken-farm/offline.js` | Offline progress: catches up time away on the saved state (laying, helper pick rate, trays and the belt, feed, channels, the sobrino at the gate, mild threats) and returns the report |
 | `resources/scripts/chicken-farm/tips.js` | David's tips: when each one fires (rules in priority order), one at a time, highlight targets |
 | `resources/scripts/chicken-farm/ui.js` | Top bar, David's portrait dock + speech bubble, sell button, shop, coop panel, intro dialog, number formatting |
 | `resources/scripts/chicken-farm/sprites.js` | Palette and all sprites written as code; outline + pre-render to canvases |
 | `resources/scripts/chicken-farm/render.js` | Canvas helpers (`makeCanvas`, `drawSprite`, `frameAt`), animation loops, gallery + preview scene |
 
-Planned later: `events.js`, `audio.js` (see the plan, section 6).
+Planned later: `audio.js` (see the plan, section 6).
 
 ## Numbers
 
@@ -91,6 +98,12 @@ Current sprites:
 | Sprite | Frames | Size |
 |---|---|---|
 | `hen` | idle, blink, peck, sit | 16×16 |
+| `henOld` | the hen's frames with faded feathers and a pale comb | 16×16 |
+| `henDead`, `blood` | idle (a killed hen on her side; blood and feathers under her, no outline) | 18×9, 20×5 |
+| `fox`, `chucha` | idle, run (the threats; the opossum adds two greys to the palette) | 18×12, 17×9 |
+| `dog`, `cat` | idle, run (Firulais and Michi) | 16×12, 13×9 |
+| `cross` | a, b (memorial cross with a flickering candle) | 10×13 |
+| `alert` | idle (red "!" over a lurking threat) | 5×10 |
 | `chick` | idle, hop | 10×9 |
 | `egg`, `goldenEgg` | idle | 8×10 |
 | `question` | idle (over hens without a seat) | 7×9 |
@@ -99,7 +112,7 @@ Current sprites:
 | `coop`, `coopBig` | idle (coop levels 2 and 3) | 32×26, 38×30 |
 | `galpon`, `galponModern` | idle (coop levels 4 and 5) | 74×26, 74×28 |
 | `flag` | idle (roof add-on) | 8×9 |
-| `david` | idle, blink, worried, surprised (based on a photo reference: quiff, round glasses, grin); the UI shows the top 28 rows as a portrait | 32×48 |
+| `david` | idle, blink, worried, surprised, sad (based on a photo reference: quiff, round glasses, grin); the UI shows the top 28 rows as a portrait | 32×48 |
 | `vecina` | idle, walk (the neighbour, with a basket) | 16×19 |
 | `sobrino` | idle, walk, phone | 14×19 |
 | `primoRed`, `primoGreen`, `primoWhite` | the sobrino recoloured (cap, shirt) for Brayan, Yeison and Stiven | 14×19 |

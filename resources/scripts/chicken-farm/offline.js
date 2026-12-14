@@ -11,14 +11,18 @@
  * Eggs nobody picks up go bad, and so do basket eggs left past their shelf life. Hens age, and old ones lay slower. Feed, the feed order, fiado and the
  * supermarket's fines follow the same rules as in the live game.
  *
+ * Threats come as live (the same timer and defences), but mildly: nobody
+ * taps them, the fox takes at most THREATS.offlineHens hens per absence, and
+ * the chucha eats from the roll-out trays and the basket.
+ *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
  * helpers slack (OFFLINE.work) and he spends part of the earnings on the
  * trip (OFFLINE.vacation), so being there always pays better than being away.
  */
 
-import { CHANNELS, EGG, HEN, NEIGHBOUR, OFFLINE, WORKERS } from './data.js';
+import { AREA_W, CHANNELS, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
 import {
-    ageBasket, ageFlock, basketCap, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
+    ageBasket, ageFlock, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, rollStopper, threatDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -45,13 +49,13 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry }
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry, killed, eaten, stopped }
  * (`away` is the real absence, `seconds` the part that was simulated).
  */
 export function catchUp(state, seconds) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0 };
     if (total < 1) return report;
     const earnedBefore = state.stats.earned;
     const soldBefore = state.stats.sold;
@@ -91,6 +95,8 @@ export function catchUp(state, seconds) {
         // Basket eggs past their shelf life are thrown out; hens get older.
         report.spoiled += ageBasket(state, 1);
         ageFlock(state, 1);
+        ageMemorials(state, 1);
+        if (threatDue(state, 1) && awayThreat(state, report)) old = -1;
         if (oldHens(state) !== old) layRates();
 
         // Feed, with the agropecuaria's deliveries.
@@ -141,6 +147,37 @@ export function catchUp(state, seconds) {
         state.pesos -= report.spent;
     }
     return report;
+}
+
+/**
+ * A threat while away: stopped by the defences, or the fox kills a few hens
+ * (at most THREATS.offlineHens per absence, never the last one), or the
+ * chucha eats from the trays and then the basket. Returns true if hens died.
+ */
+function awayThreat(state, report) {
+    const trays = state.coops.reduce((sum, c) => sum + (c.tray || 0), 0);
+    const kind = state.eggs + trays > 0 && Math.random() < 0.5 ? 'chucha' : 'fox';
+    if (rollStopper(state, kind)) {
+        report.stopped += 1;
+        return false;
+    }
+    if (kind === 'fox') {
+        const kills = Math.min(foxKills(state), THREATS.offlineHens - report.killed, state.hens - 1);
+        for (let k = 0; k < kills; k++) loseHen(state, Math.floor(Math.random() * state.hens), 20 + Math.random() * (state.areas.length * AREA_W - 40));
+        report.killed += Math.max(0, kills);
+        return kills > 0;
+    }
+    const want = chuchaEats(state);
+    let left = want;
+    for (const coop of state.coops) {
+        const ate = Math.min(coop.tray || 0, left);
+        coop.tray = (coop.tray || 0) - ate;
+        left -= ate;
+    }
+    left -= takeEggs(state, left).reduce((sum, b) => sum + b.n, 0);
+    report.eaten += want - left;
+    state.stats.eaten += want - left;
+    return false;
 }
 
 /** Put `count` eggs into the roll-out trays, in coop order. Returns the eggs that didn't fit. */

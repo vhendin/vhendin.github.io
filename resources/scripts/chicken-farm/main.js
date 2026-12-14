@@ -15,6 +15,7 @@ import { buildSprites } from './sprites.js';
 import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
+import { shooThreat, syncPets } from './threats.js';
 import { collectEgg, createWorld, eggAt, henAt, removeHens, stepWorld, syncHens, syncWorkers } from './world.js';
 
 const root = document.getElementById('app');
@@ -102,6 +103,11 @@ function startGame() {
             for (const hen of leaving) scene.float('🍲', hen.x, hen.y - 14, 'small');
             ui.say(TEXT.sancocho(count, formatPesos(pesos)), 'surprised', 6000);
         },
+        buyDefence(id) {
+            if (!S.buyDefence(state, id)) return;
+            syncPets(world);
+            ui.say(TEXT.defenceBought[id], 'happy', 6000);
+        },
         buyCoop() {
             if (!S.buyCoop(state)) return;
             const slot = S.coopSlots(state)[state.coops.length - 1];
@@ -145,8 +151,9 @@ function startGame() {
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
     const tips = createTips(state, ui, () => state.seenIntro);
 
-    /** Tap on the farm: pick up an egg, poke a hen, or ask about a locked area. */
+    /** Tap on the farm: chase off a threat, pick up an egg, poke a hen, or ask about a locked area. */
     function onTap(x, y, radius) {
+        if (shooThreat(world, x, y, radius)) return;
         const egg = eggAt(world, x, y, radius);
         if (egg) {
             if (!collectEgg(world, egg)) {
@@ -228,12 +235,47 @@ function startGame() {
             if (event.type === 'fiadoPaid') ui.say(TEXT.fiadoPaid(formatPesos(event.pesos)), 'surprised');
             if (event.type === 'fiadoLost') ui.say(pick(TEXT.fiadoLost)(formatPesos(event.pesos)), 'worried', 6000);
             if (event.type === 'chivaHonk') scene.float(TEXT.chivaHonk, S.channelDef('chiva').stopX, 118, 'small');
+            if (event.type.startsWith('threat') || event.type === 'henKilled' || event.type === 'eggEaten') onThreat(event);
             if (event.type === 'yardFull' && !warned.yardFull) {
                 warned.yardFull = true;
                 ui.say(TEXT.yardFull, 'worried', 7000);
             }
         }
         world.events.length = 0;
+    }
+
+    /**
+     * Threat events: David warns (explaining the first time), cheers a
+     * defence or a good tap, and mourns the dead when the attacker is gone.
+     */
+    function onThreat(event) {
+        const { type, kind } = event;
+        if (type === 'threatWarn') {
+            const first = !state.tips.includes(`threat-${kind}`);
+            if (first) state.tips.push(`threat-${kind}`);
+            ui.say(first ? TEXT.threatFirst[kind] : pick(TEXT.threatWarn[kind]), 'surprised', first ? 9000 : 5000);
+        }
+        if (type === 'threatStopped') {
+            if (event.by === 'tap') {
+                scene.float('¡Fuera!', event.x, event.y - 14, '');
+                ui.say(pick(TEXT.shooed[kind]), 'happy');
+            } else {
+                scene.float(event.by === 'electrica' ? '⚡ ¡zzzt!' : event.by === 'puas' ? '¡ay!' : '¡guau!', event.x, event.y - 14, event.by === 'michi' ? 'small' : '');
+                ui.say(TEXT.stopped[event.by], 'happy', 6000);
+            }
+        }
+        if (type === 'henKilled') {
+            for (const dx of [-5, 0, 5]) scene.float('🪶', event.x + dx, event.y - 8, 'small');
+        }
+        if (type === 'eggEaten') scene.float(`-${event.count} 🥚`, event.x, event.y - 12, 'small');
+        if (type === 'threatGone' && (event.killed || event.eaten)) {
+            // The first loss with no defences bought: David points at the Defensa section.
+            const advise = !state.defences.length && !state.tips.includes('defence');
+            if (advise) state.tips.push('defence');
+            const text = event.killed ? TEXT.henKilled(event.killed) : TEXT.eaten(event.eaten);
+            ui.say(advise ? `${text} ${TEXT.tips.defence}` : text, event.killed ? 'sad' : 'worried', advise ? 12000 : 7000);
+            if (advise) ui.highlight('defence');
+        }
     }
 
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
@@ -280,6 +322,7 @@ function startGame() {
 
     /** Back from vacation (an absence of more than a moment): David tells what happened. */
     function reportAway(report) {
+        if (report && !report.vacation && (report.killed || report.eaten)) ui.say(TEXT.whileAway(report), report.killed ? 'sad' : 'worried', 8000);
         if (!report?.vacation) return;
         ui.say(TEXT.away({
             trip: pick(OFFLINE.trips),
@@ -294,7 +337,10 @@ function startGame() {
             spoiled: report.spoiled && formatNumber(report.spoiled),
             fines: report.fines && formatPesos(report.fines),
             hungry: report.hungry,
-        }), report.hungry || report.fines ? 'worried' : 'happy', 15000);
+            killed: report.killed && formatNumber(report.killed),
+            eaten: report.eaten && formatNumber(report.eaten),
+            stopped: report.stopped && formatNumber(report.stopped),
+        }), report.killed ? 'sad' : report.hungry || report.fines || report.eaten ? 'worried' : 'happy', 15000);
         // The report already says the feed ran out: no separate warning on top of it.
         if (report.hungry) {
             warned.hungry = true;
@@ -309,7 +355,10 @@ function startGame() {
             hiddenAt = Date.now();
             persist();
         } else if (hiddenAt) {
-            reportAway(catchUp(state, (Date.now() - hiddenAt) / 1000));
+            const report = catchUp(state, (Date.now() - hiddenAt) / 1000);
+            // Hens the fox took while away: their entities go too (from the youngest end, like offline.js).
+            world.hens.length = Math.min(world.hens.length, state.hens);
+            reportAway(report);
             hiddenAt = 0;
         }
     });

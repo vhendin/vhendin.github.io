@@ -135,6 +135,8 @@ export function createScene(host, sprites, world, { onTap }) {
         const btn = el('button', `edge edge-${side}`);
         btn.type = 'button';
         btn.addEventListener('click', () => {
+            const t = world.threat;
+            if (btn.classList.contains('alarm') && t) return panTo(t.x - viewW / 2);
             const eggs = state.groundEggs.filter((egg) => (side === 'left' ? egg.x < camX : egg.x > camX + viewW));
             if (!eggs.length) return;
             const nearest = side === 'left' ? Math.max(...eggs.map((e) => e.x)) : Math.min(...eggs.map((e) => e.x));
@@ -152,6 +154,16 @@ export function createScene(host, sprites, world, { onTap }) {
         }
         setEdge(edgeL, left, '◀');
         setEdge(edgeR, right, '▶');
+        // A threat out of view: that side's button points at it instead.
+        const t = world.threat?.phase === 'flee' ? null : world.threat;
+        const side = t && (t.x < camX ? edgeL : t.x > camX + viewW ? edgeR : null);
+        for (const btn of [edgeL, edgeR]) btn.classList.toggle('alarm', btn === side);
+        if (side) {
+            side.hidden = false;
+            const text = `${side === edgeL ? '◀' : '▶'} ${t.kind === 'fox' ? '🦊' : '🐀'} !`;
+            if (side.textContent !== text) side.textContent = text;
+            side.setAttribute('aria-label', `${t.kind === 'fox' ? 'A fox' : 'A chucha'} that way`);
+        }
         const area = AREAS[Math.min(AREAS.length - 1, Math.floor((camX + viewW / 2) / AREA_W))];
         const suffix = hasArea(state, area.id) ? '' : area.soon ? ' · ahorita' : ' · se vende';
         const text = area.name + suffix;
@@ -248,6 +260,7 @@ export function createScene(host, sprites, world, { onTap }) {
             const frame = world.chiva.phase !== 'loading' && Math.floor(time / 120) % 2 ? 'bob' : 'idle';
             things.push([ROAD_Y + 1, sprites.chiva[frame], Math.round(world.chiva.x), SCENE_H, false]);
         }
+        drawThreats(time, cam, things);
         const now = performance.now();
         for (const egg of state.groundEggs) {
             if (egg.x < cam - 8 || egg.x > cam + viewW + 8) continue;
@@ -262,6 +275,37 @@ export function createScene(host, sprites, world, { onTap }) {
         ctx.restore();
 
         updateOverlay();
+    }
+
+    /**
+     * Memorial crosses by the fence, bodies in the yard, the pets, and the
+     * threat: behind the fence under a red "!" while it lurks, running once it's in.
+     */
+    function drawThreats(time, cam, things) {
+        const visible = (x) => x > cam - 16 && x < cam + viewW + 16;
+        state.memorials.forEach((m, i) => {
+            if (visible(m.x)) things.push([YARD.top - 1, sprites.cross[Math.floor(time / 300 + i) % 2 ? 'a' : 'b'], m.x, YARD.top - 1, false]);
+        });
+        for (const c of world.corpses) {
+            things.push([c.y - 0.3, sprites.blood.idle, c.x, c.y + 1, c.flip]);
+            things.push([c.y - 0.2, sprites.henDead.idle, c.x, c.y, c.flip]);
+        }
+        for (const pet of world.pets) {
+            const frame = pet.mode === 'run' && Math.floor(time / 120) % 2 ? 'run' : 'idle';
+            things.push([pet.y, sprites[pet.kind][frame], pet.x, pet.y - (pet.mode === 'bark' && Math.floor(time / 150) % 2 ? 1 : 0), pet.flip]);
+        }
+        const t = world.threat;
+        if (!t || !visible(t.x)) return;
+        const frames = sprites[t.kind];
+        if (t.phase === 'warn') {
+            // Crouched behind the fence, looking at the yard.
+            const img = frames.idle;
+            things.push([t.y, img, t.x, t.y, false]);
+            things.push([t.y + 0.01, sprites.alert.idle, t.x, t.y - img.height - 2 - (Math.floor(time / 250) % 2) * 2, false]);
+            return;
+        }
+        const frame = Math.floor(time / 110) % 2 ? 'run' : 'idle';
+        things.push([t.y, frames[frame], t.x, t.y, t.flip]);
     }
 
     /**

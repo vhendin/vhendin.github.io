@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 1 done**, Phase 2 done (sales channels, game speed, tips, basket spoilage, the hen lifecycle); the incubadora was split off as its own item. Work happens straight on `master`.
+> Status: **Phase 1 done**, Phase 2 done (sales channels, game speed, tips, basket spoilage, the hen lifecycle; the incubadora was split off as its own item), **Phase 3 started** (fox, chucha, first defences, memorials). Work happens straight on `master`.
 
 ---
 
@@ -155,7 +155,7 @@ Prestige idea: **"Vender la finca y empezar de nuevo"**. You keep **Bendiciones 
 - **Simulation helper**: a hidden debug panel (`?debug`) with time-skip ×10/×100 and a log of income/s over time to check pacing.
 - **Threat budget**: an expected loss of ≤15% of income if unprotected, ~2% if protected. Countermeasures should pay for themselves within ~3–5 threat events.
 - **Slaughter value**: 30–40% of current hen price, so it's an emergency lever and never a profit loop.
-- **Offline progress**: capped at 2 h (upgradable later), at about half the live rate (David's vacation). Threats are not simulated offline yet; mild ones should be, so coming back isn't always good news.
+- **Offline progress**: capped at 2 h (upgradable later), at about half the live rate (David's vacation). Threats happen offline too, mildly (the fox takes at most 3 hens per absence), so coming back isn't always good news.
 - **Big numbers**: format as *mil, millones, mil millones, billones* (Spanish long scale — another small joke for English speakers).
 
 ---
@@ -251,14 +251,16 @@ docs/CHICKEN-FARM.md
 - [x] Hen lifecycle, sancocho. Flock-level, not per hen: ages in batches (`henAges`, oldest first = first in hen order). Full laying for 20 game min, then old: laying clock ×0,3 (≈40% of the eggs), same feed, keeps her seat, drawn pale. Ages offline too. The shop's *Gallinas viejas* row (under the hen row, not in the coop panel, since it's flock-wide) acts on all old hens at once, always keeping one hen: *Jubilar* (each retired hen +0,5% laying for the flock, max +15%) or *Sancocho* (35% of what each cost at her place in the flock). One-time tip from David
 - [ ] Pollitos + incubadora: hatch basket eggs into chicks that grow into hens (cheaper than buying, slower). Split off from the hen lifecycle
 - [ ] Balancing: replacing old hens late in the game costs ~65% of top hen prices, and a long absence brings back an all-old flock; check in the balancing pass whether old-hen turnover pays
-- [x] Offline progress: closed or background tab caught up on return (max 2 h); only helpers collect and only automated sales sell, so uncollected eggs go bad. Time away (from 10 min) is David's vacation: helpers slack (70%) and he spends 30% of the earnings on the trip, so away ≈ half of being there; he tells you about the trip when he's back. Later: longer caps as a money sink, threats while away (Phase 3)
+- [x] Offline progress: closed or background tab caught up on return (max 2 h); only helpers collect and only automated sales sell, so uncollected eggs go bad. Time away (from 10 min) is David's vacation: helpers slack (70%) and he spends 30% of the earnings on the trip, so away ≈ half of being there; he tells you about the trip when he's back. Later: longer caps as a money sink. Threats while away came with Phase 3
 - [x] Helpers don't scale: walking egg to egg they pick up ~1–2 eggs/s while 80 hens lay ~12/s. Fixed with roll-out trays + the belt (sim at 80 hens: sobrino + trays ≈ 5–6/s, both helpers + trays or the belt: everything)
 - [x] Honest egg rate: the eggs/s stat now counts the walk to the nest and the sit (it showed ~2× the real rate, which also inflated offline progress); the neighbour's `spread` went 1 → 2 to keep her demand where it was. Pacing sim: Gallinero ≈ 13 min, trays from ≈ 26 min, belt ≈ 72 min, 108 hens at 60 min (late game is now quicker: tune in the balancing pass)
 
 ### Phase 3 — Threats
-- [ ] Event system with warnings
-- [ ] Fox, chucha, disease, extortion, sicarios, apagón
-- [ ] Countermeasures + memorials
+- [x] Event system with warnings (`threats.js`): from 8 hens, one threat every 4–7 game min (sooner with a bigger flock, ≥ 1,5 min). It lurks behind the back fence under a red "!" for 5 real seconds (not behind a coop), David shouts, a red edge arrow points at it out of view; then it comes in. Tap it to chase it off. Offline: same timer and defences, mild (no taps, fox ≤ 3 hens per absence), listed in the report
+- [x] Fox (kills 1 hen in the open, +1 per 60 hens, max 4, never the last) and chucha (eats yard eggs, then a roll-out tray, then the basket: 6 + flock/4)
+- [ ] Disease (with the gallinazo omen), extortion, sicarios, apagón, and the rest of the threat table
+- [x] First countermeasures + memorials: shop section *Defensa* (from the first threat): Cerca de púas (40% of foxes), Cerca eléctrica (75%, needs púas), Firulais (60% of foxes, runs at it), Michi (60% of chuchas); a pet and a fence stack. Killed hens: body in blood for 6 s, a cross with a candle by the fence for 10 min, David sad (sad messages aren't cut short). First loss without defences: David's advice + highlight
+- [ ] More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)
 - [ ] La escopeta: shotgun button during a threat, one aimed shot with spread; can hit hens or the neighbour; corpses stay as hen food and shrink as they're eaten
 
 ### Phase 4 — Flavour & polish

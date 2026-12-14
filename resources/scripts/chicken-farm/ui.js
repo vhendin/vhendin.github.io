@@ -4,9 +4,9 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
-    addonCost, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    addonCost, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     fiadoOwed, leavingHens, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -238,6 +238,27 @@ export function createUI(root, state, sprites, actions) {
     }));
     items.push(...helperRows);
 
+    // Defences: shown once threats have started (the flock reached THREATS.minHens).
+    const threatsOn = () => state.threatTimer !== null;
+    const defenceTitle = el('h2', 'shop-sub', 'Defensa');
+    shop.append(defenceTitle);
+    const defenceRows = DEFENCES.map((def) => shopRow(shop, {
+        ...def,
+        visible: threatsOn,
+        meta: () => {
+            const block = defenceBlock(state, def);
+            const now = `${def.threat === 'fox' ? 'Foxes' : 'Chuchas'} stopped now: ${Math.round(stopChance(state, def.threat) * 100)}%`;
+            return block && block !== 'owned' ? block : now;
+        },
+        price: () => def.cost,
+        blocked: () => {
+            const block = defenceBlock(state, def);
+            return block === 'owned' ? '✓ Tiene' : block ? 'Bloqueado' : '';
+        },
+        buy: () => actions.buyDefence(def.id),
+    }));
+    items.push({ row: defenceTitle, update: () => { defenceTitle.hidden = !threatsOn(); } }, ...defenceRows);
+
     // One button per coop, opening its upgrade panel (same as tapping it on the farm).
     const coopList = el('div', 'coop-list');
     shop.children[2].after(coopList);
@@ -328,6 +349,8 @@ export function createUI(root, state, sprites, actions) {
 
     /** David says something; `mood` changes his face while the bubble is open. */
     function say(text, mood = 'happy', ms = 4500) {
+        // Mourning isn't cut short by chatter: a sad message stays until it times out.
+        if (message?.mood === 'sad' && mood !== 'sad' && performance.now() < message.until) return;
         bubble.textContent = text;
         bubble.hidden = false;
         message = { mood, until: performance.now() + ms };
@@ -593,6 +616,7 @@ export function createUI(root, state, sprites, actions) {
         area: areaRow.row,
         coops: coopList,
         oldHens: flockRow,
+        defence: defenceRows[0].row,
         sobrino: workerRows.sobrino.row,
         primo: workerRows.primo.row,
         belt: helperRows[helperRows.length - 1].row,

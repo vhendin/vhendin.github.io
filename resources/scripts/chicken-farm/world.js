@@ -11,6 +11,7 @@ import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from 
 import {
     addToBasket, ageBasket, ageFlock, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
+import { stepThreats, syncPets } from './threats.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
 
@@ -21,9 +22,11 @@ export const roamWidth = (state) => state.areas.length * AREA_W;
 
 export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
-    const world = { hens: [], workers: [], chiva: null, state, events: [] };
+    // `threat`, `corpses` and `pets`: see threats.js.
+    const world = { hens: [], workers: [], chiva: null, threat: null, corpses: [], pets: [], state, events: [] };
     syncHens(world);
     syncWorkers(world);
+    syncPets(world);
     return world;
 }
 
@@ -187,6 +190,7 @@ export function stepWorld(world, dt) {
     stepWorkers(world, dt, maxX);
     stepBuyer(world, dt);
     stepChannels(world, dt);
+    stepThreats(world, dt, dt / state.speed);
 }
 
 /* ---------- workers: walk to the nearest egg and put it in the basket ---------- */
