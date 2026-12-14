@@ -15,6 +15,7 @@ import { buildSprites } from './sprites.js';
 import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
+import { stepGoals } from './goals.js';
 import { shooThreat, syncPets } from './threats.js';
 import { collectEgg, createWorld, eggAt, henAt, removeHens, stepWorld, syncHens, syncWorkers } from './world.js';
 
@@ -288,6 +289,21 @@ function startGame() {
         }
     }
 
+    /** David's goals: announce the next one, pay out a met one (not in the first seconds, while he tells about his trip). */
+    const goalsFrom = performance.now() + 15_000;
+    function checkGoals() {
+        if (!state.seenIntro || performance.now() < goalsFrom) return;
+        const result = stepGoals(state);
+        if (!result) return;
+        const next = result.next ? TEXT.goalNew(result.next.text) : TEXT.goalsDone;
+        if (result.done) {
+            ui.say(`${TEXT.goalDone(result.done.text, formatPesos(result.done.reward))} ${next}`, 'surprised', 9000);
+            scene.float(`+${formatPesos(result.done.reward)}`, scene.centerX(), 60, 'gold');
+        } else {
+            ui.say(next, 'happy', 7000);
+        }
+    }
+
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
     function onChannelSold({ id, count, pesos, fine }) {
         if (count) warned.basketFull = false;
@@ -317,6 +333,7 @@ function startGame() {
             acc -= TICK_MS;
         }
         handleEvents();
+        checkGoals();
         scene.draw(now, dt / 1000);
         tips(dt / 1000);
         ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap });

@@ -302,6 +302,38 @@ export const FOX = { name: 'el zorro', speed: 34, flee: 60, perHens: 60, max: 4 
 export const CHUCHA = { name: 'la chucha', speed: 22, flee: 40, eggs: 6, perHen: 0.25, bite: 0.6, bites: 6 };
 
 /**
+ * David's goals, one at a time, in order: reach a mark, get `reward` pesos.
+ * `kind` says what's measured (goals.js): hens (flock size), sold (eggs ever
+ * sold), coop (a coop at level `n`, 0-based), worker / channel / area /
+ * addon (`id` bought), defence (any), belt, basket (level `n`).
+ * A goal already met when it comes up is skipped without a reward.
+ */
+export const GOALS = [
+    { kind: 'hens', n: 4, text: 'Get 4 hens', reward: 3_000 },
+    { kind: 'sold', n: 50, text: 'Sell 50 eggs', reward: 4_000 },
+    { kind: 'coop', n: 1, text: 'Upgrade a coop to a Gallinerito', reward: 6_000 },
+    { kind: 'worker', id: 'sobrino', text: 'Hire the sobrino', reward: 8_000 },
+    { kind: 'hens', n: 12, text: 'Get 12 hens', reward: 12_000 },
+    { kind: 'channel', id: 'tienda', text: 'Open the tienda de la esquina', reward: 15_000 },
+    { kind: 'defence', text: 'Buy a defence (Defensa)', reward: 10_000 },
+    { kind: 'area', id: 'gallinero', text: 'Buy El Gallinero', reward: 30_000 },
+    { kind: 'hens', n: 25, text: 'Get 25 hens', reward: 40_000 },
+    { kind: 'coop', n: 2, text: 'Build a Gallinero de teja', reward: 50_000 },
+    { kind: 'channel', id: 'chiva', text: 'Send eggs on the chiva', reward: 60_000 },
+    { kind: 'addon', id: 'rollout', text: 'Put Nidos de rodillo in a coop', reward: 60_000 },
+    { kind: 'basket', n: 2, text: 'Build the Cuarto de huevos', reward: 40_000 },
+    { kind: 'hens', n: 50, text: 'Get 50 hens', reward: 150_000 },
+    { kind: 'coop', n: 3, text: 'Build a Galpón', reward: 200_000 },
+    { kind: 'worker', id: 'robot', text: 'Buy the Recogetrón 3000', reward: 200_000 },
+    { kind: 'belt', text: 'Install the banda transportadora', reward: 400_000 },
+    { kind: 'channel', id: 'super', text: 'Sign with the supermercado', reward: 300_000 },
+    { kind: 'hens', n: 100, text: 'Get 100 hens', reward: 500_000 },
+    { kind: 'basket', n: 3, text: 'Build the Cuarto frío', reward: 300_000 },
+    { kind: 'coop', n: 4, text: 'Build a Galpón moderno', reward: 1_500_000 },
+    { kind: 'hens', n: 200, text: 'Get 200 hens', reward: 2_000_000 },
+];
+
+/**
  * Defences, bought once. `stop`: the chance a threat of kind `threat` never
  * gets in. Fences hold at the end of the warning; a pet (`pet`) runs at the
  * threat while it lurks. The best fence counts, and a pet on top of it.
@@ -430,6 +462,9 @@ export const TEXT = {
         : `The zorro killed ${n} hens. ${n} candles by the fence tonight.`),
     eaten: (n) => `The chucha ate ${n} ${n === 1 ? 'egg' : 'eggs'}. And left the shells all over the yard. Cochina.`,
     // Back from a short absence (no vacation report) when something came by.
+    goalNew: (text) => `Next goal, parce: ${text}.`,
+    goalDone: (text, pesos) => `¡Meta cumplida! ${text}. My abuela sends ${pesos} from her coffee tin.`,
+    goalsDone: 'That was the last goal I had, parce. Now we just get rich. Or richer.',
     sancochoSure: (n, pesos) => `Sancocho: ${n === 1 ? 'one old hen' : `${n} old hens`} into the pot for ${pesos}? There's no taking it back.`,
     whileAway: (r) => [r.killed ? `While you were out the zorro got ${r.killed} ${r.killed === 1 ? 'hen' : 'hens'}.` : '', r.eaten ? `The chucha ate ${r.eaten} eggs.` : ''].filter(Boolean).join(' '),
     feedOrderOpen: 'The agropecuaria will send feed when we run low. The delivery boy wants a tip. Of course he does.',

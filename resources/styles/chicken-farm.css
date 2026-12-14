@@ -341,6 +341,37 @@ a {
     50% { filter: brightness(1.12); }
 }
 
+/* David's current goal, under the pickups. */
+.goal {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 12px;
+    padding: 6px 8px;
+    border: 2px solid var(--roast);
+    background: var(--cream);
+    color: var(--roast);
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+}
+
+.goal[hidden] {
+    display: none;
+}
+
+.goal-text {
+    flex: 1;
+    min-width: 0;
+    font-weight: 700;
+}
+
+.goal-meta {
+    flex: none;
+    font-family: var(--font-pixel);
+}
+
 /* Next pickups: one line per active channel, soonest first. */
 .pickups {
     margin: 0 12px;

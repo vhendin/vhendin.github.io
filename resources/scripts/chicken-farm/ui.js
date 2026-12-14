@@ -5,6 +5,7 @@
  */
 
 import { ADDONS, BELT, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     fiadoOwed, leavingHens, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
@@ -115,7 +116,18 @@ export function createUI(root, state, sprites, actions) {
     // Next pickups: every active channel's countdown, soonest first.
     const pickups = el('ul', 'pickups');
     pickups.setAttribute('aria-label', 'Next pickups');
-    farm.append(sceneHost, sellBtn, pickups);
+    // David's current goal (goals.js): tap it and he says it again.
+    const goalBtn = el('button', 'goal');
+    goalBtn.type = 'button';
+    const goalText = el('span', 'goal-text');
+    const goalMeta = el('span', 'goal-meta');
+    goalBtn.append(el('span', 'goal-icon', '🎯'), goalText, goalMeta);
+    goalBtn.addEventListener('click', () => {
+        const goal = currentGoal(state);
+        if (goal) say(TEXT.goalNew(goal.text));
+    });
+    farm.append(sceneHost, sellBtn, pickups, goalBtn);
+
 
     const shop = el('aside', 'shop card');
     shop.append(el('h2', '', 'La tienda'));
@@ -408,8 +420,18 @@ export function createUI(root, state, sprites, actions) {
         speedBtn.classList.toggle('fast', state.speed > 1);
         for (const row of items) row.update();
         updateFlock();
+        updateGoal();
         updateCoopList();
         coopPanel?.update();
+    }
+
+    function updateGoal() {
+        const goal = currentGoal(state);
+        goalBtn.hidden = !goal || !state.goalOpen;
+        if (goalBtn.hidden) return;
+        const progress = goalProgress(state, goal);
+        setText(goalText, goal.text);
+        setText(goalMeta, `${progress ? `${formatNumber(Math.min(progress[0], progress[1]))}/${formatNumber(progress[1])} · ` : ''}+${formatPesos(goal.reward)}`);
     }
 
     function updateSell() {

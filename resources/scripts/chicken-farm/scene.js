@@ -342,7 +342,7 @@ export function createScene(host, sprites, world, { onTap }) {
 
     resize();
     rebuild();
-    return { draw, rebuild, float, panTo, centerOn: (x) => panTo(x - viewW / 2), coopAt, element: wrap };
+    return { draw, rebuild, float, panTo, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
 }
 
 /* ---------- static layers ---------- */

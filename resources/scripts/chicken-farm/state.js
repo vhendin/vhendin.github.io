@@ -35,6 +35,8 @@ export function createState() {
         threatTimer: null, // game seconds until the next threat; null until the flock first reaches THREATS.minHens
         defences: [], // bought defence ids
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
+        goal: 0, // index in GOALS of David's current goal
+        goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
         stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0 },
