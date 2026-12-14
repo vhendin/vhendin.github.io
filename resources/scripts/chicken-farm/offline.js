@@ -50,14 +50,16 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna }
- * (`away` is the real absence, `seconds` the part that was simulated).
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, net }
+ * (`away` is the real absence, `seconds` the part that was simulated, `net`
+ * the change in pesos from all of it: sales, the trip, fines, la vacuna, feed deliveries).
  */
 export function catchUp(state, seconds) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0 };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, net: 0 };
     if (total < 1) return report;
+    const pesosBefore = state.pesos;
     const earnedBefore = state.stats.earned;
     const soldBefore = state.stats.sold;
 
@@ -148,6 +150,7 @@ export function catchUp(state, seconds) {
         report.spent = Math.min(state.pesos, Math.round((report.earned * OFFLINE.vacation) / 100) * 100);
         state.pesos -= report.spent;
     }
+    report.net = state.pesos - pesosBefore;
     return report;
 }
 

@@ -51,10 +51,11 @@ function startGame() {
     // Warnings fire once, then stay quiet until the problem is fixed.
     let paused = false; // ⏸: the simulation stops (not saved: a reload plays on)
     let celebrating = false; // a met goal's popup is open: the farm holds still behind it
-    const frozen = () => paused || celebrating;
+    let reporting = false; // the vacation report is open: same
+    const frozen = () => paused || celebrating || reporting;
     // P (or the space bar, outside a button) pauses and resumes.
     window.addEventListener('keydown', (e) => {
-        if (e.target.closest?.('input, textarea, button') || e.repeat || celebrating) return;
+        if (e.target.closest?.('input, textarea, button') || e.repeat || celebrating || reporting) return;
         if (e.key === 'p' || e.key === 'P' || e.key === ' ') {
             e.preventDefault();
             paused = !paused;
@@ -338,9 +339,9 @@ function startGame() {
     /**
      * David's goals: announce the next one in his bubble; a met one gets a
      * popup with confetti, the farm paused, and pays when it's collected.
-     * Not in the first seconds, while he tells about his trip.
+     * Not in the first seconds after loading, nor right after the vacation report.
      */
-    const goalsFrom = performance.now() + 15_000;
+    let goalsFrom = performance.now() + 15_000;
     function checkGoals() {
         if (celebrating || !state.seenIntro || performance.now() < goalsFrom) return;
         const result = stepGoals(state);
@@ -391,7 +392,7 @@ function startGame() {
         handleEvents();
         if (!frozen()) checkGoals();
         scene.draw(farmTime, dt / 1000); // real dt: panning still works while paused
-        tips(frozen() ? 0 : dt / 1000);
+        if (!celebrating && !reporting) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
         ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused });
         requestAnimationFrame(frame);
     }
@@ -403,32 +404,48 @@ function startGame() {
     setInterval(persist, AUTOSAVE_MS);
     window.addEventListener('pagehide', persist);
 
-    /** Back from vacation (an absence of more than a moment): David tells what happened. */
+    /**
+     * Back from an absence. A vacation (OFFLINE.reportAfter or longer) opens
+     * David's report card over the paused farm, one row per thing that
+     * happened; a shorter absence only gets a remark if a threat struck.
+     */
     function reportAway(report) {
         if (report && !report.vacation && (report.killed || report.eaten)) ui.say(TEXT.whileAway(report), report.killed ? 'sad' : 'worried', 8000);
         if (!report?.vacation) return;
-        ui.say(TEXT.away({
-            trip: pick(OFFLINE.trips),
-            time: formatDuration(report.away),
-            ran: formatDuration(report.seconds),
-            capped: report.away > report.seconds + 60,
-            spent: report.spent && formatPesos(report.spent),
-            laid: formatNumber(report.laid),
-            collected: report.collected && formatNumber(report.collected),
-            sold: report.sold && formatNumber(report.sold),
-            earned: formatPesos(report.earned),
-            spoiled: report.spoiled && formatNumber(report.spoiled),
-            fines: report.fines && formatPesos(report.fines),
-            hungry: report.hungry,
-            killed: report.killed && formatNumber(report.killed),
-            eaten: report.eaten && formatNumber(report.eaten),
-            stopped: report.stopped && formatNumber(report.stopped),
-        }), report.killed ? 'sad' : report.hungry || report.fines || report.eaten ? 'worried' : 'happy', 15000);
-        // The report already says the feed ran out: no separate warning on top of it.
-        if (report.hungry) {
-            warned.hungry = true;
-            ui.highlight('feed');
-        }
+        const t = TEXT.away;
+        const n = formatNumber;
+        const rows = [
+            { icon: '🥚', label: t.laid, value: n(report.laid) },
+            { icon: '🧺', label: t.collected, value: report.collected ? n(report.collected) : t.none },
+            report.sold && { icon: '💰', label: t.sold(n(report.sold)), value: `+${formatPesos(report.earned)}` },
+            report.spent && { icon: '🧳', label: t.spent, value: `−${formatPesos(report.spent)}` },
+            report.fines && { icon: '📋', label: t.fines, value: `−${formatPesos(report.fines)}`, bad: true },
+            report.vacuna && { icon: '🕶️', label: t.vacuna, value: `−${formatPesos(report.vacuna)}`, bad: true },
+            report.spoiled && { icon: '🤢', label: t.spoiled, value: n(report.spoiled), bad: true },
+            report.hungry && { icon: '🌽', label: t.hungry, bad: true },
+            report.killed && { icon: '🕯️', label: t.killed(report.killed), bad: true },
+            report.eaten && { icon: '🐀', label: t.eaten, value: n(report.eaten), bad: true },
+            report.stopped && { icon: '🛡️', label: t.stopped, value: n(report.stopped) },
+        ].filter(Boolean);
+        const capped = report.away > report.seconds + 60;
+        reporting = true;
+        ui.report({
+            mood: report.killed ? 'sad' : report.hungry || report.fines || report.eaten ? 'worried' : 'happy',
+            title: t.title,
+            intro: t.trip(formatDuration(report.away), pick(OFFLINE.trips), capped && formatDuration(report.seconds)),
+            rows,
+            net: report.net,
+            netLabel: t.net,
+            ok: t.ok,
+        }, () => {
+            reporting = false;
+            goalsFrom = Math.max(goalsFrom, performance.now() + 3000); // a goal popup doesn't follow right on top of it
+            // The report already says the feed ran out: no separate warning on top of it.
+            if (report.hungry) {
+                warned.hungry = true;
+                ui.highlight('feed');
+            }
+        });
     }
 
     // A background tab doesn't run the game loop: catch up the hidden time on return.

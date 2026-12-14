@@ -789,6 +789,41 @@ export function createUI(root, state, sprites, actions) {
         return () => backdrop.remove();
     }
 
+    /* ---------- the vacation report ---------- */
+
+    /**
+     * David back from a trip: a card with his face (`mood`), a title, an
+     * opening line, one row per thing that happened ({ icon, label, value,
+     * bad }) and a total (`net`, in pesos, green or red). It stays until the
+     * button is tapped (which ignores taps for a moment); then `onClose` runs.
+     */
+    function report({ mood, title, intro: opening, rows, net, netLabel, ok }, onClose) {
+        const backdrop = el('div', 'dialog-backdrop');
+        const card = el('div', 'dialog card report');
+        const big = portraitCanvas();
+        drawPortrait(big, sprites, mood);
+        const list = el('ul', 'report-rows');
+        for (const row of rows) {
+            const li = el('li', row.bad ? 'bad' : '');
+            li.append(el('span', 'report-icon', row.icon), el('span', 'report-label', row.label), el('span', 'report-value', row.value ?? ''));
+            list.append(li);
+        }
+        const total = el('p', `report-net ${net < 0 ? 'down' : 'up'}`);
+        total.append(el('span', '', netLabel), el('span', 'report-value', `${net < 0 ? '−' : net > 0 ? '+' : ''}${formatPesos(Math.abs(net))}`));
+        const btn = el('button', 'btn btn-primary', ok);
+        btn.type = 'button';
+        const opened = performance.now();
+        btn.addEventListener('click', () => {
+            if (performance.now() - opened < 600) return;
+            backdrop.remove();
+            onClose();
+        });
+        card.append(big, el('h2', 'report-title', title), el('p', 'report-intro', opening), list, total, btn);
+        backdrop.append(card);
+        document.body.append(backdrop);
+        setTimeout(() => btn.focus(), 600);
+    }
+
     /* ---------- a met goal: popup with confetti ---------- */
 
     /**
@@ -896,5 +931,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, celebrate, openCoop, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, openCoop, highlight };
 }

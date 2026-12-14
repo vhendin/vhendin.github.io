@@ -647,6 +647,81 @@ a {
     margin-top: 12px;
 }
 
+/* The vacation report: what happened, one row each, and the pesos gained or lost. */
+.report {
+    max-width: 380px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+}
+
+.report-title {
+    margin-bottom: 6px;
+}
+
+.report-intro {
+    margin: 0 0 10px;
+    font-size: 0.9rem;
+}
+
+.report-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+    font-size: 0.9rem;
+}
+
+.report-rows li,
+.report-net {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 0;
+    border-top: 2px dashed #D9CDB8;
+}
+
+.report-rows li.bad {
+    color: var(--red);
+}
+
+.report-icon {
+    flex: none;
+    width: 1.4em;
+    text-align: center;
+}
+
+.report-label {
+    flex: 1;
+    min-width: 0;
+}
+
+.report-value {
+    flex: none;
+    margin-left: auto;
+    font-family: var(--font-pixel);
+}
+
+.report-net {
+    justify-content: space-between;
+    margin: 0 0 14px;
+    border-top: var(--border);
+    padding-top: 8px;
+    text-align: left;
+    font-weight: 700;
+}
+
+.report-net .report-value {
+    font-size: 1.3rem;
+}
+
+.report-net.up .report-value {
+    color: var(--green);
+}
+
+.report-net.down .report-value {
+    color: var(--red);
+}
+
 /* A met goal: confetti falls over the backdrop, behind the card. */
 .confetti {
     position: fixed;
