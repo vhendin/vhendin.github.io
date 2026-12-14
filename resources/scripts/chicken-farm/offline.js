@@ -8,7 +8,7 @@
  * eggs from the yard (at their measured pick rate), roll-out trays are
  * emptied by the conveyor belt or by helpers, and only the automated sales happen
  * (the sales channels, and the sobrino at the gate if he has the perk).
- * Eggs nobody picks up go bad, and so do basket eggs left past their shelf life. Feed, the feed order, fiado and the
+ * Eggs nobody picks up go bad, and so do basket eggs left past their shelf life. Hens age, and old ones lay slower. Feed, the feed order, fiado and the
  * supermarket's fines follow the same rules as in the live game.
  *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
@@ -18,7 +18,7 @@
 
 import { CHANNELS, EGG, HEN, NEIGHBOUR, OFFLINE, WORKERS } from './data.js';
 import {
-    ageBasket, basketCap, buyerWants, coopRest, deliverFeed, feedPerSecond, henRate, housing, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
+    ageBasket, ageFlock, basketCap, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -61,15 +61,22 @@ export function catchUp(state, seconds) {
     report.spoiled += state.groundEggs.filter((egg) => egg.age >= EGG.spoilAfter).length;
     state.groundEggs = state.groundEggs.filter((egg) => egg.age < EGG.spoilAfter);
 
-    // Eggs per second into the yard, and into roll-out trays.
-    const rests = state.coops.map(coopRest);
+    // Eggs per second into the yard, and into roll-out trays (worked out again when more hens get old).
     let laying = 0;
     let rolling = 0;
-    for (const home of housing(state)) {
-        if (home < 0) continue;
-        if (trayCap(state.coops[home])) rolling += henRate(rests[home]);
-        else laying += henRate(rests[home]);
-    }
+    let old = -1;
+    const layRates = () => {
+        old = oldHens(state);
+        const rests = state.coops.map(coopRest);
+        laying = 0;
+        rolling = 0;
+        housing(state).forEach((home, i) => {
+            if (home < 0) return;
+            const rate = henRate(rests[home] * henFactor(state, i, old));
+            if (trayCap(state.coops[home])) rolling += rate;
+            else laying += rate;
+        });
+    };
     // Trays get emptied by the belt, or by helpers (a whole tray per trip).
     const trayRun = state.belt || state.workers.length > 0;
     const picking = pickRate(state);
@@ -81,8 +88,10 @@ export function catchUp(state, seconds) {
     let visit = VISIT;
 
     for (let t = 0; t < total; t++) {
-        // Basket eggs past their shelf life are thrown out.
+        // Basket eggs past their shelf life are thrown out; hens get older.
         report.spoiled += ageBasket(state, 1);
+        ageFlock(state, 1);
+        if (oldHens(state) !== old) layRates();
 
         // Feed, with the agropecuaria's deliveries.
         state.feed = Math.max(0, state.feed - feedPerSecond(state));

@@ -9,7 +9,7 @@
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
 import {
-    addToBasket, ageBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, housing, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, ageFlock, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
@@ -71,6 +71,11 @@ export function syncHens(world, fromHouse = false) {
     }
 }
 
+/** The first `count` hens (the oldest) leave the farm. Returns their entities. */
+export function removeHens(world, count) {
+    return world.hens.splice(0, count);
+}
+
 /**
  * Where each hen lays: her coop's door (or the box nest itself), the coop's
  * laying multiplier and golden-egg chance (and `coop`, its index). null = homeless hen.
@@ -95,6 +100,7 @@ function walkTo(hen, x, y, mode = 'walk') {
  * and 'yardFull' events.
  * Every hen eats all the time; only hens with a seat in a coop lay. Hens
  * without one wander until a seat opens (housing() fills seats in hen order).
+ * Hens age as they go; old ones (the first in hen order) lay slower.
  */
 export function stepWorld(world, dt) {
     const { state } = world;
@@ -103,6 +109,8 @@ export function stepWorld(world, dt) {
     let hungry = false;
     let full = false;
     const home = homes(state);
+    ageFlock(state, dt);
+    const old = oldHens(state);
 
     state.feed = Math.max(0, state.feed - (state.hens * dt) / HEN.eatEvery);
     const delivered = deliverFeed(state);
@@ -115,7 +123,7 @@ export function stepWorld(world, dt) {
         // Laying clock: runs at the coop's speed, and not at all without a seat.
         // With no feed, hens scratch for bugs and lay slowly, so the farm can always recover.
         if (nest && (hen.mode === 'idle' || hen.mode === 'walk')) {
-            hen.layTimer -= dt * nest.rest * (state.feed > 0 ? 1 : HEN.forageRate);
+            hen.layTimer -= dt * nest.rest * henFactor(state, i, old) * (state.feed > 0 ? 1 : HEN.forageRate);
             if (hen.layTimer <= 0) {
                 if (state.groundEggs.length >= EGG.groundCap) {
                     full = true;

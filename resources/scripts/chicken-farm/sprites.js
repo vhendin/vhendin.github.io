@@ -120,6 +120,9 @@ const henPeck = (() => {
 // Sitting / laying: body lowered, legs hidden.
 const henSit = hen(HEN_HEAD, { legs: false, dy: 2 });
 
+// Old hens: faded feathers and a pale comb.
+const aged = (rows) => rows.map((r) => r.replace(/L/g, 'e').replace(/r/g, 'q'));
+
 /* ---------- chick (8×7) ---------- */
 
 const chick = [
@@ -627,6 +630,7 @@ function robot({ walk = false } = {}) {
 
 export const SPRITES = {
     hen: { outline: true, frames: { idle: henIdle, blink: henBlink, peck: henPeck, sit: henSit } },
+    henOld: { outline: true, frames: { idle: aged(henIdle), blink: aged(henBlink), peck: aged(henPeck), sit: aged(henSit) } },
     chick: { outline: true, frames: { idle: chick, hop: chickHop } },
     egg: { outline: true, frames: { idle: egg } },
     goldenEgg: { outline: true, frames: { idle: goldenEgg } },

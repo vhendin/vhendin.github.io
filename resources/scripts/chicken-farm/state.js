@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, HEN, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -18,6 +18,8 @@ export function createState() {
         feed: START.feed,
         feedOrder: null, // { on } once the agropecuaria's standing order is bought
         hens: START.hens,
+        henAges: [{ n: START.hens, age: 0 }], // the same hens in batches [{ n, age }], oldest first (hen order): `age` in game seconds
+        retired: 0, // hens retired to the pasture, ever
         coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i; `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
         areas: ['casa'],
@@ -62,6 +64,9 @@ export function load() {
         // Saves from before basket ages (or out of step with the count): the basket's eggs start fresh.
         const aged = (saved.basketAges || []).reduce((sum, b) => sum + b.n, 0);
         if (aged !== (saved.eggs || 0)) saved.basketAges = saved.eggs ? [{ n: saved.eggs, age: 0 }] : [];
+        // Saves from before hen ages: the whole flock starts young.
+        const flock = (saved.henAges || []).reduce((sum, b) => sum + b.n, 0);
+        if (saved.hens !== undefined && flock !== saved.hens) saved.henAges = saved.hens ? [{ n: saved.hens, age: 0 }] : [];
         return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
@@ -79,11 +84,12 @@ export function scaledCost({ base, growth }, bought) {
     return Math.ceil((base * growth ** bought) / 100) * 100;
 }
 
-/** Hens: `base × (1 + bought/step)^power`, rounded up to 100 pesos. */
-export function henCost(state) {
+/** Hens: `base × (1 + bought/step)^power`, rounded up to 100 pesos; `count` = the flock before buying. */
+function henPrice(count) {
     const { base, step, power } = SHOP.hen;
-    return Math.ceil((base * (1 + (state.hens - START.hens) / step) ** power) / 100) * 100;
+    return Math.ceil((base * (1 + (count - START.hens) / step) ** power) / 100) * 100;
 }
+export const henCost = (state) => henPrice(state.hens);
 export const coopCost = (state) => scaledCost(SHOP.coop, state.coops.length - 1);
 
 export const areaDef = (id) => AREAS.find((a) => a.id === id);
@@ -333,7 +339,72 @@ export const henRate = (rest) => 1 / (HEN.layEvery / rest + HEN.nestTrip + HEN.s
 /** Eggs per second for the whole flock, ignoring feed (used for the stats line). Hens without a seat lay nothing. */
 export function eggsPerSecond(state) {
     const rests = state.coops.map(coopRest);
-    return housing(state).reduce((sum, home) => sum + (home < 0 ? 0 : henRate(rests[home])), 0);
+    const old = oldHens(state);
+    return housing(state).reduce((sum, home, i) => sum + (home < 0 ? 0 : henRate(rests[home] * henFactor(state, i, old))), 0);
+}
+
+/* ---------- the flock's age ---------- */
+
+/* Hens are a count (state.hens) plus their ages in batches (state.henAges,
+ * oldest first). Hen i of the flock is the i-th oldest, so the first
+ * oldHens() hens in hen order are the old ones; they also get the first seats. */
+
+const HEN_BATCH = 30; // game seconds: hens bought within this of the newest batch join it
+
+/** Hens age by `dt` game seconds. */
+export function ageFlock(state, dt) {
+    for (const batch of state.henAges) batch.age += dt;
+}
+
+/** How many hens are old (past HEN.oldAfter). */
+export const oldHens = (state) => state.henAges.reduce((sum, b) => sum + (b.age >= HEN.oldAfter ? b.n : 0), 0);
+
+/** Old hens that can leave: all of them, but David keeps at least one hen. */
+export const leavingHens = (state) => Math.min(oldHens(state), state.hens - 1);
+
+/** The pasture's laying bonus for the whole flock (0.05 = +5%). */
+export const pastureBonus = (state) => Math.min(OLD_HENS.maxBonus, state.retired * OLD_HENS.bonus);
+
+/** Laying multiplier of hen i (in hen order) on top of her coop's: old hens lay slower; the pasture helps everyone. */
+export const henFactor = (state, i, old = oldHens(state)) => (i < old ? HEN.oldRate : 1) * (1 + pastureBonus(state));
+
+/** What the sancocho pays for the leaving hens: a share of what each cost at her place in the flock. */
+export function sancochoPay(state) {
+    let pesos = 0;
+    for (let k = 1; k <= leavingHens(state); k++) pesos += henPrice(state.hens - k) * OLD_HENS.sancocho;
+    return Math.round(pesos / 100) * 100;
+}
+
+/** Take the leaving (old) hens out of the flock, oldest first. Returns how many left. */
+function removeOldHens(state) {
+    let count = leavingHens(state);
+    const left = count;
+    state.hens -= count;
+    while (count > 0) {
+        const oldest = state.henAges[0];
+        const n = Math.min(oldest.n, count);
+        oldest.n -= n;
+        count -= n;
+        if (!oldest.n) state.henAges.shift();
+    }
+    return left;
+}
+
+/** Old hens go to the pasture. Returns how many (0 if none). */
+export function retireHens(state) {
+    const count = removeOldHens(state);
+    state.retired += count;
+    return count;
+}
+
+/** Old hens go in the pot. Returns { count, pesos }. */
+export function sancocho(state) {
+    const pesos = sancochoPay(state);
+    const count = removeOldHens(state);
+    if (!count) return { count: 0, pesos: 0 };
+    state.pesos += pesos;
+    state.stats.earned += pesos;
+    return { count, pesos };
 }
 
 export const feedPerSecond = (state) => state.hens / HEN.eatEvery;
@@ -350,6 +421,9 @@ function spend(state, amount) {
 export function buyHen(state) {
     if (!spend(state, henCost(state))) return false;
     state.hens += 1;
+    const newest = state.henAges[state.henAges.length - 1];
+    if (newest && newest.age < HEN_BATCH) newest.n += 1;
+    else state.henAges.push({ n: 1, age: 0 });
     return true;
 }
 

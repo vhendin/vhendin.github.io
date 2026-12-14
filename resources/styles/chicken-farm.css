@@ -431,6 +431,16 @@ a {
     text-align: center;
 }
 
+.flock-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.flock[hidden] {
+    display: none;
+}
+
 .coop-list {
     display: flex;
     flex-wrap: wrap;

@@ -15,7 +15,7 @@ import { buildSprites } from './sprites.js';
 import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
-import { collectEgg, createWorld, eggAt, henAt, stepWorld, syncHens, syncWorkers } from './world.js';
+import { collectEgg, createWorld, eggAt, henAt, removeHens, stepWorld, syncHens, syncWorkers } from './world.js';
 
 const root = document.getElementById('app');
 const sprites = buildSprites();
@@ -87,6 +87,20 @@ function startGame() {
         },
         buyHen() {
             if (S.buyHen(state)) syncHens(world, true);
+        },
+        retireHens() {
+            const leaving = removeHens(world, S.leavingHens(state));
+            const count = S.retireHens(state);
+            if (!count) return;
+            for (const hen of leaving) scene.float('🌿', hen.x, hen.y - 14, 'small');
+            ui.say(TEXT.retired(count), 'happy', 6000);
+        },
+        sancocho() {
+            const leaving = removeHens(world, S.leavingHens(state));
+            const { count, pesos } = S.sancocho(state);
+            if (!count) return;
+            for (const hen of leaving) scene.float('🍲', hen.x, hen.y - 14, 'small');
+            ui.say(TEXT.sancocho(count, formatPesos(pesos)), 'surprised', 6000);
         },
         buyCoop() {
             if (!S.buyCoop(state)) return;

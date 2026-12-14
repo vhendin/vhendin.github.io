@@ -6,7 +6,7 @@
  */
 
 import { BELT, FEED_ORDER, TEXT } from './data.js';
-import { addonCost, addonDef, channelDef, hasArea, hasRollout, henCost, nextArea, totalCapacity, upgradeBlock, upgradeCost, workerCost, workerDef } from './state.js';
+import { addonCost, addonDef, channelDef, hasArea, hasRollout, henCost, nextArea, oldHens, totalCapacity, upgradeBlock, upgradeCost, workerCost, workerDef } from './state.js';
 
 const GAP = 8; // seconds of quiet between two tips
 const SPEED_AFTER = 180; // seconds of play before the speed button is suggested
@@ -20,6 +20,7 @@ const RULES = [
     { id: 'sell', when: (s) => s.buyer.phase === 'here' && s.eggs > 0, text: (s) => TEXT.tips.sell(s.buyer.name), target: 'sell' },
     { id: 'tapEgg', when: (s) => s.groundEggs.length > 0 && s.stats.collected === 0 },
     { id: 'homeless', when: (s) => s.hens > totalCapacity(s), target: 'coop', mood: 'worried' },
+    { id: 'oldHens', when: (s) => oldHens(s) > 0 && s.hens > 1, target: 'oldHens' },
     { id: 'basketRot', when: (s) => s.stats.rotted > 0, target: 'basket', mood: 'worried' },
     { id: 'feedLow', when: (s) => s.feed > 0 && s.feed < 15, target: 'feed', mood: 'worried' },
     { id: 'upgrade', when: (s) => s.coops.some((c, i) => !upgradeBlock(s, i) && s.pesos >= upgradeCost(s, i)), target: 'coops' },

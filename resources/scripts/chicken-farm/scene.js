@@ -12,7 +12,7 @@
 import { AREA_W, AREAS, COOP_LEVELS, EGG, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { coopSlots, hasArea, housing, trayCap } from './state.js';
+import { coopSlots, hasArea, housing, oldHens, trayCap } from './state.js';
 import { WORLD_W } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -218,6 +218,7 @@ export function createScene(host, sprites, world, { onTap }) {
             }
         });
         const homes = housing(state);
+        const old = oldHens(state);
         world.hens.forEach((hen, i) => {
             if (hen.mode === 'inside' || hen.x < cam - 16 || hen.x > cam + viewW + 16) return;
             let frame = hen.mode === 'sit' ? 'sit' : frameAt(ANIM.hen, time, hen.anim);
@@ -226,7 +227,7 @@ export function createScene(host, sprites, world, { onTap }) {
                 frame = 'idle';
                 bob = Math.floor(time / 140 + hen.anim) % 2;
             }
-            things.push([hen.y, sprites.hen[frame], hen.x, hen.y - bob, hen.flip]);
+            things.push([hen.y, (i < old ? sprites.henOld : sprites.hen)[frame], hen.x, hen.y - bob, hen.flip]);
             // No seat in a coop: a bobbing "?" over her head.
             if (homes[i] < 0) things.push([hen.y + 0.01, sprites.question.idle, hen.x, hen.y - 16 - (Math.floor(time / 400) % 2), false]);
         });

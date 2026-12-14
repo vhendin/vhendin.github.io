@@ -4,10 +4,10 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
     addonCost, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
+    fiadoOwed, leavingHens, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -124,7 +124,8 @@ export function createUI(root, state, sprites, actions) {
             ...SHOP.hen,
             meta: () => {
                 const waiting = state.hens - housedHens(state);
-                return `${state.hens} hens · ${waiting ? `${waiting} waiting for a seat` : 'all have a seat'}`;
+                const old = oldHens(state);
+                return `${state.hens} hens${old ? ` (${old} old)` : ''} · ${waiting ? `${waiting} waiting for a seat` : 'all have a seat'}`;
             },
             price: () => henCost(state),
             buy: actions.buyHen,
@@ -253,6 +254,36 @@ export function createUI(root, state, sprites, actions) {
         }));
     }
 
+    // Old hens, right under the hen row: retire them or make sancocho, all at once.
+    const flockRow = el('div', 'shop-item flock');
+    const flockText = el('div', 'shop-text');
+    const flockMeta = el('p', 'meta');
+    flockText.append(el('h3', '', OLD_HENS.name), el('p', 'desc', OLD_HENS.desc), flockMeta);
+    const flockBtns = el('div', 'flock-btns');
+    const retireBtn = el('button', 'btn price', 'Jubilar');
+    const potBtn = el('button', 'btn price');
+    for (const btn of [retireBtn, potBtn]) btn.type = 'button';
+    retireBtn.addEventListener('click', actions.retireHens);
+    potBtn.addEventListener('click', actions.sancocho);
+    flockBtns.append(retireBtn, potBtn);
+    flockRow.append(flockText, flockBtns);
+    items[0].row.after(flockRow);
+    function updateFlock() {
+        const old = oldHens(state);
+        flockRow.hidden = !old && !state.retired;
+        if (flockRow.hidden) return;
+        const leaving = leavingHens(state);
+        const bonus = Math.round(pastureBonus(state) * 1000) / 10;
+        setText(flockMeta, [
+            old ? `${old} old ${old === 1 ? 'hen' : 'hens'}` : 'No old hens',
+            old > leaving ? 'David keeps the last one' : '',
+            state.retired ? `${formatNumber(state.retired)} in the pasture: +${String(bonus).replace('.', ',')}% laying` : '',
+        ].filter(Boolean).join(' · '));
+        retireBtn.disabled = !leaving;
+        setText(potBtn, leaving ? `🍲 ${formatPesos(sancochoPay(state))}` : '🍲 Sancocho');
+        potBtn.disabled = !leaving;
+    }
+
     layout.append(farm, shop);
 
     const footer = el('footer', 'footer');
@@ -347,6 +378,7 @@ export function createUI(root, state, sprites, actions) {
         setText(speedBtn, `⏩ ×${state.speed}`);
         speedBtn.classList.toggle('fast', state.speed > 1);
         for (const row of items) row.update();
+        updateFlock();
         updateCoopList();
         coopPanel?.update();
     }
@@ -560,6 +592,7 @@ export function createUI(root, state, sprites, actions) {
         basket: basketRow.row,
         area: areaRow.row,
         coops: coopList,
+        oldHens: flockRow,
         sobrino: workerRows.sobrino.row,
         primo: workerRows.primo.row,
         belt: helperRows[helperRows.length - 1].row,

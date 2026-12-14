@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips, basket spoilage are in); the hen lifecycle remains. Work happens straight on `master`.
+> Status: **Phase 1 done**, Phase 2 done (sales channels, game speed, tips, basket spoilage, the hen lifecycle); the incubadora was split off as its own item. Work happens straight on `master`.
 
 ---
 
@@ -248,7 +248,9 @@ docs/CHICKEN-FARM.md
 - [x] Coops / rest multiplier: hens only lay with a seat in a coop; seatless hens eat and wander until a seat opens
 - [x] Coop levels 1–5 (sprite per level) + per-coop add-ons (coop panel; defence add-ons come with Phase 3)
 - [x] Feed eaten over time by every hen (not per egg)
-- [ ] Hen lifecycle, sancocho. Decided: flock-level, not per hen. Hens age in the background; the coop panel shows how many are old and offers *retire* or *sancocho* in bulk
+- [x] Hen lifecycle, sancocho. Flock-level, not per hen: ages in batches (`henAges`, oldest first = first in hen order). Full laying for 20 game min, then old: laying clock ×0,3 (≈40% of the eggs), same feed, keeps her seat, drawn pale. Ages offline too. The shop's *Gallinas viejas* row (under the hen row, not in the coop panel, since it's flock-wide) acts on all old hens at once, always keeping one hen: *Jubilar* (each retired hen +0,5% laying for the flock, max +15%) or *Sancocho* (35% of what each cost at her place in the flock). One-time tip from David
+- [ ] Pollitos + incubadora: hatch basket eggs into chicks that grow into hens (cheaper than buying, slower). Split off from the hen lifecycle
+- [ ] Balancing: replacing old hens late in the game costs ~65% of top hen prices, and a long absence brings back an all-old flock; check in the balancing pass whether old-hen turnover pays
 - [x] Offline progress: closed or background tab caught up on return (max 2 h); only helpers collect and only automated sales sell, so uncollected eggs go bad. Time away (from 10 min) is David's vacation: helpers slack (70%) and he spends 30% of the earnings on the trip, so away ≈ half of being there; he tells you about the trip when he's back. Later: longer caps as a money sink, threats while away (Phase 3)
 - [x] Helpers don't scale: walking egg to egg they pick up ~1–2 eggs/s while 80 hens lay ~12/s. Fixed with roll-out trays + the belt (sim at 80 hens: sobrino + trays ≈ 5–6/s, both helpers + trays or the belt: everything)
 - [x] Honest egg rate: the eggs/s stat now counts the walk to the nest and the sit (it showed ~2× the real rate, which also inflated offline progress); the neighbour's `spread` went 1 → 2 to keep her demand where it was. Pacing sim: Gallinero ≈ 13 min, trays from ≈ 26 min, belt ≈ 72 min, 108 hens at 60 min (late game is now quicker: tune in the balancing pass)

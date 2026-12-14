@@ -60,6 +60,22 @@ export const HEN = {
     walkSpeed: 12, // px per second
     roam: 90, // how far (px) from her coop a hen forages; spread out, she's harder to guard
     pause: [1.5, 4], // seconds pecking at each spot before she walks on
+    oldAfter: 1_200, // game seconds a hen lays at full speed; then she's old
+    oldRate: 0.3, // an old hen's laying clock (with the walk and the sit, about 40% of the eggs); she eats as much as ever
+};
+
+/**
+ * Old hens leave the flock in bulk (David always keeps at least one hen).
+ * Retired to the pasture, each adds `bonus` to the whole flock's laying, up to
+ * `maxBonus`. In the sancocho, each pays `sancocho` × what she cost at her
+ * place in the flock, so it's always less than buying her back.
+ */
+export const OLD_HENS = {
+    name: 'Gallinas viejas',
+    desc: 'After 20 minutes a hen lays less than half as much, and still eats and keeps her seat. Retire her to the pasture (every retired hen: +0,5% laying for the flock, up to +15%) or make sancocho.',
+    bonus: 0.005,
+    maxBonus: 0.15,
+    sancocho: 0.35,
 };
 
 /** Shop items. Scaling items cost `base × growth^bought` (hens: a gentler polynomial), rounded up to 100 pesos. */
@@ -339,6 +355,7 @@ export const TEXT = {
         rollout: 'A Gallinero de teja can get Nidos de rodillo: the eggs roll into a tray instead of the mud, and one tap on the coop empties it. Tap the coop to see.',
         belt: 'Parce, a conveyor belt is for sale: the Banda transportadora carries the roll-out trays to the basket by itself. Under Ayudantes.',
         feedOrder: 'Buying feed by hand all day? The agropecuaria delivers when we run low. "Pedido de la agropecuaria", in the shop.',
+        oldHens: 'Some hens are getting old, parce: they lay less than half, but eat just as much and keep their seat. Look under "Gallinas viejas" in the shop: the pasture or the pot.',
         basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket: eggs keep longer in it.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
     },
@@ -401,6 +418,8 @@ export const TEXT = {
     areaLocked: (area, price) => `${area} is for sale: ${price}. Buy it in the shop.`,
     upgraded: (name, cap) => `¡Uy, qué belleza! A ${name}. Room for ${cap} hens. The neighbours are jealous already.`,
     areaSoon: (area) => `${area} opens ahorita. Which means… sometime.`,
+    retired: (n) => `${n === 1 ? 'One hen' : `${n} hens`} off to the pasture. They'll sit in the sun and judge the young ones. The flock lays a little happier.`,
+    sancocho: (n, pesos) => `Sancocho for the whole vereda: ${n === 1 ? 'one hen' : `${n} hens`}, ${pesos}. With yuca, mazorca and cilantro. Que descansen.`,
     henTaps: ['¡Cocoroco!', 'bwak.', '*judges you*', 'bwaaak!', '¿Y qué?', '*stares*'],
     davidTaps: [
         '¡Qué chimba de finca!',
