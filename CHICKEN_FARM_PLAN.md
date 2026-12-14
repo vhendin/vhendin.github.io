@@ -259,8 +259,13 @@ docs/CHICKEN-FARM.md
 - [x] Event system with warnings (`threats.js`): from 8 hens, one threat every 4–7 game min (sooner with a bigger flock, ≥ 1,5 min). It lurks behind the back fence under a red "!" for 5 real seconds (not behind a coop), David shouts, a red edge arrow points at it out of view; then it comes in. Tap it to chase it off. Offline: same timer and defences, mild (no taps, fox ≤ 3 hens per absence), listed in the report
 - [x] Fox (kills 1 hen in the open, +1 per 60 hens, max 4, never the last) and chucha (eats yard eggs, then a roll-out tray, then the basket: 6 + flock/4)
 - [x] Sancocho after playtest (a misclick sent a hen to the pot): sancocho asks first (`ui.ask`), and the old-hens row ignores taps for a second after it pops in
+- [x] More pressure after playtest ("it just keeps going", 200k unspent): threats every 2–4 min (was 4–7, floor 1 min)
 - [x] David's goals (`goals.js`): 22 goals in order (hens, buildings, helpers, channels, defences), one at a time under the pickups, pesos rewards; goals met before they come up are skipped without reward
-- [ ] Disease (with the gallinazo omen), extortion, sicarios, apagón, and the rest of the threat table
+- [x] La Vacuna (extortion): from 50.000 in cash, every 5–8 min, wants 15% of the cash; a dialog: pay or refuse; refused → 10% of the flock disappears (1–8, never the last). Offline the family pays, once per absence. Choices use a new `ui.ask` dialog
+- [x] La Vacuna waits 15 s for an answer (30 s the first time; a draining bar), then takes silence as a refusal
+- [ ] La Vacuna's countermeasures: celador, cameras, palanca with the mayor
+- [ ] Leakier automation (on the back burner, from the playtest): automation keeps the farm alive but being there and deciding pays noticeably more
+- [ ] Disease (with the gallinazo omen), sicarios, apagón, and the rest of the threat table
 - [x] First countermeasures + memorials: shop section *Defensa* (from the first threat): Cerca de púas (40% of foxes), Cerca eléctrica (75%, needs púas), Firulais (60% of foxes, runs at it), Michi (60% of chuchas); a pet and a fence stack. Killed hens: body in blood for 6 s, a cross with a candle by the fence for 10 min, David sad (sad messages aren't cut short). First loss without defences: David's advice + highlight
 - [ ] More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)
 - [ ] La escopeta: shotgun button during a threat, one aimed shot with spread; can hit hens or the neighbour; corpses stay as hen food and shrink as they're eaten

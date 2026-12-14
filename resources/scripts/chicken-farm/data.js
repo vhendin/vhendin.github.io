@@ -284,8 +284,8 @@ export const PERKS = [
 export const THREATS = {
     minHens: 8,
     first: [60, 120],
-    every: [240, 420],
-    minEvery: 90,
+    every: [120, 240],
+    minEvery: 60,
     warn: 5,
     memorial: 600,
     corpse: 6, // game seconds a body lies in the yard
@@ -300,6 +300,29 @@ export const THREATS = {
  */
 export const FOX = { name: 'el zorro', speed: 34, flee: 60, perHens: 60, max: 4 };
 export const CHUCHA = { name: 'la chucha', speed: 22, flee: 40, eggs: 6, perHen: 0.25, bite: 0.6, bites: 6 };
+
+/**
+ * La Vacuna: extortion. When the farm sits on at least `minPesos`, a man in
+ * sunglasses comes up the road every `every` game seconds and wants `share`
+ * of the cash (rounded to 1.000). Pay, or refuse: `revenge` game seconds
+ * later `takes` × the flock (at least 1, at most `maxTakes`, never the last
+ * hen) disappears. He waits `wait` real seconds for an answer (`firstWait`
+ * the first time, while David explains); no answer counts as a refusal.
+ * Away from the farm, the family pays (once per absence).
+ */
+export const VACUNA = {
+    minPesos: 50_000,
+    first: [60, 180], // game seconds after the cash first reaches minPesos
+    every: [300, 480],
+    share: 0.15,
+    takes: 0.1,
+    maxTakes: 8,
+    revenge: [20, 40],
+    wait: 15, // real seconds at the gate before silence counts as no
+    firstWait: 30,
+    gateX: 96, // where he stands on the road, past the neighbour
+    walkSpeed: 18,
+};
 
 /**
  * David's goals, one at a time, in order: reach a mark, get `reward` pesos.
@@ -465,6 +488,16 @@ export const TEXT = {
     goalNew: (text) => `Next goal, parce: ${text}.`,
     goalDone: (text, pesos) => `¡Meta cumplida! ${text}. My abuela sends ${pesos} from her coffee tin.`,
     goalsDone: 'That was the last goal I had, parce. Now we just get rich. Or richer.',
+    vacuna: {
+        here: (pesos) => `A man in sunglasses at the gate. "Buenas, patrón. Pa' la vacuna: ${pesos}. So nothing happens to the hens."`,
+        first: 'La vacuna. Not for the hens: it\'s what they call the "protection" money. Pay, or the hens start disappearing.',
+        paid: (pesos) => `Paid ${pesos}. "Muy amable, patrón. See you next time." He will.`,
+        refused: '"Como quiera, patrón." He smiled. I don\'t like that smile.',
+        ignored: 'He got tired of waiting. "Como quiera, patrón." That was a no, as far as he\'s concerned.',
+        taken: (n) => `${n === 1 ? 'One hen is' : `${n} hens are`} gone. No feathers, no tracks. Just gone. I should have paid.`,
+        pay: (pesos) => `Pagar ${pesos}`,
+        refuse: 'No pago',
+    },
     sancochoSure: (n, pesos) => `Sancocho: ${n === 1 ? 'one old hen' : `${n} old hens`} into the pot for ${pesos}? There's no taking it back.`,
     whileAway: (r) => [r.killed ? `While you were out the zorro got ${r.killed} ${r.killed === 1 ? 'hen' : 'hens'}.` : '', r.eaten ? `The chucha ate ${r.eaten} eggs.` : ''].filter(Boolean).join(' '),
     feedOrderOpen: 'The agropecuaria will send feed when we run low. The delivery boy wants a tip. Of course he does.',
@@ -478,6 +511,7 @@ export const TEXT = {
         [r.spoiled ? `${r.spoiled} eggs went bad` : '', r.hungry ? 'the feed ran out' : ''].filter(Boolean).join(', and ').replace(/^./, (c) => c.toUpperCase()) + (r.spoiled || r.hungry ? '.' : ''),
         r.killed ? `The zorro got ${r.killed} ${r.killed === '1' ? 'hen' : 'hens'}: there are candles by the fence.` : '',
         r.eaten ? `The chucha ate ${r.eaten} eggs.` : '',
+        r.vacuna ? `La vacuna came by and the family paid ${r.vacuna}.` : '',
         r.stopped ? `The defences stopped ${r.stopped} ${r.stopped === '1' ? 'visitor' : 'visitors'}.` : '',
     ].filter(Boolean).join(' '),
     beltOn: '¡La banda! It clanks, it squeaks, and the eggs ride to the basket on their own. I could watch this all day.',

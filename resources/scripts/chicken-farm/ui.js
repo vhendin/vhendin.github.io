@@ -128,7 +128,6 @@ export function createUI(root, state, sprites, actions) {
     });
     farm.append(sceneHost, sellBtn, pickups, goalBtn);
 
-
     const shop = el('aside', 'shop card');
     shop.append(el('h2', '', 'La tienda'));
     const items = [
@@ -671,8 +670,10 @@ export function createUI(root, state, sprites, actions) {
      * A dialog with David's portrait, `text` and one button per choice
      * ({ label, primary, run }). The game keeps running behind it. Buttons
      * ignore taps for a moment, so a tap meant for something else can't answer.
+     * `left`, if given, returns the share of time left (1 → 0), drawn as a
+     * draining bar. Returns a function that closes the dialog unanswered.
      */
-    function ask(text, choices, mood = 'worried') {
+    function ask(text, choices, mood = 'worried', left = null) {
         const backdrop = el('div', 'dialog-backdrop');
         const card = el('div', 'dialog card ask');
         const big = portraitCanvas();
@@ -690,8 +691,21 @@ export function createUI(root, state, sprites, actions) {
             buttons.append(btn);
         }
         card.append(big, el('p', '', text), buttons);
+        if (left) {
+            const bar = el('div', 'ask-timer');
+            const fill = el('div', 'ask-timer-fill');
+            bar.append(fill);
+            card.append(bar);
+            const tick = () => {
+                if (!backdrop.isConnected) return;
+                fill.style.width = `${Math.max(0, Math.min(1, left())) * 100}%`;
+                requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        }
         backdrop.append(card);
         document.body.append(backdrop);
+        return () => backdrop.remove();
     }
 
     /* ---------- intro dialog (first visit) ---------- */

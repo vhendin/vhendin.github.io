@@ -13,10 +13,14 @@
  * at the end of the warning. Killed hens leave a body for a few seconds and
  * a cross by the fence (state.memorials). The pets (Firulais, Michi) live by
  * the house and are runtime-only, like the hens.
+ *
+ * La vacuna runs on its own timer, next to the others: a man walks up the
+ * road to the gate and waits for an answer (main.js asks the player). Refused,
+ * he sends someone back a little later and some hens disappear.
  */
 
-import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, THREATS, YARD } from './data.js';
-import { ageMemorials, chuchaEats, coopSlots, foxKills, hasDefence, loseHen, rollStopper, takeEggs, threatDue } from './state.js';
+import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, THREATS, VACUNA, YARD } from './data.js';
+import { ageMemorials, chuchaEats, coopSlots, foxKills, hasDefence, loseHen, payVacuna, rollStopper, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
 
 /** Feet of a threat behind the back fence, and where it lands in the yard. */
 export const FENCE_Y = YARD.top - 6;
@@ -47,6 +51,7 @@ export function stepThreats(world, dt, real) {
     ageMemorials(state, dt);
     world.corpses = (world.corpses || []).filter((c) => (c.time -= dt) > 0);
     stepPets(world, dt);
+    stepVacuna(world, dt, real);
     if (!world.threat) {
         if (threatDue(state, dt)) spawn(world);
         return;
@@ -203,6 +208,63 @@ function chuchaTarget(world, t) {
     });
     if (tray) return tray;
     return state.eggs > 0 ? { basket: true, ...BASKET_SPOT } : null;
+}
+
+/* ---------- la vacuna: walks up to the gate, waits for an answer, walks off ---------- */
+
+function stepVacuna(world, dt, real) {
+    const { state } = world;
+    if (world.revenge && (world.revenge.timer -= dt) <= 0) {
+        world.revenge = null;
+        takeHens(world);
+    }
+    const v = world.vacuna;
+    if (!v) {
+        if (vacunaDue(state, dt)) world.vacuna = { x: -12, phase: 'coming', demand: 0 };
+        return;
+    }
+    const step = VACUNA.walkSpeed * dt;
+    if (v.phase === 'coming') {
+        v.x += step;
+        if (v.x < VACUNA.gateX) return;
+        v.x = VACUNA.gateX;
+        v.phase = 'here';
+        v.demand = vacunaDemand(state);
+        v.wait = v.waitFull = state.tips.includes('vacuna') ? VACUNA.wait : VACUNA.firstWait;
+        world.events.push({ type: 'vacunaHere', demand: v.demand });
+    } else if (v.phase === 'here') {
+        // He doesn't wait forever (or the farm would earn while the question sits open): silence is a no.
+        if ((v.wait -= real) <= 0 && answerVacuna(world, false) !== null) world.events.push({ type: 'vacunaIgnored' });
+    } else if (v.phase === 'leaving') {
+        v.x -= step;
+        if (v.x <= -12) world.vacuna = null;
+    }
+}
+
+/** The player's answer to la vacuna at the gate. Returns the pesos paid (0 = refused), or null if he isn't there. */
+export function answerVacuna(world, pay) {
+    const v = world.vacuna;
+    if (v?.phase !== 'here') return null;
+    v.phase = 'leaving';
+    if (pay) return payVacuna(world.state, v.demand);
+    world.revenge = { timer: rand(...VACUNA.revenge) };
+    return 0;
+}
+
+/** Refused: some hens in the open vanish (they never come back), each leaving a cross by the fence. */
+function takeHens(world) {
+    const { state } = world;
+    const spots = [];
+    for (let k = vacunaTakes(state); k > 0; k--) {
+        const open = world.hens.filter((h) => h.mode !== 'inside');
+        const hen = open[Math.floor(Math.random() * open.length)];
+        if (!hen) break;
+        const i = world.hens.indexOf(hen);
+        world.hens.splice(i, 1);
+        loseHen(state, i, hen.x);
+        spots.push({ x: hen.x, y: hen.y });
+    }
+    if (spots.length) world.events.push({ type: 'hensTaken', spots });
 }
 
 /** Pets sit at home; the one that stops the lurking threat runs at it, then trots back. */

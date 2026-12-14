@@ -255,6 +255,10 @@ export function createScene(host, sprites, world, { onTap }) {
             const frame = walking && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
             things.push([ROAD_Y, sprites.vecina[frame], Math.round(buyer.x), ROAD_Y, buyer.phase === 'leaving']);
         }
+        if (world.vacuna) {
+            const frame = world.vacuna.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
+            things.push([ROAD_Y, sprites.vacuna[frame], Math.round(world.vacuna.x), ROAD_Y, world.vacuna.phase === 'leaving']);
+        }
         if (world.chiva) {
             // Bumpy road: the body bobs while driving, and rests while loading.
             const frame = world.chiva.phase !== 'loading' && Math.floor(time / 120) % 2 ? 'bob' : 'idle';

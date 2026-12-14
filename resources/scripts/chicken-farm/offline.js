@@ -13,7 +13,8 @@
  *
  * Threats come as live (the same timer and defences), but mildly: nobody
  * taps them, the fox takes at most THREATS.offlineHens hens per absence, and
- * the chucha eats from the roll-out trays and the basket.
+ * the chucha eats from the roll-out trays and the basket. La vacuna comes on
+ * its timer too, and the family pays him, once per absence at most.
  *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
  * helpers slack (OFFLINE.work) and he spends part of the earnings on the
@@ -22,7 +23,7 @@
 
 import { AREA_W, CHANNELS, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
 import {
-    ageBasket, ageFlock, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, rollStopper, threatDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
+    ageBasket, ageFlock, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -49,13 +50,13 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry, killed, eaten, stopped }
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna }
  * (`away` is the real absence, `seconds` the part that was simulated).
  */
 export function catchUp(state, seconds) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0 };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0 };
     if (total < 1) return report;
     const earnedBefore = state.stats.earned;
     const soldBefore = state.stats.sold;
@@ -97,6 +98,7 @@ export function catchUp(state, seconds) {
         ageFlock(state, 1);
         ageMemorials(state, 1);
         if (threatDue(state, 1) && awayThreat(state, report)) old = -1;
+        if (vacunaDue(state, 1) && !report.vacuna) report.vacuna = payVacuna(state, vacunaDemand(state));
         if (oldHens(state) !== old) layRates();
 
         // Feed, with the agropecuaria's deliveries.

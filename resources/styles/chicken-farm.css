@@ -576,9 +576,23 @@ a {
     text-align: center;
 }
 
-/* A question from David (the sancocho): one button per choice. */
+/* A question from David (la vacuna, the sancocho): one button per choice. */
 .ask p {
     white-space: pre-line;
+}
+
+/* How long la vacuna waits for an answer. */
+.ask-timer {
+    height: 6px;
+    margin-top: 12px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.12);
+    overflow: hidden;
+}
+
+.ask-timer-fill {
+    height: 100%;
+    background: #C0392B;
 }
 
 .ask-btns {

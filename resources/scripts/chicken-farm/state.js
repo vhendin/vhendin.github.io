@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -35,11 +35,12 @@ export function createState() {
         threatTimer: null, // game seconds until the next threat; null until the flock first reaches THREATS.minHens
         defences: [], // bought defence ids
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
+        vacunaTimer: null, // game seconds until la vacuna comes; null until the cash first reaches VACUNA.minPesos
         goal: 0, // index in GOALS of David's current goal
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0, vacuna: 0 },
     };
 }
 
@@ -437,6 +438,36 @@ export function threatDue(state, dt) {
     state.threatTimer = threatWait(state);
     return state.hens >= THREATS.minHens;
 }
+
+/**
+ * La vacuna's timer: starts when the cash first reaches VACUNA.minPesos,
+ * runs on game time, and he only comes while the farm still has that much.
+ * Returns true when he's due.
+ */
+export function vacunaDue(state, dt) {
+    if (state.vacunaTimer === null) {
+        if (state.pesos < VACUNA.minPesos) return false;
+        state.vacunaTimer = rand(...VACUNA.first);
+    }
+    state.vacunaTimer -= dt;
+    if (state.vacunaTimer > 0) return false;
+    state.vacunaTimer = rand(...VACUNA.every);
+    return state.pesos >= VACUNA.minPesos;
+}
+
+/** What la vacuna wants: a share of the cash, rounded to 1.000 pesos. */
+export const vacunaDemand = (state) => Math.max(1_000, Math.round((state.pesos * VACUNA.share) / 1_000) * 1_000);
+
+/** Pay la vacuna (as much as there is). Returns the pesos paid. */
+export function payVacuna(state, demand) {
+    const paid = Math.min(state.pesos, demand);
+    state.pesos -= paid;
+    state.stats.vacuna += paid;
+    return paid;
+}
+
+/** How many hens disappear when la vacuna is refused (never the last one). */
+export const vacunaTakes = (state) => Math.min(state.hens - 1, VACUNA.maxTakes, Math.max(1, Math.round(state.hens * VACUNA.takes)));
 
 /** How many hens the fox kills on one visit, and how many eggs the chucha eats. */
 export const foxKills = (state) => Math.min(FOX.max, 1 + Math.floor(state.hens / FOX.perHens));

@@ -22,8 +22,8 @@ export const roamWidth = (state) => state.areas.length * AREA_W;
 
 export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
-    // `threat`, `corpses` and `pets`: see threats.js.
-    const world = { hens: [], workers: [], chiva: null, threat: null, corpses: [], pets: [], state, events: [] };
+    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js.
+    const world = { hens: [], workers: [], chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);

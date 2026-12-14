@@ -16,7 +16,7 @@ import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
 import { stepGoals } from './goals.js';
-import { shooThreat, syncPets } from './threats.js';
+import { answerVacuna, shooThreat, syncPets } from './threats.js';
 import { collectEgg, createWorld, eggAt, henAt, removeHens, stepWorld, syncHens, syncWorkers } from './world.js';
 
 const root = document.getElementById('app');
@@ -246,7 +246,7 @@ function startGame() {
             if (event.type === 'fiadoPaid') ui.say(TEXT.fiadoPaid(formatPesos(event.pesos)), 'surprised');
             if (event.type === 'fiadoLost') ui.say(pick(TEXT.fiadoLost)(formatPesos(event.pesos)), 'worried', 6000);
             if (event.type === 'chivaHonk') scene.float(TEXT.chivaHonk, S.channelDef('chiva').stopX, 118, 'small');
-            if (event.type.startsWith('threat') || event.type === 'henKilled' || event.type === 'eggEaten') onThreat(event);
+            if (event.type.startsWith('threat') || ['henKilled', 'eggEaten', 'vacunaHere', 'vacunaIgnored', 'hensTaken'].includes(event.type)) onThreat(event);
             if (event.type === 'yardFull' && !warned.yardFull) {
                 warned.yardFull = true;
                 ui.say(TEXT.yardFull, 'worried', 7000);
@@ -261,6 +261,15 @@ function startGame() {
      */
     function onThreat(event) {
         const { type, kind } = event;
+        if (type === 'vacunaHere') askVacuna(event.demand);
+        if (type === 'vacunaIgnored') {
+            closeVacuna?.();
+            ui.say(TEXT.vacuna.ignored, 'worried', 7000);
+        }
+        if (type === 'hensTaken') {
+            for (const spot of event.spots) scene.float('💨', spot.x, spot.y - 10, '');
+            ui.say(TEXT.vacuna.taken(event.spots.length), 'sad', 9000);
+        }
         if (type === 'threatWarn') {
             const first = !state.tips.includes(`threat-${kind}`);
             if (first) state.tips.push(`threat-${kind}`);
@@ -287,6 +296,28 @@ function startGame() {
             ui.say(advise ? `${text} ${TEXT.tips.defence}` : text, event.killed ? 'sad' : 'worried', advise ? 12000 : 7000);
             if (advise) ui.highlight('defence');
         }
+    }
+
+    /** Closes the open vacuna question, if any. */
+    let closeVacuna = null;
+
+    /**
+     * La vacuna at the gate: pay or refuse (the first time, David explains
+     * what it is). The bar shows how long he waits before taking silence as a no.
+     */
+    function askVacuna(demand) {
+        const first = !state.tips.includes('vacuna');
+        if (first) state.tips.push('vacuna');
+        const pesos = formatPesos(demand);
+        closeVacuna = ui.ask(`${TEXT.vacuna.here(pesos)}${first ? `\n\n${TEXT.vacuna.first}` : ''}`, [
+            { label: TEXT.vacuna.pay(pesos), primary: true, run: () => {
+                const paid = answerVacuna(world, true);
+                if (paid !== null) ui.say(TEXT.vacuna.paid(formatPesos(paid)), 'worried', 6000);
+            } },
+            { label: TEXT.vacuna.refuse, run: () => {
+                if (answerVacuna(world, false) !== null) ui.say(TEXT.vacuna.refused, 'worried', 6000);
+            } },
+        ], 'worried', () => (world.vacuna?.phase === 'here' ? world.vacuna.wait / world.vacuna.waitFull : 0));
     }
 
     /** David's goals: announce the next one, pay out a met one (not in the first seconds, while he tells about his trip). */

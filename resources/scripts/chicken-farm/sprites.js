@@ -689,6 +689,25 @@ function cat({ run = false } = {}) {
     ];
 }
 
+/** The man from la vacuna (14×17): slicked hair, sunglasses, leather jacket, gold chain. */
+const vacunaTop = [
+    '.....dddd.....',
+    '....dddddd....',
+    '....dppppd....',
+    '....kkkkkk....',
+    '.....pppp.....',
+    '......pp......',
+    '....nnnnnn....',
+    '...nnnoonnn...',
+    '...nnnnonnn...',
+    '...pnnnnnnp...',
+    '....nnnnnn....',
+    '....nnnnnn....',
+    '....BBBBBB....',
+];
+const vacunaMan = [...vacunaTop, '....BB..BB....', '....BB..BB....', '....BB..BB....', '...kkk..kkk...'];
+const vacunaWalk = [...vacunaTop, '....BB.BB.....', '.....BB.BB....', '....BB...BB...', '...kk.....kk..'];
+
 /** A dead hen (16×7): flat on her side, legs in the air, comb limp, eye shut. */
 const henDead = [
     '.....Y...Y......',
@@ -760,6 +779,7 @@ export const SPRITES = {
     dog: { outline: true, frames: { idle: dog(), run: dog({ run: true }) } },
     cat: { outline: true, frames: { idle: cat(), run: cat({ run: true }) } },
     henDead: { outline: true, frames: { idle: henDead } },
+    vacuna: { outline: true, frames: { idle: vacunaMan, walk: vacunaWalk } },
     blood: { outline: false, frames: { idle: blood } },
     cross: { outline: true, frames: { a: cross('oO'), b: cross('.y') } },
     alert: { outline: true, frames: { idle: alert } },
