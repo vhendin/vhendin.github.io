@@ -144,6 +144,11 @@ a {
     animation: blink-warn 1s steps(2) infinite;
 }
 
+/* Basket eggs about to go bad (a full basket's red blink wins). */
+.stat.rotting:not(.warn) {
+    background: #F6C27A;
+}
+
 @keyframes blink-warn {
     50% { background: #fff; }
 }

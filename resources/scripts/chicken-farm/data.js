@@ -171,12 +171,19 @@ export const CHANNELS = [
 ];
 
 /** Basket levels: how many collected eggs can wait to be sold. Bought in order. */
+/**
+ * Where collected eggs wait to be sold. `cap`: how many fit. `life`: game
+ * seconds an egg keeps in it before it goes bad (sales take the oldest first).
+ */
 export const BASKETS = [
-    { name: 'Canasta', cap: 50 },
-    { name: 'Huacal', desc: 'A wooden crate. Holds 150 eggs, and most of them survive.', cap: 150, cost: 6_000 },
-    { name: 'Cuarto de huevos', desc: 'A little storeroom behind the house. Holds 400 eggs.', cap: 400, cost: 60_000 },
-    { name: 'Cuarto frío', desc: 'A cold room. Holds 2.000 eggs. Hums all night.', cap: 2_000, cost: 500_000 },
+    { name: 'Canasta', cap: 50, life: 300 },
+    { name: 'Huacal', desc: 'A wooden crate. Holds 150 eggs, and they keep 8 minutes.', cap: 150, life: 480, cost: 6_000 },
+    { name: 'Cuarto de huevos', desc: 'A little storeroom behind the house. Holds 400 eggs, and they keep 12 minutes.', cap: 400, life: 720, cost: 60_000 },
+    { name: 'Cuarto frío', desc: 'A cold room. Holds 2.000 eggs and keeps them an hour. Hums all night.', cap: 2_000, life: 3_600, cost: 500_000 },
 ];
+
+/** The basket count in the top bar turns orange when eggs go bad within this many game seconds. */
+export const BASKET_WARN = 60;
 
 /**
  * Workers pick up eggs in the yard (and can learn to sell at the gate).
@@ -332,6 +339,7 @@ export const TEXT = {
         rollout: 'A Gallinero de teja can get Nidos de rodillo: the eggs roll into a tray instead of the mud, and one tap on the coop empties it. Tap the coop to see.',
         belt: 'Parce, a conveyor belt is for sale: the Banda transportadora carries the roll-out trays to the basket by itself. Under Ayudantes.',
         feedOrder: 'Buying feed by hand all day? The agropecuaria delivers when we run low. "Pedido de la agropecuaria", in the shop.',
+        basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket: eggs keep longer in it.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
     },
     feedOrderOpen: 'The agropecuaria will send feed when we run low. The delivery boy wants a tip. Of course he does.',

@@ -8,7 +8,7 @@
  * eggs from the yard (at their measured pick rate), roll-out trays are
  * emptied by the conveyor belt or by helpers, and only the automated sales happen
  * (the sales channels, and the sobrino at the gate if he has the perk).
- * Eggs nobody picks up go bad. Feed, the feed order, fiado and the
+ * Eggs nobody picks up go bad, and so do basket eggs left past their shelf life. Feed, the feed order, fiado and the
  * supermarket's fines follow the same rules as in the live game.
  *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
@@ -18,7 +18,7 @@
 
 import { CHANNELS, EGG, HEN, NEIGHBOUR, OFFLINE, WORKERS } from './data.js';
 import {
-    basketCap, buyerWants, coopRest, deliverFeed, feedPerSecond, henRate, housing, sellToBuyer, sellToChannel, trayCap, workerDef, workerStats,
+    ageBasket, basketCap, buyerWants, coopRest, deliverFeed, feedPerSecond, henRate, housing, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -81,6 +81,9 @@ export function catchUp(state, seconds) {
     let visit = VISIT;
 
     for (let t = 0; t < total; t++) {
+        // Basket eggs past their shelf life are thrown out.
+        report.spoiled += ageBasket(state, 1);
+
         // Feed, with the agropecuaria's deliveries.
         state.feed = Math.max(0, state.feed - feedPerSecond(state));
         deliverFeed(state);
@@ -103,7 +106,7 @@ export function catchUp(state, seconds) {
         picked = Math.min(picked + picking * work, newEggs * work + 1);
         const take = Math.min(Math.floor(picked), newEggs, basketCap(state) - state.eggs);
         picked -= take;
-        state.eggs += take;
+        putEggs(state, take);
         report.collected += take;
         report.spoiled += newEggs - take;
 
@@ -152,7 +155,7 @@ function emptyTrays(state, work, report) {
         const kept = Math.min(room, Math.round(taken * work));
         if (taken <= 0) break;
         coop.tray -= taken;
-        state.eggs += kept;
+        putEggs(state, kept);
         report.collected += kept;
         report.spoiled += taken - kept;
     }
@@ -190,9 +193,8 @@ function stepChannels(state, report) {
  */
 function holdBack(state, sell) {
     const contract = CHANNELS.find((def) => def.penalty && state.channels[def.id]?.on);
-    const held = contract ? Math.min(state.eggs, contract.take) : 0;
-    state.eggs -= held;
+    const held = takeEggs(state, contract ? contract.take : 0);
     const result = sell();
-    state.eggs += held;
+    returnEggs(state, held);
     return result;
 }

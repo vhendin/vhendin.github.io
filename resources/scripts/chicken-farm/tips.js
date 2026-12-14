@@ -20,6 +20,7 @@ const RULES = [
     { id: 'sell', when: (s) => s.buyer.phase === 'here' && s.eggs > 0, text: (s) => TEXT.tips.sell(s.buyer.name), target: 'sell' },
     { id: 'tapEgg', when: (s) => s.groundEggs.length > 0 && s.stats.collected === 0 },
     { id: 'homeless', when: (s) => s.hens > totalCapacity(s), target: 'coop', mood: 'worried' },
+    { id: 'basketRot', when: (s) => s.stats.rotted > 0, target: 'basket', mood: 'worried' },
     { id: 'feedLow', when: (s) => s.feed > 0 && s.feed < 15, target: 'feed', mood: 'worried' },
     { id: 'upgrade', when: (s) => s.coops.some((c, i) => !upgradeBlock(s, i) && s.pesos >= upgradeCost(s, i)), target: 'coops' },
     { id: 'sobrino', when: (s) => !s.workers.includes('sobrino') && s.pesos >= workerDef('sobrino').cost, target: 'sobrino' },

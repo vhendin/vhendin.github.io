@@ -4,7 +4,7 @@ A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a 
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
 **Mobile first** (portrait phone), with tablet/desktop as a wider layout.
 
-> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips are in); basket spoilage and the hen lifecycle remain. Work happens straight on `master`.
+> Status: **Phase 1 done**, Phase 2 mostly done (sales channels, game speed, tips, basket spoilage are in); the hen lifecycle remains. Work happens straight on `master`.
 
 ---
 
@@ -244,11 +244,11 @@ docs/CHICKEN-FARM.md
 - [x] Sales channels (tienda fiado, chiva to the plaza, supermarket contract with a minimum and a penalty) — batch buyers that pay more per egg, each can be paused
 - [x] Rebalance the hen price curve: polynomial instead of ×1.15 per hen (hen #35: 22k instead of 290k; pacing sim at 120 min: 81 hens instead of 36)
 - [x] Game speed button (×1/×2/×4) for the slow start; eggs on the ground go bad after 60 game seconds, so speeding up costs eggs unless you (or helpers) keep up
-- [ ] Egg spoilage in the basket (and the chucha raiding the storeroom)
+- [x] Egg spoilage in the basket: eggs keep their age in the basket, every sale takes the oldest first, and eggs past the basket's shelf life are thrown out (Canasta 5 min, Huacal 8, Cuarto de huevos 12, Cuarto frío 60; game time, so ×4 rots 4× faster). The egg count in the top bar turns orange when eggs go bad within a minute, and David gives a one-time tip the first time it happens; offline, rotten eggs count in the vacation report. The chucha raiding the storeroom comes with Phase 3
 - [x] Coops / rest multiplier: hens only lay with a seat in a coop; seatless hens eat and wander until a seat opens
 - [x] Coop levels 1–5 (sprite per level) + per-coop add-ons (coop panel; defence add-ons come with Phase 3)
 - [x] Feed eaten over time by every hen (not per egg)
-- [ ] Hen lifecycle, sancocho
+- [ ] Hen lifecycle, sancocho. Decided: flock-level, not per hen. Hens age in the background; the coop panel shows how many are old and offers *retire* or *sancocho* in bulk
 - [x] Offline progress: closed or background tab caught up on return (max 2 h); only helpers collect and only automated sales sell, so uncollected eggs go bad. Time away (from 10 min) is David's vacation: helpers slack (70%) and he spends 30% of the earnings on the trip, so away ≈ half of being there; he tells you about the trip when he's back. Later: longer caps as a money sink, threats while away (Phase 3)
 - [x] Helpers don't scale: walking egg to egg they pick up ~1–2 eggs/s while 80 hens lay ~12/s. Fixed with roll-out trays + the belt (sim at 80 hens: sobrino + trays ≈ 5–6/s, both helpers + trays or the belt: everything)
 - [x] Honest egg rate: the eggs/s stat now counts the walk to the nest and the sit (it showed ~2× the real rate, which also inflated offline progress); the neighbour's `spread` went 1 → 2 to keep her demand where it was. Pacing sim: Gallinero ≈ 13 min, trays from ≈ 26 min, belt ≈ 72 min, 108 hens at 60 min (late game is now quicker: tune in the balancing pass)
@@ -275,7 +275,7 @@ docs/CHICKEN-FARM.md
 - [x] Speed the start back up after phone testing (it felt like watching paint dry): lay every 4 s, neighbour every 20–40 s, Canasta 50 / Huacal 150, sobrino 6.000. Pacing sim: sobrino ≈ 3,5 min, Gallinero ≈ 13 min, chiva ≈ 23 min
 - [x] Tips instead of a long intro: a short welcome, then one tip at a time when it becomes useful (once per farm), with a highlight on what it's about
 - [x] Make the seat limit visible: a "?" over hens without a seat, plus a tip the first time it happens (phone test: 4 hens in one box looked fine, but 2 of them weren't laying)
-- [ ] Maybe: hens queue at a full coop (longer time on the nest, a visible line) instead of seatless hens. Decide after playing with the "?" markers
+- [x] ~~Maybe: hens queue at a full coop instead of seatless hens~~ → decided: keep the "?" markers
 - [x] Feed scales with the flock: one tap buys 3 minutes of feed (or what the pesos cover), and the agropecuaria's standing order (30.000, pausable, +10%) delivers when under a minute is left. Pacing sim at 60 min: 80 hens, hungry 0.5% of the time with the order
 - [x] Playtest fixes: hens forage for 10 s (±40%) up to 90 px from their coop before going back to lay, so they spread out and don't swarm the door in step (~one egg per 15,5 s at ×1, about 2,3× slower). To keep the economy whole: eggs cost double (neighbour 600, tienda 750, chiva 900, super 1.300; fine 800), hens eat every 26 s. The neighbour buys at most a cartón (30 eggs), so a growing farm needs the stores; the chiva comes every 2 min for 200 and the super every 3 min for 300. Pacing sim at 60 min: sobrino ≈ 4,5 min, Gallinero ≈ 18,6 min, super ≈ 49 min, 77 hens; the basket is often full before the super (an incentive to buy stores)
 - [x] No-feed deadlock: hens forage at 25% speed with no feed, so a broke farm can always recover

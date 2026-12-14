@@ -6,7 +6,7 @@
 
 import { ADDONS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, NEIGHBOUR, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import {
-    addonCost, basketCap, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    addonCost, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     fiadoOwed, nextArea, nextBasket, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -161,7 +161,7 @@ export function createUI(root, state, sprites, actions) {
             name: '',
             desc: '',
             dynamic: () => nextBasket(state),
-            meta: () => `Now: ${formatNumber(basketCap(state))} eggs`,
+            meta: () => `Now: ${formatNumber(basketCap(state))} eggs, they keep ${basketLife(state) / 60} min`,
             price: () => nextBasket(state)?.cost ?? 0,
             buy: actions.buyBasket,
         },
@@ -332,6 +332,10 @@ export function createUI(root, state, sprites, actions) {
         setText(eggs, formatShort(state.eggs));
         setText(eggs.of, `/${formatShort(basketCap(state))}`);
         eggs.parentElement.classList.toggle('warn', state.eggs >= basketCap(state));
+        const rotting = eggsRottingSoon(state);
+        eggs.parentElement.classList.toggle('rotting', rotting > 0);
+        const title = rotting ? `${formatNumber(rotting)} eggs in the basket go bad within a minute` : 'Eggs in the basket / room in the basket';
+        if (eggs.parentElement.title !== title) eggs.parentElement.title = title;
         setText(feed, formatShort(state.feed));
         feed.parentElement.classList.toggle('warn', state.feed < 10);
         setText(hens, formatShort(state.hens));

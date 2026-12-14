@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKETS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, COOP_LEVELS, EGG, FEED_ORDER, HEN, NEIGHBOUR, PERKS, SAVE_KEY, SHOP, SPEEDS, START, UPGRADE_GROWTH, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -14,6 +14,7 @@ export function createState() {
         version: 1,
         pesos: START.pesos,
         eggs: START.eggs, // collected eggs in the basket, waiting to be sold
+        basketAges: START.eggs ? [{ n: START.eggs, age: 0 }] : [], // the same eggs in batches [{ n, age }], oldest first; `age` in game seconds
         feed: START.feed,
         feedOrder: null, // { on } once the agropecuaria's standing order is bought
         hens: START.hens,
@@ -31,7 +32,7 @@ export function createState() {
         channels: {},
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0 },
     };
 }
 
@@ -58,6 +59,9 @@ export function load() {
         }
         delete saved.nests;
         if (!SPEEDS.includes(saved.speed)) saved.speed = 1;
+        // Saves from before basket ages (or out of step with the count): the basket's eggs start fresh.
+        const aged = (saved.basketAges || []).reduce((sum, b) => sum + b.n, 0);
+        if (aged !== (saved.eggs || 0)) saved.basketAges = saved.eggs ? [{ n: saved.eggs, age: 0 }] : [];
         return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
@@ -123,7 +127,7 @@ export function emptyTray(state, i) {
     const count = Math.min(coop.tray || 0, basketCap(state) - state.eggs);
     if (count <= 0) return 0;
     coop.tray -= count;
-    state.eggs += count;
+    putEggs(state, count);
     state.stats.collected += count;
     return count;
 }
@@ -161,12 +165,67 @@ export const addonCost = (coop, addon) => addon.base * (coop.level + 1);
 /* ---------- basket, buyer, workers ---------- */
 
 export const basketCap = (state) => BASKETS[state.basket].cap;
+export const basketLife = (state) => BASKETS[state.basket].life;
 export const nextBasket = (state) => BASKETS[state.basket + 1] || null;
+
+/* The basket keeps its eggs in batches by age (state.basketAges, oldest first),
+ * next to the plain count in state.eggs. Everything that adds or takes basket
+ * eggs goes through putEggs/takeEggs so the two stay in step. */
+
+const BATCH = 5; // game seconds: eggs added within this of the newest batch join it
+
+/** Add `count` fresh eggs to the basket (the caller checks there's room). */
+export function putEggs(state, count) {
+    if (count <= 0) return;
+    const newest = state.basketAges[state.basketAges.length - 1];
+    if (newest && newest.age < BATCH) newest.n += count;
+    else state.basketAges.push({ n: count, age: 0 });
+    state.eggs += count;
+}
+
+/** Take `count` eggs out of the basket, oldest first. Returns the batches taken. */
+export function takeEggs(state, count) {
+    const taken = [];
+    count = Math.min(count, state.eggs);
+    state.eggs -= count;
+    while (count > 0) {
+        const oldest = state.basketAges[0];
+        const n = Math.min(oldest.n, count);
+        taken.push({ n, age: oldest.age });
+        oldest.n -= n;
+        count -= n;
+        if (!oldest.n) state.basketAges.shift();
+    }
+    return taken;
+}
+
+/** Put batches from takeEggs back where they were (in front: they're the oldest). */
+export function returnEggs(state, batches) {
+    state.basketAges.unshift(...batches);
+    state.eggs += batches.reduce((sum, b) => sum + b.n, 0);
+}
+
+/** Basket eggs age by `dt` game seconds; the ones past the basket's shelf life are thrown out. Returns how many. */
+export function ageBasket(state, dt) {
+    const life = basketLife(state);
+    let rotted = 0;
+    for (const batch of state.basketAges) batch.age += dt;
+    while (state.basketAges.length && state.basketAges[0].age >= life) rotted += state.basketAges.shift().n;
+    state.eggs -= rotted;
+    state.stats.rotted += rotted;
+    return rotted;
+}
+
+/** Eggs in the basket that go bad within BASKET_WARN game seconds. */
+export function eggsRottingSoon(state) {
+    const soon = basketLife(state) - BASKET_WARN;
+    return state.basketAges.reduce((sum, b) => sum + (b.age >= soon ? b.n : 0), 0);
+}
 
 /** Put a collected egg (worth `value`) in the basket, if it fits. */
 export function addToBasket(state, value) {
     if (state.eggs + value > basketCap(state)) return false;
-    state.eggs += value;
+    putEggs(state, value);
     state.stats.collected += value;
     return true;
 }
@@ -210,7 +269,7 @@ export function sellToChannel(state, id) {
     const def = channelDef(id);
     const count = Math.min(state.eggs, def.take);
     const pesos = count * def.price;
-    state.eggs -= count;
+    takeEggs(state, count);
     state.stats.sold += count;
     let fine = 0;
     if (def.after) {
@@ -421,7 +480,7 @@ export function sellToBuyer(state) {
     if (buyer.phase !== 'here') return { count: 0, pesos: 0 };
     const count = Math.min(state.eggs, buyer.want);
     const pesos = count * EGG.price;
-    state.eggs -= count;
+    takeEggs(state, count);
     buyer.want -= count;
     buyer.bought += count;
     state.stats.sold += count;

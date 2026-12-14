@@ -9,7 +9,7 @@
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
 import {
-    addToBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, housing, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, housing, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
@@ -170,6 +170,7 @@ export function stepWorld(world, dt) {
     });
 
     spoilEggs(world, dt);
+    ageBasket(state, dt);
 
     if (hungry) world.events.push({ type: 'hungry' });
     if (full) world.events.push({ type: 'yardFull' });
