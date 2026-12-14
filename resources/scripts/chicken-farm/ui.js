@@ -128,8 +128,45 @@ export function createUI(root, state, sprites, actions) {
     });
     farm.append(sceneHost, sellBtn, pickups, goalBtn);
 
+    // The shop: one tab per kind of purchase. Rows are built into their tab's panel.
     const shop = el('aside', 'shop card');
-    shop.append(el('h2', '', 'La tienda'));
+    const tabBar = el('div', 'shop-tabs');
+    tabBar.setAttribute('role', 'tablist');
+    shop.append(el('h2', '', 'La tienda'), tabBar);
+    const tabs = [
+        { id: 'granja', label: 'Granja' },
+        { id: 'ventas', label: 'Ventas' },
+        { id: 'ayudantes', label: 'Ayudantes' },
+        { id: 'defensa', label: 'Defensa' },
+    ].map((tab) => {
+        const btn = el('button', 'shop-tab', tab.label);
+        btn.type = 'button';
+        btn.id = `tab-${tab.id}`;
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-controls', `panel-${tab.id}`);
+        btn.addEventListener('click', () => selectTab(tab.id));
+        const panel = el('div', 'shop-panel');
+        panel.id = `panel-${tab.id}`;
+        panel.dataset.tab = tab.id;
+        panel.setAttribute('role', 'tabpanel');
+        panel.setAttribute('aria-labelledby', btn.id);
+        tabBar.append(btn);
+        shop.append(panel);
+        return { ...tab, btn, panel, seen: null };
+    });
+    const tabPanel = (id) => tabs.find((tab) => tab.id === id).panel;
+    let activeTab = 'granja';
+    function selectTab(id) {
+        activeTab = id;
+        for (const tab of tabs) {
+            const on = tab.id === id;
+            tab.btn.classList.toggle('on', on);
+            tab.btn.setAttribute('aria-selected', String(on));
+            tab.panel.hidden = !on;
+            if (on) tab.btn.classList.remove('new');
+        }
+    }
+    selectTab(activeTab);
     const items = [
         {
             ...SHOP.hen,
@@ -185,11 +222,10 @@ export function createUI(root, state, sprites, actions) {
             price: () => nextArea(state)?.cost ?? 0,
             buy: actions.buyArea,
         },
-    ].map((item) => shopRow(shop, item));
+    ].map((item) => shopRow(tabPanel('granja'), item));
 
     // Sales channels: buy once, then pause/resume with the same button.
-    shop.append(el('h2', 'shop-sub', 'Ventas'));
-    const channelRows = CHANNELS.map((def) => shopRow(shop, {
+    const channelRows = CHANNELS.map((def) => shopRow(tabPanel('ventas'), {
         ...def,
         meta: () => {
             const channel = state.channels[def.id];
@@ -209,10 +245,10 @@ export function createUI(root, state, sprites, actions) {
 
     // Helpers: hire workers, then buy their perks (perk rows appear once the worker is hired).
     // The primos can be hired up to `max` times; the sobrino's perks count for them too.
-    shop.append(el('h2', 'shop-sub', 'Ayudantes'));
+    const helpers = tabPanel('ayudantes');
     const workerRows = {};
     const helperRows = WORKERS.flatMap((worker) => [
-        (workerRows[worker.id] = shopRow(shop, {
+        (workerRows[worker.id] = shopRow(helpers, {
             ...worker,
             meta: () => {
                 const block = workerBlock(state, worker.id);
@@ -228,7 +264,7 @@ export function createUI(root, state, sprites, actions) {
             },
             buy: () => actions.hire(worker.id),
         })),
-        ...PERKS.filter((perk) => perk.worker === worker.id).map((perk) => shopRow(shop, {
+        ...PERKS.filter((perk) => perk.worker === worker.id).map((perk) => shopRow(helpers, {
             ...perk,
             visible: () => state.workers.includes(worker.id),
             meta: () => {
@@ -240,7 +276,7 @@ export function createUI(root, state, sprites, actions) {
             buy: () => actions.buyPerk(perk.id),
         })),
     ]);
-    helperRows.push(shopRow(shop, {
+    helperRows.push(shopRow(helpers, {
         ...BELT,
         meta: () => (state.belt ? 'Carrying every roll-out tray to the basket' : beltBlock(state) || 'For coops with Nidos de rodillo'),
         price: () => BELT.cost,
@@ -249,13 +285,10 @@ export function createUI(root, state, sprites, actions) {
     }));
     items.push(...helperRows);
 
-    // Defences: shown once threats have started (the flock reached THREATS.minHens).
+    // Defences: their tab shows once threats have started (the flock reached THREATS.minHens).
     const threatsOn = () => state.threatTimer !== null;
-    const defenceTitle = el('h2', 'shop-sub', 'Defensa');
-    shop.append(defenceTitle);
-    const defenceRows = DEFENCES.map((def) => shopRow(shop, {
+    const defenceRows = DEFENCES.map((def) => shopRow(tabPanel('defensa'), {
         ...def,
-        visible: threatsOn,
         meta: () => {
             const block = defenceBlock(state, def);
             const now = `${def.threat === 'fox' ? 'Foxes' : 'Chuchas'} stopped now: ${Math.round(stopChance(state, def.threat) * 100)}%`;
@@ -268,11 +301,11 @@ export function createUI(root, state, sprites, actions) {
         },
         buy: () => actions.buyDefence(def.id),
     }));
-    items.push({ row: defenceTitle, update: () => { defenceTitle.hidden = !threatsOn(); } }, ...defenceRows);
+    items.push(...defenceRows);
 
     // One button per coop, opening its upgrade panel (same as tapping it on the farm).
     const coopList = el('div', 'coop-list');
-    shop.children[2].after(coopList);
+    items[1].row.after(coopList);
     let coopButtons = '';
     function updateCoopList() {
         const key = state.coops.map((c) => c.level).join();
@@ -435,9 +468,33 @@ export function createUI(root, state, sprites, actions) {
         speedBtn.classList.toggle('fast', state.speed > 1);
         for (const row of items) row.update();
         updateFlock();
+        updateTabs();
         updateGoal();
         updateCoopList();
         coopPanel?.update();
+    }
+
+    /**
+     * Show the Defensa tab once threats start, and put a dot on a tab that got
+     * a row the player hasn't seen (a perk after hiring, a new area, Defensa
+     * opening). Rows already there when the page loads count as seen.
+     */
+    function updateTabs() {
+        const defensa = tabs[3];
+        defensa.btn.hidden = !threatsOn();
+        if (defensa.btn.hidden && activeTab === 'defensa') selectTab('granja');
+        for (const tab of tabs) {
+            const shown = [...tab.panel.children].filter((row) => row.classList.contains('shop-item') && !row.hidden && !tab.btn.hidden);
+            if (!tab.seen) {
+                tab.seen = new Set(shown);
+                continue;
+            }
+            for (const row of shown) {
+                if (tab.seen.has(row)) continue;
+                tab.seen.add(row);
+                if (tab.id !== activeTab) tab.btn.classList.add('new');
+            }
+        }
     }
 
     function updateGoal() {
@@ -672,6 +729,14 @@ export function createUI(root, state, sprites, actions) {
     function highlight(name) {
         const node = targets[name];
         if (!node) return;
+        const panel = node.closest('.shop-panel');
+        if (panel) {
+            // Open its tab, and scroll the tab to it where the tab scrolls (wide screens).
+            selectTab(panel.dataset.tab);
+            const box = panel.getBoundingClientRect();
+            const at = node.getBoundingClientRect();
+            if (at.top < box.top || at.bottom > box.bottom) panel.scrollTop += at.top - box.top - 8;
+        }
         node.classList.remove('tip-glow');
         void node.offsetWidth; // restart the animation
         node.classList.add('tip-glow');

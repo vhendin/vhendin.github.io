@@ -415,8 +415,52 @@ a {
     color: var(--cream);
 }
 
-.shop-sub {
-    margin-top: 16px;
+/* Shop tabs: Granja, Ventas, Ayudantes, Defensa. A dot marks a tab with a row not seen yet. */
+.shop-tabs {
+    display: flex;
+    gap: 5px;
+    margin-bottom: 4px;
+}
+
+.shop-tab {
+    position: relative;
+    flex: 1 1 auto;
+    padding: 4px 2px;
+    white-space: nowrap;
+    font-size: 0.8rem;
+    border: 2px solid var(--roast);
+    background: var(--cream);
+    color: var(--roast);
+    font-family: var(--font-pixel);
+    cursor: pointer;
+}
+
+.shop-tab.on {
+    background: var(--yellow);
+    box-shadow: 2px 2px 0 var(--roast);
+}
+
+.shop-tab[hidden],
+.shop-panel[hidden] {
+    display: none;
+}
+
+.shop-tab.new::after {
+    content: '';
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--roast);
+    border-radius: 50%;
+    background: var(--red);
+}
+
+/* Room around the rows, so a tip's dashed frame isn't cut off where the panel scrolls. */
+.shop-panel {
+    margin: 0 -8px;
+    padding: 0 8px 6px;
 }
 
 .btn:disabled {
@@ -644,7 +688,7 @@ a {
 
     .layout {
         flex-direction: row;
-        align-items: flex-start;
+        align-items: stretch; /* the shop takes the farm column's height */
         margin-top: 16px;
     }
 
@@ -663,9 +707,24 @@ a {
         margin: 0;
     }
 
+    /*
+     * The shop is as tall as the farm column beside it (contain: size keeps its
+     * rows from setting the height) and its tab scrolls inside.
+     */
     .shop {
+        display: flex;
+        flex-direction: column;
         width: 340px;
+        min-height: 360px;
         margin: 0;
+        contain: size;
+    }
+
+    .shop-panel {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 }
 
