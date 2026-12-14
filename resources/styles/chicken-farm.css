@@ -647,6 +647,58 @@ a {
     margin-top: 12px;
 }
 
+/* A met goal: confetti falls over the backdrop, behind the card. */
+.confetti {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+.goal-card {
+    position: relative; /* above the confetti */
+}
+
+.goal-card p {
+    margin: 0 0 8px;
+}
+
+.goal-title {
+    margin-bottom: 6px;
+    color: var(--red);
+}
+
+.goal-done {
+    font-weight: 700;
+}
+
+.goal-reward-line {
+    font-size: 0.85rem;
+}
+
+.goal-reward {
+    font-family: var(--font-pixel);
+    font-size: 1.8rem;
+    color: var(--green);
+    animation: goal-pop 0.5s steps(4) both;
+}
+
+.goal-next {
+    font-size: 0.85rem;
+    opacity: 0.8;
+}
+
+.goal-card .btn {
+    margin-top: 6px;
+}
+
+@keyframes goal-pop {
+    from { transform: scale(0.4); }
+    70% { transform: scale(1.15); }
+    to { transform: scale(1); }
+}
+
 .dialog .portrait {
     width: 128px;
     height: 112px;

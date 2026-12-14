@@ -789,6 +789,86 @@ export function createUI(root, state, sprites, actions) {
         return () => backdrop.remove();
     }
 
+    /* ---------- a met goal: popup with confetti ---------- */
+
+    /**
+     * David shows the goal that was met, its reward and the next goal (`next`,
+     * null after the last one), over falling confetti. The button collects:
+     * `onCollect` runs and the popup closes. Like ask(), the button ignores
+     * taps for a moment.
+     */
+    function celebrate(goal, next, onCollect) {
+        const backdrop = el('div', 'dialog-backdrop celebrate');
+        const card = el('div', 'dialog card goal-card');
+        const big = portraitCanvas();
+        drawPortrait(big, sprites, 'surprised');
+        const btn = el('button', 'btn btn-primary', TEXT.goal.collect(formatPesos(goal.reward)));
+        btn.type = 'button';
+        const opened = performance.now();
+        btn.addEventListener('click', () => {
+            if (performance.now() - opened < 600) return;
+            backdrop.remove();
+            onCollect();
+        });
+        card.append(
+            big,
+            el('h2', 'goal-title', TEXT.goal.title),
+            el('p', 'goal-done', goal.text),
+            el('p', 'goal-reward-line', TEXT.goal.reward),
+            el('p', 'goal-reward', `+${formatPesos(goal.reward)}`),
+            el('p', 'goal-next', next ? TEXT.goal.next(next.text) : TEXT.goalsDone),
+            btn,
+        );
+        backdrop.append(confetti(backdrop), card);
+        document.body.append(backdrop);
+        setTimeout(() => btn.focus(), 600);
+    }
+
+    /**
+     * A full-screen canvas of pixel confetti falling for a few seconds, drawn
+     * at a third of the screen's resolution so the pieces are chunky. Stops
+     * when `host` leaves the page. Nothing falls with reduced motion on.
+     */
+    function confetti(host) {
+        const canvas = el('canvas', 'confetti');
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return canvas;
+        const px = 3;
+        const w = (canvas.width = Math.ceil(innerWidth / px));
+        const h = (canvas.height = Math.ceil(innerHeight / px));
+        const ctx = canvas.getContext('2d');
+        const colors = ['#F3C33C', '#C8323A', '#2F6FAE', '#5A9E4E', '#7CC6E6', '#F3ECDD'];
+        const pieces = Array.from({ length: 140 }, () => ({
+            x: Math.random() * w,
+            y: -Math.random() * h * 0.8 - 4,
+            vy: 25 + Math.random() * 30, // low-res pixels per second
+            sway: Math.random() * Math.PI * 2,
+            spin: 3 + Math.random() * 5,
+            size: 2 + Math.floor(Math.random() * 2),
+            color: colors[Math.floor(Math.random() * colors.length)],
+        }));
+        let last = performance.now();
+        const tick = (now) => {
+            if (!host.isConnected) return;
+            const dt = Math.min(0.05, (now - last) / 1000);
+            last = now;
+            ctx.clearRect(0, 0, w, h);
+            let falling = 0;
+            for (const p of pieces) {
+                p.y += p.vy * dt;
+                p.sway += p.spin * dt;
+                if (p.y > h) continue;
+                falling += 1;
+                // A turning piece of paper: its width shrinks and grows as it spins.
+                const pw = Math.max(1, Math.round(p.size * Math.abs(Math.cos(p.sway))));
+                ctx.fillStyle = p.color;
+                ctx.fillRect(Math.round(p.x + Math.sin(p.sway * 0.5) * 3), Math.round(p.y), pw, p.size);
+            }
+            if (falling) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+        return canvas;
+    }
+
     /* ---------- intro dialog (first visit) ---------- */
 
     function intro(onDone) {
@@ -816,5 +896,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, openCoop, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, celebrate, openCoop, highlight };
 }

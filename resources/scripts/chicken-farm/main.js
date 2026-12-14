@@ -15,7 +15,7 @@ import { buildSprites } from './sprites.js';
 import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
-import { stepGoals } from './goals.js';
+import { collectGoal, stepGoals } from './goals.js';
 import { answerVacuna, shooThreat, syncPets } from './threats.js';
 import { collectEgg, createWorld, eggAt, henAt, removeHens, stepWorld, syncHens, syncWorkers } from './world.js';
 
@@ -50,9 +50,11 @@ function startGame() {
 
     // Warnings fire once, then stay quiet until the problem is fixed.
     let paused = false; // ⏸: the simulation stops (not saved: a reload plays on)
+    let celebrating = false; // a met goal's popup is open: the farm holds still behind it
+    const frozen = () => paused || celebrating;
     // P (or the space bar, outside a button) pauses and resumes.
     window.addEventListener('keydown', (e) => {
-        if (e.target.closest?.('input, textarea, button') || e.repeat) return;
+        if (e.target.closest?.('input, textarea, button') || e.repeat || celebrating) return;
         if (e.key === 'p' || e.key === 'P' || e.key === ' ') {
             e.preventDefault();
             paused = !paused;
@@ -176,7 +178,7 @@ function startGame() {
 
     /** Tap on the farm: chase off a threat, pick up an egg, poke a hen, or ask about a locked area. */
     function onTap(x, y, radius) {
-        if (paused) return;
+        if (frozen()) return;
         if (shooThreat(world, x, y, radius)) return;
         const egg = eggAt(world, x, y, radius);
         if (egg) {
@@ -333,19 +335,24 @@ function startGame() {
         ], 'worried', () => (world.vacuna?.phase === 'here' ? world.vacuna.wait / world.vacuna.waitFull : 0));
     }
 
-    /** David's goals: announce the next one, pay out a met one (not in the first seconds, while he tells about his trip). */
+    /**
+     * David's goals: announce the next one in his bubble; a met one gets a
+     * popup with confetti, the farm paused, and pays when it's collected.
+     * Not in the first seconds, while he tells about his trip.
+     */
     const goalsFrom = performance.now() + 15_000;
     function checkGoals() {
-        if (!state.seenIntro || performance.now() < goalsFrom) return;
+        if (celebrating || !state.seenIntro || performance.now() < goalsFrom) return;
         const result = stepGoals(state);
         if (!result) return;
-        const next = result.next ? TEXT.goalNew(result.next.text) : TEXT.goalsDone;
-        if (result.done) {
-            ui.say(`${TEXT.goalDone(result.done.text, formatPesos(result.done.reward))} ${next}`, 'surprised', 9000);
+        if (!result.done) return ui.say(TEXT.goalNew(result.next.text), 'happy', 7000);
+        celebrating = true;
+        ui.celebrate(result.done, result.next, () => {
+            celebrating = false;
+            collectGoal(state); // the farm stood still, so the goal is still met
             scene.float(`+${formatPesos(result.done.reward)}`, scene.centerX(), 60, 'gold');
-        } else {
-            ui.say(next, 'happy', 7000);
-        }
+            persist();
+        });
     }
 
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
@@ -373,7 +380,7 @@ function startGame() {
         // The ⏩ speed runs more simulation steps per real millisecond.
         const dt = Math.min(Math.max(0, now - last), 1000);
         last = now;
-        if (!paused) {
+        if (!frozen()) {
             farmTime += dt;
             acc += dt * state.speed;
             while (acc >= TICK_MS) {
@@ -382,9 +389,9 @@ function startGame() {
             }
         }
         handleEvents();
-        if (!paused) checkGoals();
+        if (!frozen()) checkGoals();
         scene.draw(farmTime, dt / 1000); // real dt: panning still works while paused
-        tips(paused ? 0 : dt / 1000);
+        tips(frozen() ? 0 : dt / 1000);
         ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused });
         requestAnimationFrame(frame);
     }
@@ -430,7 +437,7 @@ function startGame() {
         if (document.hidden) {
             hiddenAt = Date.now();
             persist();
-        } else if (hiddenAt && paused) {
+        } else if (hiddenAt && frozen()) {
             hiddenAt = 0; // paused stays paused: nothing happened while the tab was hidden
         } else if (hiddenAt) {
             const report = catchUp(state, (Date.now() - hiddenAt) / 1000);

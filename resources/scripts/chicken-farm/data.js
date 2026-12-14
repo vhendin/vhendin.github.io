@@ -486,7 +486,12 @@ export const TEXT = {
     eaten: (n) => `The chucha ate ${n} ${n === 1 ? 'egg' : 'eggs'}. And left the shells all over the yard. Cochina.`,
     // Back from a short absence (no vacation report) when something came by.
     goalNew: (text) => `Next goal, parce: ${text}.`,
-    goalDone: (text, pesos) => `¡Meta cumplida! ${text}. My abuela sends ${pesos} from her coffee tin.`,
+    goal: {
+        title: '¡Meta cumplida!',
+        reward: 'My abuela sends this from her coffee tin:',
+        next: (text) => `Next goal: ${text}.`,
+        collect: (pesos) => `¡Cobrar ${pesos}!`,
+    },
     goalsDone: 'That was the last goal I had, parce. Now we just get rich. Or richer.',
     vacuna: {
         here: (pesos) => `A man in sunglasses at the gate. "Buenas, patrón. Pa' la vacuna: ${pesos}. So nothing happens to the hens."`,

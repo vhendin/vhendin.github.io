@@ -1,6 +1,7 @@
 /*
  * The Egg Finca — David's goals: one at a time, in GOALS order. A goal is
- * announced when it comes up and pays its reward when it's met; one that's
+ * announced when it comes up; when it's met, David shows it and the reward is
+ * paid when the player collects it (collectGoal). One that's
  * already met when it comes up (an older save, or done early) is skipped
  * without a reward, so a farm is never showered with pesos at once.
  */
@@ -34,15 +35,19 @@ export function goalProgress(state, g) {
     return null;
 }
 
-/** Skip goals that are already met, without a reward. */
-function skipMet(state) {
-    while (GOALS[state.goal] && goalMet(state, GOALS[state.goal])) state.goal += 1;
+/** The first goal from index `i` on that isn't met yet (met ones are skipped, without a reward). */
+function firstOpen(state, i) {
+    while (GOALS[i] && goalMet(state, GOALS[i])) i += 1;
+    return i;
 }
 
+const skipMet = (state) => { state.goal = firstOpen(state, state.goal); };
+
 /**
- * Check the current goal. Returns what happened, for David to say:
- * { done, next } when a goal was met (its reward paid; `next` may be null
- * when none are left), { next } when a goal comes up, or null.
+ * Check the current goal. Returns what happened, for David to show:
+ * { done, next } when a goal is met (nothing paid yet: collectGoal pays it;
+ * `next` is the goal after it, or null when none are left), { next } when
+ * a goal comes up, or null. A met goal is returned again until it's collected.
  */
 export function stepGoals(state) {
     if (!state.goalOpen) {
@@ -54,10 +59,17 @@ export function stepGoals(state) {
     }
     const goal = currentGoal(state);
     if (!goal || !goalMet(state, goal)) return null;
+    return { done: goal, next: GOALS[firstOpen(state, state.goal + 1)] || null };
+}
+
+/** Pay the met current goal's reward and move on to the next open goal. Returns the next goal, or null. */
+export function collectGoal(state) {
+    const goal = currentGoal(state);
+    if (!goal || !goalMet(state, goal)) return null;
     state.pesos += goal.reward;
     state.goal += 1;
     skipMet(state);
     const next = currentGoal(state);
     state.goalOpen = !!next;
-    return { done: goal, next };
+    return next;
 }
