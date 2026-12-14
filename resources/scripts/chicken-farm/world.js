@@ -11,7 +11,7 @@ import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from 
 import {
     addToBasket, ageBasket, ageFlock, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
-import { stepThreats, syncPets } from './threats.js';
+import { facesBody, stepThreats, syncPets } from './threats.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
 
@@ -64,7 +64,7 @@ export function syncHens(world, fromHouse = false) {
             x: fromHouse ? 40 : rand(70, 180), // the house door is at x≈40
             y: fromHouse ? YARD.top + 2 : rand(YARD.top + 10, YARD.bottom),
             flip: false,
-            mode: 'idle', // idle | walk | toNest | sit (on a box nest / homeless) | inside (a coop)
+            mode: 'idle', // idle | walk | toNest | sit (on a box nest / homeless) | inside (a coop) | toFood | eat (a body, see threats.js)
             timer: rand(0.5, 2),
             layTimer: rand(1, HEN.layEvery * 1.4),
             tx: 0,
@@ -123,6 +123,15 @@ export function stepWorld(world, dt) {
     world.hens.forEach((hen, i) => {
         const nest = home[i];
 
+        // The body she was eating is gone: back to foraging.
+        if (hen.food && !world.corpses.includes(hen.food)) {
+            hen.food = null;
+            if (hen.mode === 'toFood' || hen.mode === 'eat') {
+                hen.mode = 'idle';
+                hen.timer = rand(...HEN.pause);
+            }
+        }
+
         // Laying clock: runs at the coop's speed, and not at all without a seat.
         // With no feed, hens scratch for bugs and lay slowly, so the farm can always recover.
         if (nest && (hen.mode === 'idle' || hen.mode === 'walk')) {
@@ -138,14 +147,17 @@ export function stepWorld(world, dt) {
             }
         }
 
-        if (hen.mode === 'walk' || hen.mode === 'toNest') {
+        if (hen.mode === 'walk' || hen.mode === 'toNest' || hen.mode === 'toFood') {
             const dx = hen.tx - hen.x;
             const dy = hen.ty - hen.y;
             const dist = Math.hypot(dx, dy);
             if (dist <= speed) {
                 hen.x = hen.tx;
                 hen.y = hen.ty;
-                if (hen.mode === 'toNest') {
+                if (hen.mode === 'toFood') {
+                    hen.mode = 'eat';
+                    hen.flip = facesBody(hen);
+                } else if (hen.mode === 'toNest') {
                     // Re-check: the coop may have been upgraded while she walked.
                     hen.mode = nest?.inside ? 'inside' : 'sit';
                     hen.timer = HEN.sitSeconds;
@@ -158,6 +170,8 @@ export function stepWorld(world, dt) {
                 hen.y += (dy / dist) * speed;
                 if (Math.abs(dx) > 0.5) hen.flip = dx < 0;
             }
+        } else if (hen.mode === 'eat') {
+            // Pecking at the body until it's gone (threats.js shrinks it and counts the feed).
         } else if (hen.mode === 'sit' || hen.mode === 'inside') {
             hen.timer -= dt;
             if (hen.timer <= 0) {

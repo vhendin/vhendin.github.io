@@ -269,7 +269,8 @@ docs/CHICKEN-FARM.md
 - [x] First countermeasures + memorials: shop section *Defensa* (from the first threat): Cerca de púas (40% of foxes), Cerca eléctrica (75%, needs púas), Firulais (60% of foxes, runs at it), Michi (60% of chuchas); a pet and a fence stack. Killed hens: body in blood for 6 s, a cross with a candle by the fence for 10 min, David sad (sad messages aren't cut short). First loss without defences: David's advice + highlight
 - [x] Defences re-priced after playtest (they were bought within minutes and the threats felt harmless): Michi 120k, púas 150k, Firulais 250k, electric fence 2M (≈ 10 min of income at 8 hens for the first pet); the "Buy a defence" goal moved to after 25 hens (40k)
 - [ ] More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)
-- [ ] La escopeta: shotgun button during a threat, one aimed shot with spread; can hit hens or the neighbour; corpses stay as hen food and shrink as they're eaten
+- [x] Bodies as hen food: a killed hen's body lies 30 s; once the yard is clear, up to 5 nearby hens flock round and peck at it; it shrinks (whole, ribs, bones) and counts as feed while they eat
+- [ ] La escopeta: shotgun button during a threat, one aimed shot with spread; can hit hens or the neighbour; shot bodies become hen food like killed hens
 
 ### Phase 4 — Flavour & polish
 - [x] ⏸ Pause button (and P / space): stops the simulation under a *Pausa* cover; shop and panning still work

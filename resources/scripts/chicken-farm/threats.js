@@ -10,8 +10,9 @@
  *   flee  – it runs back over the fence and is gone.
  *
  * Tapping it during warn or hunt chases it off. A fence that holds stops it
- * at the end of the warning. Killed hens leave a body for a few seconds and
- * a cross by the fence (state.memorials). The pets (Firulais, Michi) live by
+ * at the end of the warning. Killed hens leave a body and a cross by the
+ * fence (state.memorials). Once the yard is clear, the nearest hens come to
+ * peck at the body: it shrinks and counts as feed while they eat. The pets (Firulais, Michi) live by
  * the house and are runtime-only, like the hens.
  *
  * La vacuna runs on its own timer, next to the others: a man walks up the
@@ -27,6 +28,8 @@ export const FENCE_Y = YARD.top - 6;
 const BASKET_SPOT = { x: 58, y: YARD.top + 4 }; // the basket, by the house door
 const PET_HOMES = { dog: { x: 20, y: YARD.top + 14 }, cat: { x: 64, y: YARD.top + 1 } };
 const PET_SPEED = 70; // px per game second
+// Where the eaters stand around a body, facing it: either side, in front, and one behind.
+const EAT_SPOTS = [{ dx: -13, dy: 0 }, { dx: 13, dy: 0 }, { dx: -9, dy: 4 }, { dx: 10, dy: 4 }, { dx: 6, dy: -5 }];
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const KINDS = { fox: FOX, chucha: CHUCHA };
@@ -49,7 +52,7 @@ export function syncPets(world) {
 export function stepThreats(world, dt, real) {
     const { state } = world;
     ageMemorials(state, dt);
-    world.corpses = (world.corpses || []).filter((c) => (c.time -= dt) > 0);
+    stepCorpses(world, dt);
     stepPets(world, dt);
     stepVacuna(world, dt, real);
     if (!world.threat) {
@@ -64,6 +67,40 @@ export function stepThreats(world, dt, real) {
         world.events.push({ type: 'threatGone', kind: t.kind, killed: t.killed, eaten: t.eaten, stopped: t.stopped });
     }
 }
+
+/**
+ * Bodies shrink over THREATS.corpse game seconds. While nothing is hunting in
+ * the yard, up to THREATS.eaters of the nearest free hens walk over (hen modes
+ * toFood → eat, in world.js), and each one pecking adds her share of
+ * THREATS.corpseFeed to the feed.
+ */
+function stepCorpses(world, dt) {
+    const { state } = world;
+    world.corpses = (world.corpses || []).filter((c) => (c.time -= dt) > 0);
+    const clear = !world.threat || world.threat.phase === 'warn';
+    for (const c of world.corpses) {
+        const eaters = world.hens.filter((h) => h.food === c);
+        const pecking = eaters.filter((h) => h.mode === 'eat').length;
+        state.feed += (pecking * THREATS.corpseFeed * dt) / (THREATS.corpse * THREATS.eaters);
+        if (!clear) continue;
+        const free = world.hens.filter((h) => !h.food && (h.mode === 'idle' || h.mode === 'walk') && Math.hypot(h.x - c.x, h.y - c.y) < THREATS.eatReach);
+        free.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
+        const taken = new Set(eaters.map((h) => h.spot));
+        for (const hen of free) {
+            const spot = EAT_SPOTS.slice(0, THREATS.eaters).findIndex((_, i) => !taken.has(i));
+            if (spot < 0) break;
+            taken.add(spot);
+            hen.food = c;
+            hen.spot = spot;
+            hen.mode = 'toFood';
+            hen.tx = c.x + EAT_SPOTS[spot].dx;
+            hen.ty = Math.max(YARD.top, Math.min(YARD.bottom, c.y + EAT_SPOTS[spot].dy));
+        }
+    }
+}
+
+/** Which way an eater faces: towards the body, from her spot. */
+export const facesBody = (hen) => EAT_SPOTS[hen.spot].dx > 0;
 
 /** Something comes to the fence: the fox near a hen, the chucha near the eggs. */
 function spawn(world) {

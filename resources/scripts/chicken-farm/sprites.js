@@ -719,6 +719,28 @@ const henDead = [
     '.nLLLLLLLLLLLLL.',
 ];
 
+/** Half eaten: the middle pecked open down to the ribs. */
+const henDeadHalf = [
+    '.....Y...Y......',
+    '.....Y...Y......',
+    '....YY..YY......',
+    '..LLL.c.c...rr..',
+    '.LLnRcRcRcRLLLr.',
+    'nLLRRRRRRRRLkkLy',
+    '.nLLLRRRRRLLLLL.',
+];
+
+/** Picked clean: ribs, a skull, the feet and a few feathers. */
+const henDeadBones = [
+    '................',
+    '.....Y...Y......',
+    '....YY..YY......',
+    '...c.c.c.c...cc.',
+    '..cccccccccc.ckc',
+    '.L..c.c.c.c..cc.',
+    '..........L.....',
+];
+
 /** Blood and loose feathers under a body (20×5, no outline). */
 const blood = [
     'L.......R......e....',
@@ -778,7 +800,7 @@ export const SPRITES = {
     chucha: { outline: true, frames: { idle: chucha(), run: chucha({ run: true }) } },
     dog: { outline: true, frames: { idle: dog(), run: dog({ run: true }) } },
     cat: { outline: true, frames: { idle: cat(), run: cat({ run: true }) } },
-    henDead: { outline: true, frames: { idle: henDead } },
+    henDead: { outline: true, frames: { idle: henDead, half: henDeadHalf, bones: henDeadBones } },
     vacuna: { outline: true, frames: { idle: vacunaMan, walk: vacunaWalk } },
     blood: { outline: false, frames: { idle: blood } },
     cross: { outline: true, frames: { a: cross('oO'), b: cross('.y') } },

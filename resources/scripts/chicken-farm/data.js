@@ -288,7 +288,10 @@ export const THREATS = {
     minEvery: 60,
     warn: 5,
     memorial: 600,
-    corpse: 6, // game seconds a body lies in the yard
+    corpse: 30, // game seconds a body lies in the yard, shrinking as it's eaten
+    corpseFeed: 10, // raciones a body is worth, if a full flock of eaters is at it the whole time
+    eaters: 5, // hens that come to peck at a body, once the yard is clear
+    eatReach: 100, // px: hens farther away than this don't come over
     offlineHens: 3,
 };
 

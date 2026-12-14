@@ -9,7 +9,7 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, COOP_LEVELS, EGG, YARD } from './data.js';
+import { AREA_W, AREAS, COOP_LEVELS, EGG, THREATS, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
 import { coopSlots, hasArea, housing, oldHens, trayCap } from './state.js';
@@ -235,7 +235,8 @@ export function createScene(host, sprites, world, { onTap }) {
             if (hen.mode === 'inside' || hen.x < cam - 16 || hen.x > cam + viewW + 16) return;
             let frame = hen.mode === 'sit' ? 'sit' : frameAt(ANIM.hen, time, hen.anim);
             let bob = 0;
-            if (hen.mode === 'walk' || hen.mode === 'toNest') {
+            if (hen.mode === 'eat') frame = Math.floor(time / 170 + hen.anim) % 2 ? 'peck' : 'idle';
+            if (hen.mode === 'walk' || hen.mode === 'toNest' || hen.mode === 'toFood') {
                 frame = 'idle';
                 bob = Math.floor(time / 140 + hen.anim) % 2;
             }
@@ -291,8 +292,11 @@ export function createScene(host, sprites, world, { onTap }) {
             if (visible(m.x)) things.push([YARD.top - 1, sprites.cross[Math.floor(time / 300 + i) % 2 ? 'a' : 'b'], m.x, YARD.top - 1, false]);
         });
         for (const c of world.corpses) {
+            // Eaten in three steps: whole, half, bones.
+            const left = c.time / THREATS.corpse;
+            const frame = left > 2 / 3 ? 'idle' : left > 1 / 3 ? 'half' : 'bones';
             things.push([c.y - 0.3, sprites.blood.idle, c.x, c.y + 1, c.flip]);
-            things.push([c.y - 0.2, sprites.henDead.idle, c.x, c.y, c.flip]);
+            things.push([c.y - 0.2, sprites.henDead[frame], c.x, c.y, c.flip]);
         }
         for (const pet of world.pets) {
             const frame = pet.mode === 'run' && Math.floor(time / 120) % 2 ? 'run' : 'idle';
