@@ -271,6 +271,7 @@ docs/CHICKEN-FARM.md
 - [ ] La escopeta: shotgun button during a threat, one aimed shot with spread; can hit hens or the neighbour; corpses stay as hen food and shrink as they're eaten
 
 ### Phase 4 — Flavour & polish
+- [x] ⏸ Pause button (and P / space): stops the simulation under a *Pausa* cover; shop and panning still work
 - [ ] Vacation report you can't miss: today David tells it in a normal speech bubble, which is easy to overlook. Make it more prominent (e.g. a card/modal over the farm) and pause the game while it's open; play resumes when it's dismissed. Do this first after Phase 3, so it can also report threats that happened while away
 - [ ] Dialogue/notification texts, slang, jokes
 - [ ] Boosts (tinto, vallenato, aguardiente)

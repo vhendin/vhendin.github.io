@@ -351,7 +351,19 @@ export function createUI(root, state, sprites, actions) {
     speedBtn.type = 'button';
     speedBtn.setAttribute('aria-label', 'Game speed');
     speedBtn.addEventListener('click', actions.cycleSpeed);
-    sceneHost.append(speedBtn);
+    // Pause: the farm freezes (no laying, no visitors, no threats, no timers) until resumed.
+    const pauseBtn = el('button', 'pause');
+    pauseBtn.type = 'button';
+    pauseBtn.addEventListener('click', actions.togglePause);
+    const timeBtns = el('div', 'time-btns');
+    timeBtns.append(pauseBtn, speedBtn);
+    // While paused a cover lies over the farm; tap it to play on.
+    const pauseCover = el('button', 'pause-cover');
+    pauseCover.type = 'button';
+    pauseCover.hidden = true;
+    pauseCover.append(el('span', 'pause-title', '⏸ Pausa'), el('span', 'pause-hint', 'Tap to continue'));
+    pauseCover.addEventListener('click', actions.togglePause);
+    sceneHost.append(pauseCover, timeBtns);
 
     let message = null; // { mood, until }
     let baseMood = 'happy';
@@ -396,7 +408,7 @@ export function createUI(root, state, sprites, actions) {
 
     /* ---------- per-frame refresh (cheap: only touches changed text) ---------- */
 
-    function update(time, { worried }) {
+    function update(time, { worried, paused }) {
         baseMood = worried ? 'worried' : 'happy';
         animateFace(time);
         setText(pesos, `$${formatShort(state.pesos)}`);
@@ -415,6 +427,10 @@ export function createUI(root, state, sprites, actions) {
         setText(rate, `${eggsPerSecond(state).toFixed(2).replace('.', ',')} eggs/s`);
         updateSell();
         updatePickups();
+        setText(pauseBtn, paused ? '▶' : '⏸');
+        pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+        pauseBtn.classList.toggle('on', !!paused);
+        pauseCover.hidden = !paused;
         setText(speedBtn, `⏩ ×${state.speed}`);
         speedBtn.classList.toggle('fast', state.speed > 1);
         for (const row of items) row.update();

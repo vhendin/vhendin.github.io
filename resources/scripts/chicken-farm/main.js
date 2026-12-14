@@ -49,6 +49,15 @@ function startGame() {
     let resetting = false;
 
     // Warnings fire once, then stay quiet until the problem is fixed.
+    let paused = false; // ⏸: the simulation stops (not saved: a reload plays on)
+    // P (or the space bar, outside a button) pauses and resumes.
+    window.addEventListener('keydown', (e) => {
+        if (e.target.closest?.('input, textarea, button') || e.repeat) return;
+        if (e.key === 'p' || e.key === 'P' || e.key === ' ') {
+            e.preventDefault();
+            paused = !paused;
+        }
+    });
     const warned = { trayFull: false, hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -74,6 +83,9 @@ function startGame() {
         },
         buyPerk(id) {
             if (S.buyPerk(state, id)) ui.say(TEXT.perk[id]);
+        },
+        togglePause() {
+            paused = !paused;
         },
         cycleSpeed() {
             if (S.cycleSpeed(state) > 1 && !warned.speedUp) {
@@ -164,6 +176,7 @@ function startGame() {
 
     /** Tap on the farm: chase off a threat, pick up an egg, poke a hen, or ask about a locked area. */
     function onTap(x, y, radius) {
+        if (paused) return;
         if (shooThreat(world, x, y, radius)) return;
         const egg = eggAt(world, x, y, radius);
         if (egg) {
@@ -353,21 +366,26 @@ function startGame() {
 
     let last = performance.now();
     let acc = 0;
+    // The farm's own clock for animation: it stands still while paused, so hens freeze mid-step.
+    let farmTime = last;
     function frame(now) {
         // Cap the frame time: a hidden tab is caught up by offline.js instead, on return.
         // The ⏩ speed runs more simulation steps per real millisecond.
         const dt = Math.min(Math.max(0, now - last), 1000);
         last = now;
-        acc += dt * state.speed;
-        while (acc >= TICK_MS) {
-            stepWorld(world, TICK_MS / 1000);
-            acc -= TICK_MS;
+        if (!paused) {
+            farmTime += dt;
+            acc += dt * state.speed;
+            while (acc >= TICK_MS) {
+                stepWorld(world, TICK_MS / 1000);
+                acc -= TICK_MS;
+            }
         }
         handleEvents();
-        checkGoals();
-        scene.draw(now, dt / 1000);
-        tips(dt / 1000);
-        ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap });
+        if (!paused) checkGoals();
+        scene.draw(farmTime, dt / 1000); // real dt: panning still works while paused
+        tips(paused ? 0 : dt / 1000);
+        ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused });
         requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -412,6 +430,8 @@ function startGame() {
         if (document.hidden) {
             hiddenAt = Date.now();
             persist();
+        } else if (hiddenAt && paused) {
+            hiddenAt = 0; // paused stays paused: nothing happened while the tab was hidden
         } else if (hiddenAt) {
             const report = catchUp(state, (Date.now() - hiddenAt) / 1000);
             // Hens the fox took while away: their entities go too (from the youngest end, like offline.js).
