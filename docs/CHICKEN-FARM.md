@@ -86,6 +86,25 @@ npx http-serve -p 3002 -c-1
 
 Planned later: `audio.js` (see the plan, section 6).
 
+## Tuning with the sim
+
+`tools/egg-finca-sim.mjs` plays the game headless in Node (no browser, no server): it imports the real `data.js`, `state.js`, `world.js`, `threats.js`, `goals.js` and `offline.js` and runs them in the game's own 50 ms steps, so a balance change shows up exactly as the game would play it. 40 two-hour runs take a few seconds (one worker thread per run).
+
+```sh
+node tools/egg-finca-sim.mjs                          # both profiles, 20 seeds, 2 h
+node tools/egg-finca-sim.mjs --profile attentive --seeds 5 --minutes 60
+node tools/egg-finca-sim.mjs --set HEN.layEvery=12 --set CHANNELS.2.price=1500
+node tools/egg-finca-sim.mjs --seeds 1 --log          # one run, every purchase and threat
+```
+
+- **The player** is a script: it taps eggs (1,5 a second, the oldest first, and empties a roll-out tray once it has 10), sells to the neighbour when she arrives, taps a share of the threats, answers la vacuna and collects goals at once. It buys towards **David's current goal**; while that's more than 90 s of income away, it spends on fillers costing at most a quarter of the goal: fixes when something goes wrong (the feed order, a bigger basket when it's full, a primo when eggs go bad, helper perks, roll-out nests), else the best laying buy per peso (a hen, seats, or a laying add-on). Feed money is kept aside first.
+- **Profiles** (`PROFILES` at the top of the script): *Attentive* plays the whole time; *Check-in idler* plays 5 minutes, then is away 20 (the real `catchUp`, vacation included), and again.
+- **`--set PATH=VALUE`** changes any number in `data.js` for that run (`HEN.layEvery`, `COOP_LEVELS.3.cost`, `GOALS.0.reward`…), so a change can be tried before it's made. A path that doesn't exist is an error.
+- **The report** (game minutes, median and 10th–90th percentile over the seeds): when each goal was met and the first threat came; hens, eggs/s, income per minute and cash every 10 minutes; eggs gone bad or eaten, time hungry, threat losses (killed hens at their replacement price, eaten eggs at 600) as a share of income before and after the first defence, la vacuna, fines, goal rewards and (idler) away vs live income; the farm at the end.
+- **Targets** (`TARGETS` at the top, from the plan's section 5) are checked against the medians and marked ✓ / ✗; a share with nothing to measure yet is shown as *no data*.
+
+It measures pacing, not fun: the bot doesn't get bored, misread the shop or play at ×4. Phone playtests still decide how it feels.
+
 ## Numbers
 
 Money is Colombian pesos (COP; Colombians also write `$`, so on wider screens the top bar adds a small "COP" label). Prices are roughly realistic: an egg sells for 600 pesos (≈ 15 US cents), about what a Colombian egg costs. Pesos use Colombian formatting and the Spanish long scale: `12.500`, `2,5 millones`, `1,5 mil millones`, `1 billón` (10¹²). The top bar has no room for that on a phone, so it uses a short form from a million up: `12,3 M`, `1,23 mil M`, `B` for billones (`formatShort`; below a million the full number, `999.999`, is as short as any abbreviation); totals ("/2.000") are printed small after the value, and with truly huge numbers the bar wraps to a second row rather than overflow. The page can't be zoomed (no pinch, no double-tap zoom): `touch-action: pan-x pan-y`, `user-scalable=no`, and iOS Safari's gesture events are cancelled.

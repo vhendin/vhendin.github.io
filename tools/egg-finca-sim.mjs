@@ -1,0 +1,657 @@
+#!/usr/bin/env node
+/*
+ * The Egg Finca — headless pacing simulator.
+ *
+ * Runs the real game modules (data, state, world, threats, goals, offline)
+ * without a browser, in the game's own 50 ms steps, with a scripted player:
+ * it taps eggs at a set rate, sells to the neighbour, chases off threats,
+ * answers la vacuna and buys towards David's current goal. Every profile runs
+ * over several seeds (in parallel) and the report shows milestone times,
+ * income over time, losses, and the targets that were missed.
+ *
+ *   node tools/egg-finca-sim.mjs                      # both profiles, 20 seeds, 2 h
+ *   node tools/egg-finca-sim.mjs --profile attentive --seeds 5 --minutes 60
+ *   node tools/egg-finca-sim.mjs --set HEN.layEvery=12 --set CHANNELS.2.price=1500
+ *   node tools/egg-finca-sim.mjs --seeds 1 --log      # one run, with every purchase
+ *
+ * Times are game time. See docs/CHICKEN-FARM.md ("Tuning with the sim").
+ */
+
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+
+const GAME = '../resources/scripts/chicken-farm/';
+
+/* ---------- player profiles ---------- */
+
+/**
+ * `taps`: eggs picked by hand per real second while there are eggs.
+ * `react`: real seconds before the player acts on something (a threat, the neighbour, la vacuna).
+ * `shoo`: share of threats the player notices and taps in time.
+ * `vacuna`: 'pay' or 'refuse'.
+ * `speed`: game speed (1, 2 or 4).
+ * `session`/`away`: minutes on the farm, then minutes away (offline catch-up), repeated. 0 = always there.
+ */
+const PROFILES = {
+    attentive: { name: 'Attentive', taps: 1.5, react: 2, shoo: 0.8, vacuna: 'pay', speed: 1, session: 0, away: 0 },
+    idler: { name: 'Check-in idler', taps: 1.5, react: 3, shoo: 0.6, vacuna: 'pay', speed: 1, session: 5, away: 20 },
+};
+
+/* ---------- targets (from CHICKEN_FARM_PLAN.md, section 5) ---------- */
+
+/**
+ * Checked against the median over all seeds. `metric` names a value in the
+ * summary (minutes for milestones, shares as 0–1); `min`/`max` bound it.
+ * `profiles` limits a target to some profiles.
+ */
+const TARGETS = [
+    { label: 'First automation (sobrino) ~5 min', metric: 'goal:Hire the sobrino', min: 3, max: 7 },
+    { label: 'First threat ~8 min', metric: 'firstThreat', min: 6, max: 10, profiles: ['attentive'] },
+    { label: 'Tier 3 (Recogetrón 3000) ~45 min', metric: 'goal:Buy the Recogetrón 3000', min: 35, max: 55, profiles: ['attentive'] },
+    { label: 'Threat losses unprotected ≤ 15% of income', metric: 'lossOpen', max: 0.15 },
+    { label: 'Threat losses protected ~2% of income', metric: 'lossGuarded', max: 0.04 },
+    { label: 'Away pays about half of being there', metric: 'awayRatio', min: 0.4, max: 0.65, profiles: ['idler'] },
+];
+
+/* ---------- command line ---------- */
+
+function parseArgs(argv) {
+    const opts = { profiles: Object.keys(PROFILES), seeds: 20, minutes: 120, seed: 1, set: [], log: false };
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        const next = () => argv[++i];
+        if (arg === '--profile') opts.profiles = next() === 'all' ? Object.keys(PROFILES) : argv[i].split(',');
+        else if (arg === '--seeds') opts.seeds = Number(next());
+        else if (arg === '--minutes') opts.minutes = Number(next());
+        else if (arg === '--seed') opts.seed = Number(next());
+        else if (arg === '--set') opts.set.push(next());
+        else if (arg === '--log') opts.log = true;
+        else if (arg === '--help' || arg === '-h') {
+            console.log('Usage: node tools/egg-finca-sim.mjs [--profile attentive,idler|all] [--seeds 20] [--minutes 120] [--seed 1] [--set PATH=VALUE]... [--log]');
+            process.exit(0);
+        } else throw new Error(`Unknown option ${arg}`);
+    }
+    for (const p of opts.profiles) if (!PROFILES[p]) throw new Error(`Unknown profile ${p} (have: ${Object.keys(PROFILES).join(', ')})`);
+    return opts;
+}
+
+/* ---------- one run (inside a worker thread) ---------- */
+
+/** Small seeded PRNG (mulberry32), so a seed always plays the same game. */
+function seeded(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6d2b79f5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+/** Apply `--set A.b.0.c=value` to the live data.js objects (numbers, booleans and JSON are parsed). */
+function applySets(D, sets) {
+    for (const s of sets) {
+        const eq = s.indexOf('=');
+        if (eq < 0) throw new Error(`--set needs PATH=VALUE, got ${s}`);
+        const path = s.slice(0, eq).split('.');
+        let value = s.slice(eq + 1);
+        try { value = JSON.parse(value); } catch { /* a plain string */ }
+        let obj = D[path[0]];
+        if (obj === undefined || typeof obj !== 'object') throw new Error(`--set: data.js has no object ${path[0]}`);
+        for (const key of path.slice(1, -1)) {
+            obj = obj[key];
+            if (obj === undefined) throw new Error(`--set: no ${s.slice(0, eq)}`);
+        }
+        const last = path[path.length - 1];
+        if (path.length > 1 && !(last in obj)) throw new Error(`--set: no ${s.slice(0, eq)}`);
+        obj[last] = value;
+    }
+}
+
+async function runOne({ profile: profileId, seed, minutes, set, log }) {
+    Math.random = seeded(seed * 7919 + profileId.length);
+    const D = await import(`${GAME}data.js`);
+    applySets(D, set);
+    const S = await import(`${GAME}state.js`);
+    const W = await import(`${GAME}world.js`);
+    const T = await import(`${GAME}threats.js`);
+    const G = await import(`${GAME}goals.js`);
+    const O = await import(`${GAME}offline.js`);
+
+    const P = PROFILES[profileId];
+    const state = S.createState();
+    state.seenIntro = true;
+    state.speed = P.speed;
+    let world = W.createWorld(state);
+
+    const dt = D.TICK_MS / 1000;
+    const end = minutes * 60;
+    let t = 0;
+    const lines = [];
+    const note = (text) => { if (log) lines.push(`${clock(t)}  ${text}`); };
+
+    // What we measure.
+    const m = {
+        goals: {}, // goal text → game minute it was first met
+        firstThreat: null,
+        firstDefence: null,
+        groundSpoiled: 0,
+        offlineSpoiled: 0,
+        fines: 0,
+        rewards: 0,
+        threats: 0,
+        shooed: 0,
+        stoppedByDefence: 0,
+        // Fox kills and chucha eggs in pesos (hens at their replacement price), split by "any defence bought yet".
+        loss: { open: 0, guarded: 0 },
+        earnedOpen: 0, // income while no defence was bought (from the first threat on)
+        earnedGuarded: 0,
+        vacunaPaid: 0,
+        vacunaRefused: 0,
+        hensTaken: 0,
+        hungry: 0, // game seconds with no feed
+        live: { seconds: 0, earned: 0 },
+        away: { seconds: 0, net: 0, earned: 0, spent: 0 },
+        samples: [], // every 10 game minutes
+        buys: {},
+    };
+
+    // The player's pending reactions: { at: game time, run }.
+    let todo = [];
+    const later = (realSeconds, run) => todo.push({ at: t + realSeconds * P.speed, run });
+    let tapBudget = 0;
+    let earnedMark = { t: 0, earned: 0 };
+    let incomeRate = 0; // pesos per game second, over the last couple of minutes
+    let lastFull = -Infinity; // when the basket was last (nearly) full
+    let lastSpoil = -Infinity; // when a yard egg last went bad
+
+    const buy = (label, ok) => {
+        if (!ok) return false;
+        m.buys[label] = (m.buys[label] || 0) + 1;
+        note(`buy ${label}  (left ${Math.round(state.pesos).toLocaleString('es-CO')})`);
+        return true;
+    };
+
+    /* --- what the player can buy: { label, cost, run } or null --- */
+
+    const seatsFree = () => S.totalCapacity(state) - state.hens;
+    /** A new hen walks out of the house, as in main.js. */
+    const buyHen = () => { if (!S.buyHen(state)) return false; W.syncHens(world, true); return true; };
+
+    /** The cheapest way to more seats: a new box nest or an upgrade, by price per seat. */
+    function seatOption() {
+        const options = [];
+        if (S.coopRoom(state) > 0) options.push({ label: 'coop', cost: S.coopCost(state), seats: D.COOP_LEVELS[0].cap, run: () => S.buyCoop(state) });
+        state.coops.forEach((coop, i) => {
+            if (S.upgradeBlock(state, i)) return;
+            const seats = D.COOP_LEVELS[coop.level + 1].cap - D.COOP_LEVELS[coop.level].cap;
+            options.push({ label: `upgrade→${D.COOP_LEVELS[coop.level + 1].name}`, cost: S.upgradeCost(state, i), seats, run: () => S.upgradeCoop(state, i) });
+        });
+        if (!options.length) {
+            const area = S.nextArea(state);
+            return area ? { label: `area ${area.name}`, cost: area.cost, run: () => S.buyArea(state) } : null;
+        }
+        return options.sort((a, b) => a.cost / a.seats - b.cost / b.seats)[0];
+    }
+
+    const henOption = () => (seatsFree() > 0 ? { label: 'hen', cost: S.henCost(state), run: buyHen } : seatOption());
+    const areaOption = () => {
+        const area = S.nextArea(state);
+        return area ? { label: `area ${area.name}`, cost: area.cost, run: () => S.buyArea(state) } : null;
+    };
+
+    /** A coop at level `n`: upgrade the closest one that can get there, else a new coop (or area) to upgrade. */
+    function coopLevelOption(n) {
+        const can = state.coops.map((c, i) => ({ c, i })).filter(({ c, i }) => c.level < n && !S.upgradeBlock(state, i));
+        if (can.length) {
+            const { c, i } = can.sort((a, b) => b.c.level - a.c.level)[0];
+            return { label: `upgrade→${D.COOP_LEVELS[c.level + 1].name}`, cost: S.upgradeCost(state, i), run: () => S.upgradeCoop(state, i) };
+        }
+        if (S.coopRoom(state) > 0) return { label: 'coop', cost: S.coopCost(state), run: () => S.buyCoop(state) };
+        return areaOption();
+    }
+
+    function workerOption(id) {
+        const block = S.workerBlock(state, id);
+        if (block === 'hired') return null;
+        const def = S.workerDef(id);
+        if (block && def.needsArea && !S.hasArea(state, def.needsArea)) return areaOption();
+        if (block && def.needsWorker) return workerOption(def.needsWorker);
+        return { label: id, cost: S.workerCost(state, id), run: () => { if (!S.hireWorker(state, id)) return false; W.syncWorkers(world); return true; } };
+    }
+
+    function channelOption(id) {
+        if (state.channels[id]) return null;
+        const def = S.channelDef(id);
+        if (def.needsArea && !S.hasArea(state, def.needsArea)) return areaOption();
+        if (def.needsBasket && state.basket < def.needsBasket) return basketOption();
+        return { label: `channel ${id}`, cost: def.cost, run: () => S.buyChannel(state, id) };
+    }
+
+    function basketOption() {
+        const next = S.nextBasket(state);
+        return next ? { label: `basket ${next.name}`, cost: next.cost, run: () => S.buyBasket(state) } : null;
+    }
+
+    function addonOption(id, minLevel = 0) {
+        const addon = S.addonDef(id);
+        const coops = state.coops.map((c, i) => ({ c, i })).filter(({ c }) => !c.addons.includes(id) && c.level >= Math.max(minLevel, addon.minLevel || 0));
+        if (!coops.length) return null;
+        const { c, i } = coops.sort((a, b) => b.c.level - a.c.level)[0];
+        return { label: `addon ${id}`, cost: S.addonCost(c, addon), run: () => S.buyAddon(state, i, id) };
+    }
+
+    function defenceOption() {
+        const open = D.DEFENCES.filter((d) => !S.defenceBlock(state, d));
+        if (!open.length) return null;
+        const def = open.sort((a, b) => a.cost - b.cost)[0];
+        return { label: `defence ${def.id}`, cost: def.cost, run: () => { if (!S.buyDefence(state, def.id)) return false; T.syncPets(world); return true; } };
+    }
+
+    /** The purchase that moves David's current goal forward (null: nothing to buy, e.g. "sell 50 eggs"). */
+    function goalOption(goal) {
+        switch (goal.kind) {
+            case 'hens': return henOption();
+            case 'coop': return coopLevelOption(goal.n);
+            case 'worker': return workerOption(goal.id);
+            case 'channel': return channelOption(goal.id);
+            case 'area': return areaOption();
+            case 'addon': return addonOption(goal.id) || coopLevelOption(S.addonDef(goal.id).minLevel || 0);
+            case 'defence': return defenceOption();
+            case 'belt': return S.hasArea(state, D.BELT.needsArea) ? { label: 'belt', cost: D.BELT.cost, run: () => S.buyBelt(state) } : areaOption();
+            case 'basket': return basketOption();
+            default: return null;
+        }
+    }
+
+    /**
+     * The best buy for laying, by extra eggs/s per peso: a hen (if a seat is
+     * free), more seats (counting the hens to fill them), or a laying add-on
+     * for a coop that has hens in it.
+     */
+    function productionOption() {
+        const base = S.henRate(1);
+        const options = [];
+        const hen = S.henCost(state);
+        if (seatsFree() > 0) options.push({ label: 'hen', cost: hen, value: base / hen, run: buyHen });
+        else {
+            const seat = seatOption();
+            if (seat) options.push({ ...seat, value: seat.seats ? base / (seat.cost / seat.seats + hen) : 0 });
+        }
+        const homes = S.housing(state);
+        state.coops.forEach((coop, i) => {
+            const housed = homes.filter((h) => h === i).length;
+            for (const addon of D.ADDONS) {
+                if (!addon.rest || coop.addons.includes(addon.id) || coop.level < (addon.minLevel || 0)) continue;
+                const cost = S.addonCost(coop, addon);
+                options.push({ label: `addon ${addon.id}`, cost, value: (addon.rest * housed * base) / cost, run: () => S.buyAddon(state, i, addon.id) });
+            }
+        });
+        return options.sort((a, b) => b.value - a.value)[0] || null;
+    }
+
+    /** Things a player buys between goals: fixes for what's going wrong (bought when affordable), then the best laying buy. */
+    function fillers() {
+        const list = [];
+        if (!state.feedOrder && state.hens >= 12) list.push({ label: 'feed order', cost: D.FEED_ORDER.cost, run: () => S.buyFeedOrder(state) });
+        if (t - lastFull < 60) list.push(basketOption());
+        if (state.workers.includes('sobrino') && t - lastSpoil < 60) list.push(workerOption('primo'));
+        for (const perk of D.PERKS) {
+            if (!S.hasPerk(state, perk.id) && state.workers.includes(perk.worker)) list.push({ label: `perk ${perk.id}`, cost: perk.cost, run: () => S.buyPerk(state, perk.id) });
+        }
+        if (state.workers.length || state.belt) list.push(addonOption('rollout'));
+        return list.filter(Boolean);
+    }
+
+    /** Feed for the next few minutes: kept aside before anything else is bought. */
+    const feedReserve = () => (state.feedOrder?.on ? S.deliveryCost(state) : state.feed < S.feedPerSecond(state) * 120 ? D.SHOP.feed.cost : 0);
+
+    /**
+     * Spend: feed first; then the goal if it's affordable. While the goal is
+     * far off (more than `SAVE_FOR` seconds of income), fillers costing at
+     * most `FILLER_SHARE` of the goal's price keep the farm growing: a fix
+     * that's affordable, else the best laying buy (saved for if need be).
+     */
+    const SAVE_FOR = 90;
+    const FILLER_SHARE = 0.25;
+    function shop() {
+        if (state.feed < S.feedPerSecond(state) * 60 && !state.feedOrder?.on && state.pesos >= D.SHOP.feed.cost) buy('feed', S.buyFeed(state));
+        for (let k = 0; k < 20; k++) {
+            const cash = state.pesos - feedReserve();
+            const goal = G.currentGoal(state);
+            const g = goal && !G.goalMet(state, goal) ? goalOption(goal) : null;
+            if (g && cash >= g.cost) {
+                if (buy(g.label, g.run())) continue;
+                break;
+            }
+            const far = !g || (g.cost - cash) / Math.max(incomeRate, 1) > SAVE_FOR;
+            if (!far) break;
+            const cap = g ? g.cost * FILLER_SHARE : Infinity;
+            const fix = fillers().find((o) => o.cost <= cap && o.cost <= cash);
+            if (fix) {
+                if (buy(fix.label, fix.run())) continue;
+                break;
+            }
+            const p = productionOption();
+            if (!p || p.cost > cap || p.cost > cash || !buy(p.label, p.run())) break;
+        }
+    }
+
+    /* --- the player's hands --- */
+
+    function tap() {
+        // Empty a roll-out tray (one tap) when one has filled up a bit, else pick the oldest yard egg.
+        const i = state.coops.findIndex((c) => (c.tray || 0) >= 10);
+        if (i >= 0 && S.emptyTray(state, i)) return;
+        let oldest = null;
+        for (const egg of state.groundEggs) if (!oldest || egg.age > oldest.age) oldest = egg;
+        if (oldest) W.collectEgg(world, oldest);
+    }
+
+    function handleEvents() {
+        for (const e of world.events) {
+            if (e.type === 'spoiled') {
+                m.groundSpoiled += 1;
+                lastSpoil = t;
+            } else if (e.type === 'buyerHere') {
+                later(P.react, () => { if (state.buyer.phase === 'here') S.sellToBuyer(state); });
+            } else if (e.type === 'channelSold') {
+                m.fines += e.fine || 0;
+            } else if (e.type === 'threatWarn') {
+                m.threats += 1;
+                if (m.firstThreat === null) m.firstThreat = t / 60;
+                note(`threat: ${e.kind}`);
+                if (Math.random() < P.shoo) {
+                    later(P.react * (0.5 + Math.random()), () => {
+                        const th = world.threat;
+                        if (th && th.phase !== 'flee' && T.shooThreat(world, th.x, th.y - 2, 10)) m.shooed += 1;
+                    });
+                }
+            } else if (e.type === 'threatStopped' && e.by !== 'tap') {
+                m.stoppedByDefence += 1;
+            } else if (e.type === 'henKilled') {
+                addLoss(S.henCost(state));
+            } else if (e.type === 'eggEaten') {
+                addLoss(e.count * D.EGG.price);
+            } else if (e.type === 'vacunaHere') {
+                later(P.react, () => {
+                    const paid = T.answerVacuna(world, P.vacuna === 'pay');
+                    if (paid === null) return;
+                    if (paid) m.vacunaPaid += paid;
+                    else m.vacunaRefused += 1;
+                    note(`vacuna: ${paid ? `paid ${paid}` : 'refused'}`);
+                });
+            } else if (e.type === 'hensTaken') {
+                m.hensTaken += e.spots.length;
+            }
+        }
+        world.events.length = 0;
+    }
+
+    function addLoss(pesos) {
+        if (state.defences.length) m.loss.guarded += pesos;
+        else m.loss.open += pesos;
+    }
+
+    function checkGoals() {
+        for (const g of D.GOALS) if (!(g.text in m.goals) && G.goalMet(state, g)) m.goals[g.text] = t / 60;
+        const r = G.stepGoals(state);
+        if (r?.done) {
+            m.rewards += r.done.reward;
+            G.collectGoal(state);
+            note(`goal done: ${r.done.text}`);
+        }
+    }
+
+    function sample() {
+        m.samples.push({ min: Math.round(t / 60), hens: state.hens, pesos: Math.round(state.pesos), earned: state.stats.earned, eps: S.eggsPerSecond(state) });
+    }
+
+    /** Time away (the idler): the real offline catch-up, then the farm is rebuilt as on return. */
+    function goAway(seconds) {
+        const rottedBefore = state.stats.rotted;
+        const earnedBefore = state.stats.earned;
+        const report = O.catchUp(state, seconds);
+        m.offlineSpoiled += report.spoiled - (state.stats.rotted - rottedBefore);
+        m.away.seconds += report.seconds;
+        m.away.net += report.net;
+        m.away.earned += state.stats.earned - earnedBefore;
+        if (state.defences.length) m.earnedGuarded += state.stats.earned - earnedBefore;
+        else if (m.firstThreat !== null || state.threatTimer !== null) m.earnedOpen += state.stats.earned - earnedBefore;
+        m.away.spent += report.spent;
+        m.fines += report.fines;
+        m.vacunaPaid += report.vacuna;
+        m.loss[state.defences.length ? 'guarded' : 'open'] += report.killed * S.henCost(state) + report.eaten * D.EGG.price;
+        note(`away ${Math.round(seconds / 60)} min: +${report.earned} sold, −${report.spent} trip, ${report.killed} killed, ${report.eaten} eaten`);
+        t += seconds;
+        todo = [];
+        world = W.createWorld(state);
+    }
+
+    sample();
+    let nextSample = 600;
+    let nextDecide = 0;
+    let sessionEnd = P.session ? P.session * 60 : Infinity;
+    while (t < end) {
+        if (t >= sessionEnd) {
+            const away = Math.min(P.away * 60, end - t);
+            goAway(away);
+            sessionEnd = t + P.session * 60;
+            continue;
+        }
+        const earnedBefore = state.stats.earned;
+        W.stepWorld(world, dt);
+        t += dt;
+        m.live.seconds += dt;
+        m.live.earned += state.stats.earned - earnedBefore;
+        if (state.defences.length) m.earnedGuarded += state.stats.earned - earnedBefore;
+        else if (m.firstThreat !== null) m.earnedOpen += state.stats.earned - earnedBefore;
+        if (state.feed <= 0) m.hungry += dt;
+        if (state.eggs >= S.basketCap(state) * 0.9) lastFull = t;
+        handleEvents();
+
+        tapBudget = Math.min(2, tapBudget + (P.taps / P.speed) * dt);
+        while (tapBudget >= 1 && (state.groundEggs.length || state.coops.some((c) => (c.tray || 0) >= 10))) {
+            tapBudget -= 1;
+            tap();
+        }
+        const due = todo.filter((d) => d.at <= t);
+        if (due.length) {
+            todo = todo.filter((d) => d.at > t);
+            for (const d of due) d.run();
+        }
+        if (t >= nextDecide) {
+            nextDecide = t + 1;
+            if (t - earnedMark.t >= 120) {
+                incomeRate = (state.stats.earned - earnedMark.earned) / (t - earnedMark.t);
+                earnedMark = { t, earned: state.stats.earned };
+            } else if (t < 120) {
+                incomeRate = state.stats.earned / Math.max(t, 1);
+            }
+            checkGoals();
+            shop();
+        }
+        if (t >= nextSample) {
+            nextSample = (Math.floor(t / 600) + 1) * 600; // after time away, the next 10-minute mark
+            sample();
+        }
+    }
+    if (m.samples[m.samples.length - 1].min !== Math.round(t / 60)) sample();
+
+    const s = state.stats;
+    const threatEarned = m.earnedOpen + m.earnedGuarded;
+    return {
+        profile: profileId,
+        seed,
+        lines,
+        goals: m.goals,
+        firstThreat: m.firstThreat,
+        samples: m.samples,
+        final: { hens: state.hens, pesos: Math.round(state.pesos), earned: s.earned, sold: s.sold, laid: s.laid, coops: state.coops.map((c) => c.level), workers: state.workers.length, defences: [...state.defences] },
+        spoiledShare: s.laid ? (m.groundSpoiled + m.offlineSpoiled + s.rotted) / s.laid : 0,
+        eatenShare: s.laid ? s.eaten / s.laid : 0,
+        hungryShare: m.hungry / Math.max(1, m.live.seconds),
+        lossOpen: m.earnedOpen > 0 ? m.loss.open / m.earnedOpen : null,
+        lossGuarded: m.earnedGuarded > 0 ? m.loss.guarded / m.earnedGuarded : null,
+        lossAll: threatEarned > 0 ? (m.loss.open + m.loss.guarded) / threatEarned : null,
+        vacunaShare: s.earned ? m.vacunaPaid / s.earned : 0,
+        finesShare: s.earned ? m.fines / s.earned : 0,
+        rewardsShare: s.earned ? m.rewards / (s.earned + m.rewards) : 0,
+        awayRatio: m.away.seconds && m.live.earned ? (m.away.net / m.away.seconds) / (m.live.earned / m.live.seconds) : null,
+        threats: m.threats,
+        shooed: m.shooed,
+        stopped: m.stoppedByDefence,
+        killed: s.killed,
+        hensTaken: m.hensTaken,
+        buys: m.buys,
+    };
+}
+
+function clock(seconds) {
+    const mm = Math.floor(seconds / 60);
+    const ss = Math.floor(seconds % 60);
+    return `${String(mm).padStart(3)}:${String(ss).padStart(2, '0')}`;
+}
+
+/* ---------- report ---------- */
+
+const quantile = (values, q) => {
+    const v = values.filter((x) => x !== null && x !== undefined && !Number.isNaN(x)).sort((a, b) => a - b);
+    if (!v.length) return null;
+    const pos = (v.length - 1) * q;
+    const lo = Math.floor(pos);
+    return v[lo] + (v[Math.min(lo + 1, v.length - 1)] - v[lo]) * (pos - lo);
+};
+
+const RED = (s) => (process.stdout.isTTY ? `\x1b[31m${s}\x1b[0m` : s);
+const GREEN = (s) => (process.stdout.isTTY ? `\x1b[32m${s}\x1b[0m` : s);
+const DIM = (s) => (process.stdout.isTTY ? `\x1b[2m${s}\x1b[0m` : s);
+
+const fmtMin = (x) => (x === null ? '—' : x.toFixed(1));
+const fmtPct = (x) => (x === null ? '—' : `${(x * 100).toFixed(1)}%`);
+const fmtPesos = (x) => {
+    if (x === null) return '—';
+    if (Math.abs(x) >= 1e6) return `${(x / 1e6).toFixed(2).replace('.', ',')} M`;
+    return Math.round(x).toLocaleString('es-CO');
+};
+
+/** "median [p10–p90]" over the runs, `n/total` when not every run got there. */
+function spread(values, fmt, total) {
+    const got = values.filter((x) => x !== null && x !== undefined);
+    if (!got.length) return DIM('never');
+    const text = `${fmt(quantile(got, 0.5))} ${DIM(`[${fmt(quantile(got, 0.1))}–${fmt(quantile(got, 0.9))}]`)}`;
+    return got.length < total ? `${text} ${DIM(`(${got.length}/${total} runs)`)}` : text;
+}
+
+function report(profileId, runs, opts, GOALS) {
+    const P = PROFILES[profileId];
+    const n = runs.length;
+    const out = [];
+    const away = P.session ? `, ${P.session} min on / ${P.away} min away` : '';
+    out.push(`\n=== ${P.name} — ${n} seed${n > 1 ? 's' : ''}, ${opts.minutes} min, ×${P.speed}, taps ${P.taps}/s, shoos ${Math.round(P.shoo * 100)}%, vacuna: ${P.vacuna}${away} ===`);
+    out.push(DIM('Game minutes, median [10th–90th percentile].'));
+
+    out.push('\nGoals (minute first met)');
+    for (const g of GOALS) out.push(`  ${g.text.padEnd(36)} ${spread(runs.map((r) => r.goals[g.text] ?? null), fmtMin, n)}`);
+    out.push(`  ${'First threat'.padEnd(36)} ${spread(runs.map((r) => r.firstThreat), fmtMin, n)}`);
+
+    out.push('\nOver time (medians)');
+    out.push(`  ${'min'.padStart(5)} ${'hens'.padStart(6)} ${'eggs/s'.padStart(7)} ${'income/min'.padStart(12)} ${'cash'.padStart(12)}`);
+    const rows = runs[0].samples.length;
+    for (let i = 0; i < rows; i++) {
+        const at = (k) => quantile(runs.map((r) => r.samples[i]?.[k] ?? null), 0.5);
+        const income = i ? quantile(runs.map((r) => (r.samples[i] && r.samples[i - 1]
+            ? (r.samples[i].earned - r.samples[i - 1].earned) / Math.max(1, r.samples[i].min - r.samples[i - 1].min) : null)), 0.5) : null;
+        out.push(`  ${String(runs[0].samples[i].min).padStart(5)} ${String(Math.round(at('hens'))).padStart(6)} ${at('eps').toFixed(1).padStart(7)} ${fmtPesos(income).padStart(12)} ${fmtPesos(at('pesos')).padStart(12)}`);
+    }
+
+    out.push('\nLosses and leaks (share)');
+    const line = (label, key, fmt = fmtPct) => out.push(`  ${label.padEnd(36)} ${spread(runs.map((r) => r[key]), fmt, n)}`);
+    line('Eggs gone bad / laid', 'spoiledShare');
+    line('Eggs eaten by la chucha / laid', 'eatenShare');
+    line('Hens hungry (time share)', 'hungryShare');
+    line('Threat losses / income, no defence', 'lossOpen');
+    line('Threat losses / income, defended', 'lossGuarded');
+    line('La vacuna paid / income', 'vacunaShare');
+    line('Supermarket fines / income', 'finesShare');
+    line('Goal rewards / all pesos in', 'rewardsShare');
+    if (P.session) line('Away income per s / live income per s', 'awayRatio', (x) => x.toFixed(2));
+    const avg = (key) => runs.reduce((sum, r) => sum + r[key], 0) / n;
+    out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
+
+    out.push('\nAt the end (medians)');
+    const fin = (k) => quantile(runs.map((r) => r.final[k]), 0.5);
+    out.push(`  hens ${Math.round(fin('hens'))}, workers ${Math.round(fin('workers'))}, cash ${fmtPesos(fin('pesos'))} (unspent), earned ${fmtPesos(fin('earned'))}, eggs sold ${fmtPesos(fin('sold'))}`);
+
+    out.push('\nTargets');
+    for (const target of TARGETS) {
+        if (target.profiles && !target.profiles.includes(profileId)) continue;
+        const values = runs.map((r) => (target.metric.startsWith('goal:') ? r.goals[target.metric.slice(5)] ?? null : r[target.metric]));
+        const med = quantile(values, 0.5);
+        const isShare = !target.metric.startsWith('goal:') && target.metric !== 'firstThreat' && target.metric !== 'awayRatio';
+        const shown = med === null ? 'never' : isShare ? fmtPct(med) : target.metric === 'awayRatio' ? med.toFixed(2) : `${med.toFixed(1)} min`;
+        // A share with nothing to measure (no threats yet, no time away) is neither met nor missed.
+        if (med === null && !target.metric.startsWith('goal:') && target.metric !== 'firstThreat') {
+            out.push(`  ${DIM('·')} ${target.label.padEnd(46)} ${DIM('no data')}`);
+            continue;
+        }
+        const ok = med !== null && (target.min === undefined || med >= target.min) && (target.max === undefined || med <= target.max);
+        out.push(`  ${ok ? GREEN('✓') : RED('✗')} ${target.label.padEnd(46)} ${ok ? shown : RED(shown)}`);
+    }
+    return out.join('\n');
+}
+
+/* ---------- main ---------- */
+
+if (!isMainThread) {
+    parentPort.on('message', async (job) => {
+        try {
+            parentPort.postMessage({ ok: true, result: await runOne(job) });
+        } catch (err) {
+            parentPort.postMessage({ ok: false, error: err.stack || String(err) });
+        }
+    });
+} else {
+    main().catch((err) => {
+        console.error(`\n${err.message.split("\n").find((l) => /Error/.test(l)) || err.message}`);
+        process.exit(1);
+    });
+}
+
+async function main() {
+    const opts = parseArgs(process.argv.slice(2));
+    const jobs = opts.profiles.flatMap((profile) => Array.from({ length: opts.seeds }, (_, k) => ({ profile, seed: opts.seed + k, minutes: opts.minutes, set: opts.set, log: opts.log })));
+    const started = Date.now();
+    // Each job runs in a fresh worker, so every run starts from clean modules (and its own --set and seed).
+    const pool = Math.max(1, Math.min(jobs.length, availableParallelism() - 1));
+    const results = [];
+    let next = 0;
+    await Promise.all(Array.from({ length: pool }, async () => {
+        while (next < jobs.length) {
+            const job = jobs[next++];
+            const result = await new Promise((resolve, reject) => {
+                const w = new Worker(new URL(import.meta.url));
+                w.once('message', (msg) => {
+                    w.terminate();
+                    if (msg.ok) resolve(msg.result);
+                    else reject(new Error(msg.error));
+                });
+                w.once('error', reject);
+                w.postMessage(job);
+            });
+            results.push(result);
+            process.stderr.write(`\r${results.length}/${jobs.length} runs`);
+        }
+    }));
+    process.stderr.write(`\r${jobs.length} runs in ${((Date.now() - started) / 1000).toFixed(1)} s\n`);
+
+    const D = await import(`${GAME}data.js`);
+    applySets(D, opts.set);
+    if (opts.set.length) console.log(`Overrides: ${opts.set.join(', ')}`);
+    for (const profile of opts.profiles) {
+        const runs = results.filter((r) => r.profile === profile).sort((a, b) => a.seed - b.seed);
+        if (opts.log) for (const r of runs) console.log(`\n--- ${PROFILES[profile].name}, seed ${r.seed} ---\n${r.lines.join('\n')}`);
+        console.log(report(profile, runs, opts, D.GOALS));
+    }
+}
