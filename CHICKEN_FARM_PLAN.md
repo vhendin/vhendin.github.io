@@ -152,7 +152,7 @@ Prestige idea: **"Vender la finca y empezar de nuevo"**. You keep **Bendiciones 
 
 - **Target pacing** (first run): first automation in ~5 min, first threat at ~8 min, tier 3 in ~45 min, first prestige available in ~2–3 h.
 - **Rates as data**: all numbers live in one config file (`data.js`) so they can be tuned without touching logic.
-- **Simulation helper**: a hidden debug panel (`?debug`) with time-skip ×10/×100 and a log of income/s over time to check pacing.
+- **Simulation helper**: `tools/egg-finca-sim.mjs` plays the real game code headless with a scripted player over many seeds and checks the targets below (see the docs, *Tuning with the sim*). An in-game `?debug` time-skip panel is left for later, if ever needed.
 - **Threat budget**: an expected loss of ≤15% of income if unprotected, ~2% if protected. Countermeasures should pay for themselves within ~3–5 threat events.
 - **Slaughter value**: 30–40% of current hen price, so it's an emergency lever and never a profit loop.
 - **Offline progress**: capped at 2 h (upgradable later), at about half the live rate (David's vacation). Threats happen offline too, mildly (the fox takes at most 3 hens per absence), so coming back isn't always good news.
@@ -287,7 +287,8 @@ docs/CHICKEN-FARM.md
 - [ ] Prestige (Bendiciones de la Abuela)
 - [ ] Gota a gota loans, DIAN, paro, El Niño
 - [ ] Seasonal events
-- [ ] Balancing pass with debug sim
+- [x] Pacing simulator (`tools/egg-finca-sim.mjs`): real game modules headless, a goal-following bot, Attentive and Check-in idler profiles, 20 seeds, milestones, income, losses and the section 5 targets; `--set` tries a balance change before it's made
+- [ ] Balancing pass with the sim. First run (20 seeds, 2 h): the Recogetrón comes at ≈ 66 min (target 45); hens stall at ≈ 84 from 80–100 min while cash piles up (Galpones gate the seats); defended threat losses ≈ 4% of income (target 2%); the idler loses ≈ 15% of income to threats unprotected and ≈ 8% defended, and has only ≈ 29 hens at 2 h
 - [x] Slow down early progression (first pass): lay every 12 s, egg 300 COP, cheaper early hens/coops; first coop upgrade ≈ 13 min, Gallinero ≈ 29 min in the pacing sim
 - [x] Speed the start back up after phone testing (it felt like watching paint dry): lay every 4 s, neighbour every 20–40 s, Canasta 50 / Huacal 150, sobrino 6.000. Pacing sim: sobrino ≈ 3,5 min, Gallinero ≈ 13 min, chiva ≈ 23 min
 - [x] Tips instead of a long intro: a short welcome, then one tip at a time when it becomes useful (once per farm), with a highlight on what it's about
