@@ -231,6 +231,9 @@ export const NEIGHBOUR = {
  * - super: wants exactly `take` eggs; every missing egg costs `penalty` pesos.
  * - liquido: `surplus` buyer: it only takes what the other active channels'
  *   next pickups leave in the basket, at the lowest price. `needsChannel`: bought first.
+ * `visit` (all but the chiva, which drives itself): how the pickup shows on the
+ * road. It drives in from the left at `speed` px/s to arrive `stay` seconds
+ * before the pickup, waits at `stopX`, and drives back off to the left.
  */
 export const CHANNELS = [
     {
@@ -244,6 +247,7 @@ export const CHANNELS = [
         price: 750,
         after: [60, 120],
         never: 0.1,
+        visit: { stopX: 24, speed: 16, stay: 4 }, // Don Chepe's tricycle, in front of the house
     },
     {
         id: 'chiva',
@@ -270,6 +274,7 @@ export const CHANNELS = [
         price: 1_300,
         penalty: 800,
         needsBasket: 2,
+        visit: { stopX: 162, speed: 45, stay: 5 },
     },
     {
         id: 'liquido',
@@ -283,6 +288,7 @@ export const CHANNELS = [
         surplus: true,
         needsChannel: 'super',
         needsBasket: 3,
+        visit: { stopX: 214, speed: 35, stay: 6 },
     },
 ];
 

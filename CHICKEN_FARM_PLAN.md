@@ -289,7 +289,8 @@ docs/CHICKEN-FARM.md
 - [x] ⏸ Pause stops the music too; ▶ picks it up at the bar where it stopped
 - [x] Wider shotgun spread: a shot hits everything within 9 px of where it lands (was 3), and the pellet holes cover that whole circle
 - [x] The fences and la incubadora show on the farm (after playtest: "everything we can buy should be visible"): barbed strands on the back fence; the eléctrica adds insulators, a car battery and sparks; la incubadora in front of the house, one sprite per level with a blinking light
-- [ ] The rest of what's bought shows on the farm too: basket levels, the feed order, the tienda / supermercado / huevo líquido pickups, the coop add-ons (cama de viruta, Virgen sticker, perches, bombillo, radio), the helpers' perks
+- [x] The other egg buyers show on the road: Don Chepe's cargo tricycle (tienda), the súper's red-and-white truck and the huevo líquido plant's tanker drive in from the left a few seconds before each pickup, wait while they load, and drive back off. Placed from the channel timers alone (`channelVisit`), so nothing new is saved
+- [ ] The rest of what's bought shows on the farm too: basket levels, the feed order, the coop add-ons (cama de viruta, Virgen sticker, perches, bombillo, radio), the helpers' perks
 - [ ] Achievements
 
 ### Phase 5 — Long game

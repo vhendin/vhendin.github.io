@@ -275,6 +275,25 @@ export function channelBlock(state, def) {
     return '';
 }
 
+/**
+ * Where a channel's pickup is on the road, from its timer alone (nothing is
+ * saved): { x, phase } with phase 'coming', 'here' or 'leaving', or null when
+ * it's away or paused. 'leaving' covers the moments after any pickup, so the
+ * scene only shows it after it saw the vehicle arrive.
+ */
+export function channelVisit(state, def) {
+    const channel = state.channels[def.id];
+    const v = def.visit;
+    if (!v || !channel?.on) return null;
+    const drive = (v.stopX + 32) / v.speed;
+    const t = channel.timer;
+    if (t <= v.stay) return { x: v.stopX, phase: 'here' };
+    if (t <= v.stay + drive) return { x: v.stopX - (t - v.stay) * v.speed, phase: 'coming' };
+    const gone = def.every - t;
+    if (gone < drive) return { x: v.stopX - gone * v.speed, phase: 'leaving' };
+    return null;
+}
+
 /** Eggs per second all active channels take, at most. A surplus buyer (the plant) only takes leftovers, so the neighbour still gets her share. */
 export const channelRate = (state) => CHANNELS.reduce((sum, c) => sum + (channelActive(state, c.id) && !c.surplus ? c.take / c.every : 0), 0);
 

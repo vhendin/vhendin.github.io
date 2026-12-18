@@ -9,12 +9,15 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THREATS, YARD } from './data.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { boostDef, coopSlots, hasArea, hasDefence, housing, oldHens, trayCap } from './state.js';
+import { boostDef, channelVisit, coopSlots, hasArea, hasDefence, housing, oldHens, trayCap } from './state.js';
 import { WORLD_W } from './world.js';
+
+/** Channel pickups the scene saw arrive, so one only drives off after it came. */
+const visitSeen = {};
 
 const HORIZON = 70; // y where the farm's grass starts
 const BELT_Y = 113; // top of the conveyor belt, just in front of the coops
@@ -564,6 +567,25 @@ export function createScene(host, sprites, world, { onTap }) {
             // Bumpy road: the body bobs while driving, and rests while loading.
             const frame = world.chiva.phase !== 'loading' && Math.floor(time / 120) % 2 ? 'bob' : 'idle';
             things.push([ROAD_Y + 1, sprites.chiva[frame], Math.round(world.chiva.x), SCENE_H, false]);
+        }
+        // The other buyers' pickups: Don Chepe's tricycle, the súper's truck, the plant's tanker.
+        for (const def of CHANNELS) {
+            const visit = channelVisit(state, def);
+            if (visit && visit.phase !== 'leaving') visitSeen[def.id] = true;
+            if (!visit || (visit.phase === 'leaving' && !visitSeen[def.id])) {
+                visitSeen[def.id] = false;
+                continue;
+            }
+            const frames = sprites[def.id];
+            const leaving = visit.phase === 'leaving';
+            const moving = visit.phase !== 'here' && Math.floor(time / (def.id === 'tienda' ? 200 : 120)) % 2;
+            if (def.id === 'tienda') {
+                things.push([ROAD_Y, moving ? frames.b : frames.idle, Math.round(visit.x), SCENE_H, leaving]);
+                continue;
+            }
+            // The trucks have their own left-facing frames, so the lettering isn't mirrored.
+            const frame = leaving ? (moving ? 'leftBob' : 'left') : moving ? 'bob' : 'idle';
+            things.push([ROAD_Y + 0.5, frames[frame], Math.round(visit.x), SCENE_H, false]);
         }
         if (world.wreck) things.push([ROAD_Y + 1, sprites.chivaWreck.idle, Math.round(world.wreck.x), SCENE_H, false]);
         drawThreats(time, cam, things);

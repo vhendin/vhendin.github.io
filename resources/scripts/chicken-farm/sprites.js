@@ -525,6 +525,129 @@ function chiva({ bob = 0 } = {}) {
     return p.rows();
 }
 
+/** A 3×5 pixel font for the lettering on the trucks. */
+const FONT = {
+    S: ['xxx', 'x..', 'xxx', '..x', 'xxx'],
+    U: ['x.x', 'x.x', 'x.x', 'x.x', 'xxx'],
+    P: ['xxx', 'x.x', 'xxx', 'x..', 'x..'],
+    E: ['xxx', 'x..', 'xx.', 'x..', 'xxx'],
+    R: ['xx.', 'x.x', 'xx.', 'x.x', 'x.x'],
+    H: ['x.x', 'x.x', 'xxx', 'x.x', 'x.x'],
+    V: ['x.x', 'x.x', 'x.x', 'x.x', '.x.'],
+    O: ['xxx', 'x.x', 'x.x', 'x.x', 'xxx'],
+};
+function letters(p, x, y, text, c) {
+    [...text].forEach((ch, i) => p.blit(x + i * 4, y, FONT[ch].map((r) => r.replace(/x/g, c))));
+}
+
+/**
+ * A lettered truck facing right, or (`left`) mirrored for the drive back with
+ * its lettering repainted so it still reads the right way round.
+ */
+function lettered(p, w, left, [x, y, text, c]) {
+    if (!left) {
+        letters(p, x, y, text, c);
+        return p.rows();
+    }
+    const m = paint(w, p.rows().length).blit(0, 0, p.rows().map((r) => [...r].reverse().join('')));
+    letters(m, w - x - text.length * 4 + 1, y, text, c);
+    return m.rows();
+}
+
+/** A truck wheel (8×9) at x, its tyre on the road (bottom row `h - 1`). */
+function wheel(p, x, h) {
+    p.rect(x, h - 8, 8, 7, 'k');
+    p.rect(x + 1, h - 9, 6, 1, 'k').rect(x + 1, h - 1, 6, 1, 'k');
+    p.rect(x + 3, h - 6, 2, 2, 'a');
+}
+
+/** A truck cab facing right at x (14 wide), body top at y0, bumper on the road. */
+function truckCab(p, x, y0, h, paintColor) {
+    p.rect(x, y0 + 4, 10, h - 5 - y0 - 4, paintColor);
+    p.rect(x + 1, y0, 8, 4, paintColor);
+    p.rect(x + 3, y0 + 1, 6, 5, 's'); // windscreen
+    p.rect(x + 10, y0 + 9, 4, h - 6 - y0 - 9, paintColor); // bonnet
+    p.px(x + 13, y0 + 11, 'o'); // headlight
+    p.rect(x + 1, y0 + 8, 2, 1, 'A'); // door handle
+    p.rect(x, h - 5, 14, 1, 'A'); // bumper line
+}
+
+/**
+ * El súper's truck (50×28, facing right): a white refrigerated box with
+ * "SUPER" on a red band and a cooling unit on top; a red cab.
+ * `bob` lifts the body a pixel for a bumpy-road frame.
+ */
+function superTruck({ bob = 0, left = false } = {}) {
+    const h = 28;
+    const p = paint(50, h);
+    const y0 = 2 - bob;
+    p.rect(2, y0 + 1, 34, h - 6 - y0 - 1, 'W');
+    p.rect(2, h - 7 - bob, 34, 1, 'e');
+    p.rect(26, y0 - 1, 8, 2, 'a').rect(27, y0 - 2, 6, 1, 'A'); // cooling unit
+    p.rect(2, y0 + 7, 34, 7, 'r');
+    p.rect(4, y0 + 3, 4, 2, 'y').px(5, y0 + 2, 'y'); // a little star on the box
+    p.rect(2, h - 6, 34, 1, 'A'); // chassis
+    truckCab(p, 36, y0 + 6, h, 'r');
+    for (const x of [6, 26, 38]) wheel(p, x, h);
+    return lettered(p, 50, left, [9, y0 + 8, 'SUPER', 'W']);
+}
+
+/**
+ * La planta's tanker (56×28, facing right): a steel tank with a white band,
+ * a fried-egg logo and "HUEVO" lettering; a blue cab.
+ */
+function tankerTruck({ bob = 0, left = false } = {}) {
+    const h = 28;
+    const p = paint(56, h);
+    const y0 = 3 - bob;
+    // The tank: rounded ends, light top, dark belly.
+    p.rect(3, y0 + 1, 36, 15, 'a');
+    p.rect(2, y0 + 3, 1, 11, 'a').rect(39, y0 + 3, 1, 11, 'a');
+    p.rect(4, y0 + 2, 34, 2, 'e');
+    p.rect(3, y0 + 13, 36, 3, 'A');
+    p.rect(17, y0 - 1, 6, 2, 'A'); // hatch
+    p.rect(3, y0 + 6, 36, 6, 'W');
+    // Fried egg: white with a yolk.
+    p.rect(6, y0 + 6, 7, 6, 'c').rect(8, y0 + 7, 3, 3, 'y').px(9, y0 + 7, 'o');
+    p.rect(2, h - 6, 38, 1, 'A'); // chassis
+    p.rect(1, h - 7 - bob, 2, 2, 'k'); // the tap at the back
+    truckCab(p, 41, y0 + 5, h, 'b');
+    for (const x of [5, 15, 30, 43]) wheel(p, x, h);
+    return lettered(p, 56, left, [16, y0 + 7, 'HUEVO', 'b']);
+}
+
+/**
+ * Don Chepe on his cargo tricycle (28×24, facing right): straw hat, white
+ * shirt, pedalling behind a wooden box full of egg cartons. `pedal` swaps the legs.
+ */
+function tiendaTrike({ pedal = false } = {}) {
+    const p = paint(28, 24);
+    // Don Chepe: hat, face, moustache, shirt, apron.
+    p.rect(3, 0, 8, 1, 'w').rect(1, 1, 12, 1, 'w').rect(4, 1, 6, 1, 'Y');
+    p.rect(4, 2, 6, 4, 'p').px(8, 3, 'k').rect(7, 5, 3, 1, 'd');
+    p.rect(3, 6, 8, 6, 'W').rect(9, 7, 4, 2, 'W').rect(12, 8, 2, 1, 'p'); // arm on the handlebar
+    p.rect(4, 9, 6, 4, 'b'); // apron
+    // Legs and pedals.
+    if (pedal) p.rect(6, 13, 2, 3, 'B').rect(8, 15, 2, 3, 'B').rect(4, 13, 2, 2, 'B');
+    else p.rect(4, 13, 2, 4, 'B').rect(6, 16, 2, 2, 'B').rect(8, 13, 2, 2, 'B');
+    p.rect(2, 12, 5, 1, 'k'); // saddle
+    p.rect(5, 13, 1, 6, 'A'); // seat post
+    p.rect(4, 19, 18, 1, 'A'); // frame
+    p.rect(12, 9, 1, 10, 'A').rect(11, 8, 3, 1, 'k'); // handlebar stem
+    // The box: wooden, full of cartons with eggs peeking out.
+    p.rect(14, 9, 13, 9, 'L').rect(14, 9, 13, 1, 'n').rect(14, 17, 13, 1, 'n');
+    p.rect(15, 7, 11, 2, 'e');
+    for (const x of [16, 19, 22]) p.rect(x, 6, 2, 2, 'E');
+    p.rect(17, 12, 7, 3, 'c'); // "TIENDA" label, too small to read
+    p.rect(18, 13, 5, 1, 'r');
+    // Wheels: one at the back, two under the box (one hidden behind the other).
+    for (const x of [1, 18]) {
+        p.rect(x + 1, 18, 4, 1, 'k').rect(x, 19, 6, 4, 'k').rect(x + 1, 23, 4, 1, 'k');
+        p.rect(x + 2, 20, 2, 2, 'a');
+    }
+    return p.rows();
+}
+
 const signPost = ['.....nn.....', '.....nn.....', '.....nn.....', '.....nn.....', '.....nn.....'];
 const signForSale = [
     'llllllllllll',
@@ -1024,6 +1147,9 @@ export const SPRITES = {
     palm: { outline: true, frames: { idle: palm } },
     chiva: { outline: true, frames: { idle: chiva(), bob: chiva({ bob: 1 }) } },
     chivaWreck: { outline: true, frames: { idle: charred(chiva()) } },
+    tienda: { outline: true, frames: { idle: tiendaTrike(), b: tiendaTrike({ pedal: true }) } },
+    super: { outline: true, frames: { idle: superTruck(), bob: superTruck({ bob: 1 }), left: superTruck({ left: true }), leftBob: superTruck({ bob: 1, left: true }) } },
+    liquido: { outline: true, frames: { idle: tankerTruck(), bob: tankerTruck({ bob: 1 }), left: tankerTruck({ left: true }), leftBob: tankerTruck({ bob: 1, left: true }) } },
     fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },
     dirt: { outline: false, frames: { idle: dirt } },
