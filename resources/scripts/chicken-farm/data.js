@@ -814,7 +814,6 @@ export const TEXT = {
         nephew: (names) => `Don Efraín missed and hit ${names.join(' and ')}. "He was in the line of fire, patrón." My sister is going to kill us both.`,
         chick: (n) => (n === 1 ? 'Don Efraín\'s stray bullet got a pollito. He took his cap off.' : `${n} pollitos. One bullet. Don Efraín says it's a record.`),
         pet: (names) => `Don Efraín\'s bullet hit ${names.join(' y ')}. He says from up there they look like zorros.`,
-        chiva: 'Don Efraín missed, the bullet hit the chiva\'s tank, and the chiva went up like a castillo. He says it\'s the chiva\'s fault for passing.',
         robot: 'Don Efraín\'s bullet hit the Recogetrón. "It was looking at me funny, patrón."',
     },
     sancochoSure: (n, pesos) => `Sancocho: ${n === 1 ? 'one old hen' : `${n} old hens`} into the pot for ${pesos}? There's no taking it back.`,

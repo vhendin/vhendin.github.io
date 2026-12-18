@@ -90,8 +90,9 @@ function fireAt(world, target) {
         y = Math.max(HORIZON, Math.min(ROAD_Y + 2, y + Math.sin(a) * d * 0.6));
     }
     const from = muzzle(at.x);
-    // A hit goes into the target (as la escopeta would); a miss into whatever is where it lands.
-    const result = hit ? shot(world, target.x, isVacuna ? ROAD_Y : target.y, GUARD.radius) : shot(world, x, y, GUARD.radius);
+    // A hit goes into the target (as la escopeta would); a miss into whatever is where it lands, never a vehicle.
+    const noVehicles = { vehicles: false };
+    const result = hit ? shot(world, target.x, isVacuna ? ROAD_Y : target.y, GUARD.radius, noVehicles) : shot(world, x, y, GUARD.radius, noVehicles);
     const kind = isVacuna ? 'vacuna' : target.kind;
     world.events.push({ type: 'guardShot', ...result, from, hit, target: kind, x, y });
     if (hit) return;

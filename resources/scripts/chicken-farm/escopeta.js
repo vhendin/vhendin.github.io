@@ -56,11 +56,13 @@ export function fire(world, x, y) {
  * A shot landing at (ix, iy) that hits everything within `radius` px (la
  * escopeta's, or the vigilante's bullet): what it hits, the chiva's fireball,
  * and who comes to the gate about it (the sister, the police). Returns the
- * same result as fire(), without an event.
+ * same result as fire(), without an event. With `vehicles: false` (Don
+ * Efraín's bullets) it passes the chiva by: blowing one up is only ever the
+ * player's own doing.
  */
-export function shot(world, ix, iy, radius) {
+export function shot(world, ix, iy, radius, { vehicles = true } = {}) {
     const result = { x: ix, y: iy, kill: null, vacuna: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], chiva: null };
-    strike(world, ix, iy, radius, result);
+    strike(world, ix, iy, radius, result, vehicles);
     if (result.chiva) strike(world, result.chiva.x, result.chiva.y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
         if (world.family?.phase === 'coming') world.family.names.push(...result.nephews);
@@ -76,7 +78,7 @@ export function shot(world, ix, iy, radius) {
 }
 
 /** Everything a blast at (ix, iy) reaching `radius` px hits, added to `result`. */
-function strike(world, ix, iy, radius, result) {
+function strike(world, ix, iy, radius, result, vehicles = true) {
     const { state } = world;
     const hit = (x, y, box) => hits(ix, iy, x, y, box, radius);
 
@@ -144,7 +146,7 @@ function strike(world, ix, iy, radius, result) {
     }
     // The chiva: it goes up, and leaves a burning wreck on the road.
     const bus = world.chiva;
-    if (bus && hit(bus.x, BUS_Y, BOX.chiva)) {
+    if (vehicles && bus && hit(bus.x, BUS_Y, BOX.chiva)) {
         world.chiva = null;
         loseChannel(state, 'chiva');
         world.wreck = { x: bus.x, time: ESCOPETA.chiva.wreck };
