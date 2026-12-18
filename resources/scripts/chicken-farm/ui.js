@@ -419,8 +419,11 @@ export function createUI(root, state, sprites, actions) {
     footer.innerHTML = '<a href="?sprites">Sprites</a>';
 
     root.append(bar, layout, footer);
-    // The top bar's height (it wraps on a narrow phone), for the shop tabs that stick under it.
-    new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', `${bar.offsetHeight}px`)).observe(bar);
+    // The top bar's and the farm's heights (the bar wraps on a narrow phone): on a phone held
+    // upright the farm sticks under the bar, and the shop tabs stick under both.
+    const rootStyle = document.documentElement.style;
+    new ResizeObserver(() => rootStyle.setProperty('--bar-h', `${bar.offsetHeight}px`)).observe(bar);
+    new ResizeObserver(() => rootStyle.setProperty('--scene-h', `${sceneHost.offsetHeight}px`)).observe(sceneHost);
 
     /* ---------- David's dock (portrait + speech bubble, top-left of the scene) ---------- */
 

@@ -849,6 +849,33 @@ a {
 }
 
 /*
+ * A phone (or tablet) held upright: the farm stays put under the top bar while
+ * the sell button, the goal and the shop scroll by under it. The farm column
+ * gives up its box so the scene's sticky range is the whole layout, not just
+ * the farm column. Held sideways the scene would fill the screen, so it scrolls.
+ */
+@media (orientation: portrait) {
+    .layout {
+        gap: 12px;
+    }
+
+    .farm {
+        display: contents;
+    }
+
+    .scene-host {
+        position: sticky;
+        top: var(--bar-h, 0px);
+        z-index: 4;
+        background: var(--cream);
+    }
+
+    .shop-tabs {
+        top: calc(var(--bar-h, 0px) + var(--scene-h, 0px));
+    }
+}
+
+/*
  * Desktop: the game is the window, no page scroll. The farm fills the left
  * from the top bar to the bottom (scene.js reads --fill and grows the scene to
  * the host's size); the sidebar on the right holds the sell button, the
