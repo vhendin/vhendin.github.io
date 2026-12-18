@@ -747,6 +747,20 @@ function lyingDown(rows) {
     return turned.filter((row) => /[^.]/.test(row));
 }
 
+/**
+ * The chiva after la escopeta (60×34): burnt black and grey, the cargo and
+ * the passengers gone, a few embers in the frame.
+ */
+function charred(rows) {
+    return rows.map((row, y) => [...row].map((c, x) => {
+        if (c === '.' || y < 5) return '.'; // the roof cargo is gone
+        if (c === 'e' && y > 25) return 'A'; // hubcaps
+        if (c === 'k') return 'k';
+        const n = (x * 7 + y * 13) % 11;
+        return n === 0 ? 'R' : n < 4 ? 'A' : n < 8 ? 'k' : 'n';
+    }).join(''));
+}
+
 /** A dead hen (16×7): flat on her side, legs in the air, comb limp, eye shut. */
 const henDead = [
     '.....Y...Y......',
@@ -889,12 +903,17 @@ export const SPRITES = {
     primoRedDead: { outline: true, frames: { idle: lyingDown(sobrino({ cap: 'y', shirt: 'r' })) } },
     primoGreenDead: { outline: true, frames: { idle: lyingDown(sobrino({ cap: 'B', shirt: 'h' })) } },
     primoWhiteDead: { outline: true, frames: { idle: lyingDown(sobrino({ cap: 'r', shirt: 'W' })) } },
+    // Shot pollitos and pets, feet up.
+    chickDead: { outline: true, frames: { idle: upsideDown(chick) } },
+    dogDead: { outline: true, frames: { idle: upsideDown(dog()) } },
+    catDead: { outline: true, frames: { idle: upsideDown(cat()) } },
     house: { outline: true, frames: { idle: house } },
     signForSale: { outline: true, frames: { idle: signForSale } },
     signSoon: { outline: true, frames: { idle: signSoon } },
     bush: { outline: true, frames: { idle: bush } },
     palm: { outline: true, frames: { idle: palm } },
     chiva: { outline: true, frames: { idle: chiva(), bob: chiva({ bob: 1 }) } },
+    chivaWreck: { outline: true, frames: { idle: charred(chiva()) } },
     fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },
     dirt: { outline: false, frames: { idle: dirt } },

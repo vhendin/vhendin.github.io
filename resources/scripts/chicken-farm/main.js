@@ -518,21 +518,30 @@ function startGame() {
         }
     }
 
-    /** La escopeta went off: a bang where it landed, feathers, and David on what it hit (the worst first). */
-    function onShot({ x, y, kill, vacuna, hens, neighbour, nephews, robot }) {
+    /** La escopeta went off: a bang where it landed (and the chiva going up), feathers, and David on what it hit (the worst first). */
+    function onShot({ x, y, kill, vacuna, hens, neighbour, nephews, robot, chicks, pets, chiva }) {
         const t = TEXT.escopeta;
         scene.blast(x, y);
         scene.float(t.bang, x, y - 10, 'bang');
         sfx('bang');
+        if (chiva) {
+            scene.explode(chiva.x, chiva.y);
+            setTimeout(() => sfx('boom'), 60);
+            scene.float('¡BUUUM!', chiva.x, chiva.y - 30, 'bang');
+        }
         if (neighbour || nephews.length) setTimeout(() => sfx('yelp'), 150);
+        else if (pets.length) setTimeout(() => sfx('yelp'), 150);
         else if (robot) setTimeout(() => sfx('zap'), 120);
-        else if (hens) setTimeout(() => sfx('kill'), 120);
+        else if (hens || chicks) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
         if (nephews.length) {
             setTimeout(() => sfx('sad'), 700);
             ui.say(t.nephew(nephews), 'sad', 9000);
-        } else if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
+        } else if (chiva) ui.say(t.chiva, 'surprised', 10000);
+        else if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
+        else if (pets.length) ui.say(t.pet(pets), 'sad', 9000);
         else if (hens) ui.say(t.hen(hens), 'sad', 8000);
+        else if (chicks) ui.say(t.chick(chicks), 'sad', 8000);
         else if (robot) ui.say(t.robot, 'worried', 8000);
         else if (vacuna) ui.say(t.vacuna, 'surprised', 8000);
         else if (kill) ui.say(pick(t.killed[kill]), 'happy', 6000);
@@ -604,8 +613,8 @@ function startGame() {
     /** Closes the open police question, if any. */
     let closePolice = null;
 
-    /** The police at the gate after a shot neighbour: pay the fine, or a mordida (a captain takes none). */
-    function askPolice({ captain, fine, bribe }) {
+    /** The police at the gate after a shot neighbour or a blown-up chiva: pay the fine, or a mordida (a captain takes none). */
+    function askPolice({ captain, chiva, fine, bribe }) {
         const t = TEXT.escopeta.police;
         const choices = [{ label: t.fine(formatPesos(fine)), primary: true, run: () => {
             const paid = answerPolice(world, 'fine');
@@ -615,7 +624,7 @@ function startGame() {
             const paid = answerPolice(world, 'bribe');
             if (paid !== null) ui.say(t.bribed(formatPesos(paid)), 'worried', 6000);
         } });
-        closePolice = ui.ask(captain ? t.captain(formatPesos(fine)) : t.here(formatPesos(fine)), choices, 'worried',
+        closePolice = ui.ask((captain ? t.captain : chiva ? t.chiva : t.here)(formatPesos(fine)), choices, 'worried',
             () => (world.police?.phase === 'here' ? world.police.wait / world.police.waitFull : 0));
     }
 

@@ -497,6 +497,12 @@ export const DEFENCES = [
  *   nephew. Refused, or ignored for `wait` real seconds, she takes `refuse` ×.
  * - A hit Recogetrón breaks: it stands still until repaired, for `repair` ×
  *   its price.
+ * - A hit pollito dies (one fewer young hen on the way). A hit Firulais or
+ *   Michi dies, and the defence is gone until it's bought again.
+ * - A hit chiva blows up: the channel is gone until it's bought again, the
+ *   fireball hits everything within `chiva.radius` px of the bus (as a shot
+ *   would), the wreck burns on the road for `chiva.wreck` game seconds, and
+ *   the police come for `chiva.fine` × the fine.
  */
 export const ESCOPETA = {
     cost: 300_000,
@@ -510,6 +516,7 @@ export const ESCOPETA = {
     police: { after: [40, 90], share: 0.1, min: 50_000, bribe: 0.5, comeback: 0.3, back: [120, 240], wait: 20 },
     family: { after: [8, 15], share: 0.15, min: 30_000, refuse: 1.5, wait: 20 },
     repair: 0.3,
+    chiva: { radius: 30, wreck: 60, fine: 2 },
 };
 
 export const AREA_W = 240;
@@ -716,6 +723,9 @@ export const TEXT = {
         hen: (n) => (n === 1 ? '¡No, no, no! I hit a hen. Perdóname, mija.' : `¡Juemadre! ${n} hens caught the pellets. I'll light the candles.`),
         neighbour: (name) => `¡AY! I hit ${name}! Birdshot, in the… she'll live. She ran off screaming. This won't end well.`,
         nephew: (names) => `¡NO! ${names.join(' and ')}… dead. In the yard. With the hens looking. My sister is going to kill me.`,
+        chick: (n) => (n === 1 ? 'A pollito. I shot a pollito. That\'s it, I\'m going to hell.' : `${n} pollitos in one shot. The incubator hums like nothing happened.`),
+        pet: (names) => `¡${names.join(' y ')}! Shot, guarding the hens. The shop sells another one. It won't be the same.`,
+        chiva: 'The chiva went up like a castillo de pólvora on New Year\'s. Sacks, plantains, a chicken in the air. The passengers… let\'s not talk about the passengers.',
         robot: 'Pellets in the Recogetrón. Sparks, smoke, a sad beep. It\'s not picking anything up until it\'s fixed: in the shop, under Ayudantes.',
         repaired: 'The cousin welded the holes shut. The Recogetrón beeps again. Mostly happily.',
         broken: 'Shot. Not working.',
@@ -735,6 +745,7 @@ export const TEXT = {
             bribe: (pesos) => `Mordida: ${pesos}`,
             paid: (pesos) => `Paid the fine: ${pesos}. With a receipt and everything.`,
             bribed: (pesos) => `${pesos} in a folded newspaper. "Aquí no pasó nada." Let's hope.`,
+            chiva: (pesos) => `The police at the gate, sweating. "The chiva to the plaza blew up in front of this finca. With people on it." The fine: ${pesos}.`,
             ignored: (pesos) => `He got tired of waiting and wrote the fine anyway: ${pesos}, straight from the coffee tin.`,
         },
     },

@@ -9,7 +9,7 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, COOP_LEVELS, EGG, ROAD_Y, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, COOP_LEVELS, EGG, ESCOPETA, ROAD_Y, THREATS, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
 import { boostDef, coopSlots, hasArea, housing, oldHens, trayCap } from './state.js';
@@ -200,6 +200,8 @@ export function createScene(host, sprites, world, { onTap }) {
     const SHAKE_MS = 260;
     let blasts = []; // { x, y, at, pellets: [[dx, dy]], puffs: [[dx, vx, size]] }
     let shakeAt = -Infinity;
+    let shakeFor = SHAKE_MS;
+    let shakePx = 6;
 
     /**
      * A shot landing at world (x, y): a white flash over the farm, a burst of
@@ -211,7 +213,108 @@ export function createScene(host, sprites, world, { onTap }) {
         const pellets = Array.from({ length: 9 }, () => [Math.round((Math.random() - 0.5) * 14), Math.round((Math.random() - 0.5) * 8)]);
         const puffs = Array.from({ length: 4 }, (_, i) => [(i - 1.5) * 4, (Math.random() - 0.5) * 6, 3 + Math.floor(Math.random() * 3)]);
         blasts.push({ x, y, at, pellets, puffs });
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) shakeAt = at;
+        shake(at, SHAKE_MS, 6);
+    }
+
+    /** Shake the canvas for `ms`, up to `px` CSS px each way (unless the player prefers reduced motion). */
+    function shake(at, ms, px) {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        shakeAt = at;
+        shakeFor = ms;
+        shakePx = px;
+    }
+
+    /* ---------- the chiva blowing up ---------- */
+
+    const BOOM_MS = 2600;
+    const BUS_COLORS = [PALETTE.r, PALETTE.y, PALETTE.b, PALETTE.g, PALETTE.n, PALETTE.w, PALETTE.L, PALETTE.k];
+    let booms = []; // { x, y, at, bits: [{ x, y, vx, vy, size, color }], puffs: [[dx, vx, size]] }
+
+    /**
+     * The chiva going up at world (x, y): a long white flash, a fireball that
+     * swells and burns down, bits of bus, sacks and plantains flying out and
+     * falling back on the road, a black smoke column, and a long hard shake.
+     */
+    function explode(x, y) {
+        const at = performance.now();
+        const bits = Array.from({ length: 28 }, () => {
+            const a = -Math.PI * Math.random(); // upwards, any side
+            const v = 40 + Math.random() * 90;
+            return { x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, size: 2 + Math.floor(Math.random() * 3), color: BUS_COLORS[Math.floor(Math.random() * BUS_COLORS.length)] };
+        });
+        const puffs = Array.from({ length: 9 }, (_, i) => [(i - 4) * 5, (Math.random() - 0.5) * 10, 6 + Math.floor(Math.random() * 5)]);
+        booms.push({ x, y, at, bits, puffs, last: at });
+        shake(at, 800, 14);
+    }
+
+    function drawBooms(now) {
+        booms = booms.filter((b) => now - b.at < BOOM_MS);
+        for (const b of booms) {
+            const ms = now - b.at;
+            const dt = Math.min(0.05, (now - b.last) / 1000);
+            b.last = now;
+            // Black smoke, rising high and spreading.
+            if (ms > 200) {
+                const p = (ms - 200) / (BOOM_MS - 200);
+                ctx.globalAlpha = 0.9 * (1 - p);
+                for (const [dx, vx, size] of b.puffs) blob(b.x + dx * (1 + p) + vx * p * 4, b.y - 10 - p * 70 - Math.abs(dx) * 0.5, size + Math.round(p * 12), PALETTE.A);
+                ctx.globalAlpha = 1;
+            }
+            // The fireball: white, then a billowing red, orange and yellow cloud, burning down and rising.
+            if (ms < 120) {
+                disc(b.x, b.y - 6, 26, PALETTE.W);
+                rays(b.x, b.y - 6, 24, 16, PALETTE.y);
+            } else if (ms < 1100) {
+                const grow = Math.min(1, (ms - 120) / 330);
+                const fade = ms < 450 ? 0 : (ms - 450) / 650;
+                const r = (16 + grow * 10) * (1 - fade * 0.8);
+                const cy = b.y - 8 - fade * 18;
+                const lobes = [[0, 0, 1], [-0.9, 0.3, 0.7], [0.9, 0.3, 0.7], [-0.5, -0.7, 0.65], [0.5, -0.7, 0.65]];
+                const layers = fade < 0.5 ? [[PALETTE.r, 1], [PALETTE.Y, 0.72], [PALETTE.y, 0.45]] : [[PALETTE.A, 1], [PALETTE.R, 0.7], [PALETTE.r, 0.4]];
+                for (const [color, k] of layers) for (const [dx, dy, size] of lobes) disc(b.x + dx * r, cy + dy * r, r * size * k, color);
+                if (ms < 450) rays(b.x, cy, r + 4, 10, PALETTE.o);
+            }
+            // Bits of bus: fly out, fall, and lie on the road.
+            for (const bit of b.bits) {
+                if (bit.y < ROAD_Y + 2 || bit.vy < 0) {
+                    bit.vy += 160 * dt;
+                    bit.x += bit.vx * dt;
+                    bit.y = Math.min(ROAD_Y + 2, bit.y + bit.vy * dt);
+                }
+                blob(bit.x, bit.y, bit.size, bit.color);
+            }
+        }
+    }
+
+    /** A filled pixel circle of radius `r`. */
+    function disc(x, y, r, color) {
+        if (r < 1) return;
+        ctx.fillStyle = color;
+        for (let dy = -Math.floor(r); dy <= r; dy++) {
+            const w = Math.round(Math.sqrt(r * r - dy * dy));
+            ctx.fillRect(Math.round(x - w), Math.round(y + dy), w * 2, 1);
+        }
+    }
+
+    /** The chiva's wreck on the road: flames that die down, and smoke. */
+    function drawWreck(now) {
+        const w = world.wreck;
+        if (!w) return;
+        const left = w.time / ESCOPETA.chiva.wreck;
+        const flames = Math.ceil(left * 6);
+        for (let k = 0; k < flames; k++) {
+            const fx = w.x - 22 + k * 9 + Math.sin(now / 90 + k * 2) * 1.5;
+            const h = 4 + ((Math.floor(now / 80) + k * 3) % 4);
+            blob(fx, SCENE_H - 26 - h / 2, 4, PALETTE.r);
+            blob(fx, SCENE_H - 27 - h / 2, 3, PALETTE.Y);
+            blob(fx, SCENE_H - 26 - h, 2, PALETTE.y);
+        }
+        for (let k = 0; k < 4; k++) {
+            const p = (now / 2000 + k / 4) % 1;
+            ctx.globalAlpha = 0.6 * (1 - p) * Math.min(1, left * 2);
+            blob(w.x - 10 + k * 7 + Math.sin(p * 5 + k) * 4, SCENE_H - 32 - p * 40, 5 + Math.round(p * 7), PALETTE.A);
+        }
+        ctx.globalAlpha = 1;
     }
 
     /** Burst rays: 8 directions, `len` long from radius `r`, in `color`. */
@@ -225,6 +328,7 @@ export function createScene(host, sprites, world, { onTap }) {
 
     /** A pixel blob: a square with its corners cut, `size` across. */
     function blob(x, y, size, color) {
+        size = Math.round(size);
         ctx.fillStyle = color;
         if (size <= 2) return ctx.fillRect(Math.round(x), Math.round(y), size, size);
         ctx.fillRect(Math.round(x - size / 2) + 1, Math.round(y - size / 2), size - 2, size);
@@ -366,6 +470,7 @@ export function createScene(host, sprites, world, { onTap }) {
             const frame = world.chiva.phase !== 'loading' && Math.floor(time / 120) % 2 ? 'bob' : 'idle';
             things.push([ROAD_Y + 1, sprites.chiva[frame], Math.round(world.chiva.x), SCENE_H, false]);
         }
+        if (world.wreck) things.push([ROAD_Y + 1, sprites.chivaWreck.idle, Math.round(world.wreck.x), SCENE_H, false]);
         drawThreats(time, cam, things);
         // A boost in the yard: it bobs, and blinks in its last seconds.
         const b = world.boost;
@@ -385,18 +490,23 @@ export function createScene(host, sprites, world, { onTap }) {
         things.sort((a, b) => a[0] - b[0]);
         for (const [, img, x, y, flip] of things) drawSprite(ctx, img, x, y, flip);
         drawBrokenRobot(now);
+        drawWreck(now);
         drawBlasts(now);
+        drawBooms(now);
         ctx.restore();
-        // The blast's flash over the whole farm, and the shake.
+        // The blast's flash over the whole farm (longer for the chiva), and the shake.
         const since = now - (blasts.at(-1)?.at ?? -Infinity);
-        if (since < 120) {
-            ctx.globalAlpha = 0.55 * (1 - since / 120);
+        const boomSince = now - (booms.at(-1)?.at ?? -Infinity);
+        const flash = boomSince < 300 ? 0.85 * (1 - boomSince / 300) : since < 120 ? 0.55 * (1 - since / 120) : 0;
+        if (flash > 0) {
+            ctx.globalAlpha = flash;
             ctx.fillStyle = PALETTE.W;
             ctx.fillRect(0, 0, viewW, SCENE_H);
             ctx.globalAlpha = 1;
         }
-        const shaking = now - shakeAt < SHAKE_MS;
-        canvas.style.transform = shaking ? `translate(${Math.round((Math.random() - 0.5) * 6)}px, ${Math.round((Math.random() - 0.5) * 6)}px)` : '';
+        const shaking = now - shakeAt < shakeFor;
+        const amp = shakePx * (1 - (now - shakeAt) / shakeFor);
+        canvas.style.transform = shaking ? `translate(${Math.round((Math.random() - 0.5) * 2 * amp)}px, ${Math.round((Math.random() - 0.5) * 2 * amp)}px)` : '';
 
         updateOverlay();
     }
@@ -473,7 +583,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
+    return { draw, rebuild, float, blast, explode, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
 }
 
 /* ---------- static layers ---------- */

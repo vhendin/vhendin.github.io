@@ -690,6 +690,27 @@ export function loseWorker(state, id) {
     if (i >= 0) state.workers.splice(i, 1);
 }
 
+/** A shot pollito: one fewer chick growing, from the youngest batch. */
+export function loseChick(state) {
+    const groups = state.incubator?.chicks;
+    if (!groups?.length) return;
+    const youngest = groups.reduce((a, b) => (b.timer > a.timer ? b : a));
+    youngest.n -= 1;
+    state.incubator.chicks = groups.filter((g) => g.n > 0);
+}
+
+/** A shot pet (`kind` 'dog' or 'cat'): its defence is gone until bought again. Returns the pet's name. */
+export function losePet(state, kind) {
+    const def = DEFENCES.find((d) => d.pet === kind);
+    state.defences = state.defences.filter((id) => id !== def.id);
+    return def.name;
+}
+
+/** A blown-up channel (the chiva): gone until bought again. */
+export function loseChannel(state, id) {
+    delete state.channels[id];
+}
+
 /** What fixing the shot Recogetrón costs: a share of its price. */
 export const repairCost = () => Math.ceil((workerDef('robot').cost * ESCOPETA.repair) / 100) * 100;
 
@@ -711,10 +732,10 @@ export function buyShells(state) {
     return true;
 }
 
-/** What the police want for a shot neighbour: { fine, bribe }; a captain (after a mordida) doubles the fine. */
-export function policeDemand(state, captain = false) {
+/** What the police want for a shot neighbour: { fine, bribe }; a captain (after a mordida) doubles the fine, and `times` multiplies it (the chiva). */
+export function policeDemand(state, captain = false, times = 1) {
     const { share, min, bribe } = ESCOPETA.police;
-    const fine = Math.max(min, Math.round((state.pesos * share) / 1_000) * 1_000) * (captain ? 2 : 1);
+    const fine = Math.max(min, Math.round((state.pesos * share) / 1_000) * 1_000) * (captain ? 2 : 1) * times;
     return { fine, bribe: Math.round((fine * bribe) / 1_000) * 1_000 };
 }
 

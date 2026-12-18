@@ -309,6 +309,13 @@ export function createAudio() {
         // La ruleta: a click per slice past the pointer.
         tick: [() => tone(0, { freq: 1800, dur: 0.02, vol: 0.08 }), 0.02],
         // La escopeta: a blast and its echo; the police whistle; a neighbour's yelp.
+        // The chiva going up: a long rumbling blast, a crack, and debris raining down.
+        boom: [() => {
+            noise(0, { dur: 2.2, vol: 0.6, freq: 1800, to: 60, attack: 0.002 });
+            tone(0, { freq: 90, to: 25, dur: 1.2, type: 'triangle', vol: 0.5, attack: 0.002 });
+            noise(0.05, { dur: 0.25, vol: 0.3, filter: 'highpass', freq: 2500 });
+            for (let k = 0; k < 6; k++) noise(0.6 + k * 0.17, { dur: 0.08, vol: 0.08, filter: 'bandpass', freq: 1500 + k * 300, q: 3 });
+        }, 2.5],
         bang: [() => { noise(0, { dur: 0.5, vol: 0.5, freq: 3000, to: 150, attack: 0.001 }); tone(0, { freq: 120, to: 40, dur: 0.25, type: 'triangle', vol: 0.4, attack: 0.001 }); noise(0.18, { dur: 0.4, vol: 0.08, freq: 800, to: 150 }); }, 0.2],
         whistle: [() => { tone(0, { freq: 2100, dur: 0.25, type: 'sine', vol: 0.12, vibrato: 60 }); tone(0.32, { freq: 2100, dur: 0.45, type: 'sine', vol: 0.12, vibrato: 60 }); }, 2],
         yelp: [() => tone(0, { freq: 500, to: 1400, dur: 0.2, type: 'sawtooth', vol: 0.12 }), 0.5],

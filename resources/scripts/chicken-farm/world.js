@@ -8,7 +8,7 @@
  */
 
 import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, THREATS, YARD } from './data.js';
-import { stepFamily, stepPolice } from './escopeta.js';
+import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import {
     addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
@@ -25,7 +25,7 @@ export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
     // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js.
-    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, state, events: [] };
+    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, wreck: null, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -239,6 +239,7 @@ export function stepWorld(world, dt) {
     stepThreats(world, dt, dt / state.speed);
     stepPolice(world, dt, dt / state.speed);
     stepFamily(world, dt, dt / state.speed);
+    stepWreck(world, dt);
 }
 
 /* ---------- boosts: one turns up in the yard now and then; a tap uses it ---------- */

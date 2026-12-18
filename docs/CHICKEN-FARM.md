@@ -67,7 +67,10 @@ npx http-serve -p 3002 -c-1
   - A hit neighbour (birdshot) runs off and stays away 4 game minutes; 40–90 game seconds later a policeman walks up to the gate and wants a fine of 10% of the cash (at least 50.000), or a mordida of half that. 3 in 10 mordidas come back 2–4 minutes later with the captain and a double fine, no mordida taken. He waits 20 real seconds; silence pays the fine.
   - A hit nephew (the sobrino or a primo) dies where he stands (lying on his side; the hens peck at him too) and his place can be hired again (a primo's name goes to the next one hired; perks stay bought). 8–15 game seconds later his mother, David's sister, walks up to the gate in mourning: 15% of the cash (at least 30.000) per dead nephew for the funeral. *No pago*, or no answer in 20 real seconds, and she takes 1,5× that from the coffee tin.
   - A hit Recogetrón breaks: crossed eyes, its light out, smoke and sparks; it stands still (offline too) until *Arreglar* in its shop row (30% of its price, 120.000).
-  - Live only: offline there's no shooting, and the police and the sister don't survive a reload. The sim bot doesn't use it.
+  - A hit pollito (from la incubadora) dies, feet up: one fewer young hen on the way.
+  - A hit Firulais or Michi dies, feet up, and the defence is gone: buy it again under Defensa to get a new one.
+  - A hit chiva blows up (`scene.explode`): a long white flash, a round fireball that burns down into smoke, bits of bus raining on the road, a black smoke column, a long hard shake, *¡BUUUM!* and a rumbling boom. The fireball hits everything within 30 px of the bus by the same rules as a shot (hens, pollitos, pets, nephews, the neighbour, the vacuna man, a threat). The channel is gone until bought again, the charred wreck burns on the road for a game minute (`world.wreck`), and the police come (as for the neighbour, once) for a double fine.
+  - Live only: offline there's no shooting, and the police, the sister and the wreck don't survive a reload. The sim bot doesn't use it.
 - **Questions that can't be missed**: choices (la vacuna, the sancocho) open a dialog with David's portrait over the game (`ui.ask`); the game keeps running behind it, and its buttons ignore taps for 0,6 s so a tap meant for something else can't answer.
 - **David's goals** (`goals.js`): one goal at a time under the pickups (🎯, with progress for counts and the reward), from "Get 4 hens" to "Get 200 hens" through every building, helper and sales channel (`GOALS` in data.js, 24 goals). Met: the farm pauses under a popup with pixel confetti (none with reduced motion): David, the goal, the reward and the next goal; *¡Cobrar!* pays the reward (a floater) and play goes on. Until it's collected nothing is paid, so a reload with the popup open shows it again. A goal already met when it comes up (an older save, or done early) is skipped without a reward, so an older farm starts at its next real goal. Tap the line to hear it again. The first announcement after loading waits 15 s, and nothing comes up while the vacation report is open.
 - **David** is not in the yard: his portrait sits in the sky corner and shows his mood (happy, worried when feed runs out or the yard is full, surprised for golden eggs, big buys and threats, sad when hens die). He talks in a speech bubble; tap him for a quip.
@@ -94,7 +97,7 @@ npx http-serve -p 3002 -c-1
 | `resources/scripts/chicken-farm/scene.js` | Swipeable camera, parallax layers, cached ground, y-sorted drawing, edge arrows (red for a threat out of view), floating text |
 | `resources/scripts/chicken-farm/offline.js` | Offline progress: catches up time away on the saved state (laying, helper pick rate, trays and the belt, feed, channels, the sobrino at the gate, mild threats) and returns the report |
 | `resources/scripts/chicken-farm/audio.js` | Sound effects and music: a small Web Audio synth (tones, filtered noise, little tunes), one recipe per effect, throttling, the cumbia and attack loops on a step sequencer, the sound and music settings |
-| `resources/scripts/chicken-farm/escopeta.js` | La escopeta: the shot (spread, everything it hits and what that does), the police after a shot neighbour, the sister after a shot nephew |
+| `resources/scripts/chicken-farm/escopeta.js` | La escopeta: the shot (spread, everything it hits and what that does), the chiva's fireball and wreck, the police after a shot neighbour or chiva, the sister after a shot nephew |
 | `resources/scripts/chicken-farm/ruleta.js` | La ruleta: where the wheel stops (by weight) and what each slice does to the farm (no DOM; the spins and their price are in `state.js`, the card in `ui.js`) |
 | `resources/scripts/chicken-farm/tips.js` | David's tips: when each one fires (rules in priority order), one at a time, highlight targets |
 | `resources/scripts/chicken-farm/ui.js` | Top bar, David's portrait dock + speech bubble, sell button, shop with tabs, coop panel, questions, goal popup with confetti, intro dialog, number formatting |
@@ -161,6 +164,8 @@ Current sprites:
 | `hermana` | idle, walk (David's sister: the neighbour in mourning, black veil and grey dress) | 16×19 |
 | `sobrinoDead`, `primoRedDead`, `primoGreenDead`, `primoWhiteDead` | idle (a shot nephew lying on his side) | 19×14 |
 | `shotgun` | idle (la escopeta, for its button) | 18×6 |
+| `chickDead`, `dogDead`, `catDead` | idle (a shot pollito, Firulais or Michi, feet up) | 10×9, 16×12, 13×9 |
+| `chivaWreck` | idle (the chiva burnt black, cargo and passengers gone) | 62×36 |
 | `foxDead`, `chuchaDead`, `vacunaDead` | idle (shot bodies: the animals upside down, the man on his back, rotated from his sprite) | 18×12, 17×9, 19×10 |
 | `sobrino` | idle, walk, phone | 14×19 |
 | `primoRed`, `primoGreen`, `primoWhite` | the sobrino recoloured (cap, shirt) for Brayan, Yeison and Stiven | 14×19 |
