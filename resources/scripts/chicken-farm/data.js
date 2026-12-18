@@ -505,10 +505,11 @@ export const DEFENCES = [
  *   its price.
  * - A hit pollito dies (one fewer young hen on the way). A hit Firulais or
  *   Michi dies, and the defence is gone until it's bought again.
- * - A hit chiva blows up: the channel is gone until it's bought again, the
- *   fireball hits everything within `chiva.radius` px of the bus (as a shot
- *   would), the wreck burns on the road for `chiva.wreck` game seconds, and
- *   the police come for `chiva.fine` × the fine.
+ * - A hit vehicle on the road (the chiva, or another buyer's tricycle, truck
+ *   or tanker) blows up: that channel is gone until it's bought again, the
+ *   fireball hits everything within `chiva.radius` px of it (as a shot would,
+ *   and can set off the next vehicle), the wreck burns on the road for
+ *   `chiva.wreck` game seconds, and the police come for `chiva.fine` × the fine.
  */
 export const ESCOPETA = {
     cost: 300_000,
@@ -775,7 +776,13 @@ export const TEXT = {
         nephew: (names) => `¡NO! ${names.join(' and ')}… dead. In the yard. With the hens looking. My sister is going to kill me.`,
         chick: (n) => (n === 1 ? 'A pollito. I shot a pollito. That\'s it, I\'m going to hell.' : `${n} pollitos in one shot. The incubator hums like nothing happened.`),
         pet: (names) => `¡${names.join(' y ')}! Shot, guarding the hens. The shop sells another one. It won't be the same.`,
-        chiva: 'The chiva went up like a castillo de pólvora on New Year\'s. Sacks, plantains, a chicken in the air. The passengers… let\'s not talk about the passengers.',
+        // A vehicle on the road blown up, by kind (the first one, if a fireball set off another).
+        vehicle: {
+            chiva: 'The chiva went up like a castillo de pólvora on New Year\'s. Sacks, plantains, a chicken in the air. The passengers… let\'s not talk about the passengers.',
+            tienda: 'Don Chepe\'s tricycle went up in a cloud of egg cartons. Don Chepe walked off with his hat smoking. The tienda won\'t buy from us again. Or say hello.',
+            super: 'The súper\'s truck exploded. A whole fridge of yoghurt raining down on the vereda. Their lawyers will call. Their buyer won\'t.',
+            liquido: 'The tanker blew up and it rained huevo líquido over half the vereda. Tortilla for everyone. La planta has torn up the contract.',
+        },
         robot: 'Pellets in the Recogetrón. Sparks, smoke, a sad beep. It\'s not picking anything up until it\'s fixed: in the shop, under Ayudantes.',
         repaired: 'The cousin welded the holes shut. The Recogetrón beeps again. Mostly happily.',
         broken: 'Shot. Not working.',
@@ -795,7 +802,13 @@ export const TEXT = {
             bribe: (pesos) => `Mordida: ${pesos}`,
             paid: (pesos) => `Paid the fine: ${pesos}. With a receipt and everything.`,
             bribed: (pesos) => `${pesos} in a folded newspaper. "Aquí no pasó nada." Let's hope.`,
-            chiva: (pesos) => `The police at the gate, sweating. "The chiva to the plaza blew up in front of this finca. With people on it." The fine: ${pesos}.`,
+            // After a blown-up vehicle, by kind.
+            vehicle: {
+                chiva: (pesos) => `The police at the gate, sweating. "The chiva to the plaza blew up in front of this finca. With people on it." The fine: ${pesos}.`,
+                tienda: (pesos) => `The police at the gate. "Don Chepe's tricycle blew up in front of this finca. With Don Chepe on it. He's fine. The tricycle isn't." The fine: ${pesos}.`,
+                super: (pesos) => `The police at the gate, with a man in a tie from the súper. "Their truck blew up in front of this finca." The fine: ${pesos}.`,
+                liquido: (pesos) => `The police at the gate, egg in their hair. "The plant's tanker blew up in front of this finca. The whole road is a tortilla." The fine: ${pesos}.`,
+            },
             ignored: (pesos) => `He got tired of waiting and wrote the fine anyway: ${pesos}, straight from the coffee tin.`,
         },
     },

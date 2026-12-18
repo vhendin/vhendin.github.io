@@ -979,10 +979,10 @@ function lyingDown(rows) {
  * The chiva after la escopeta (60×34): burnt black and grey, the cargo and
  * the passengers gone, a few embers in the frame.
  */
-function charred(rows) {
+function charred(rows, { cargo = 5, hubs = 25 } = {}) {
     return rows.map((row, y) => [...row].map((c, x) => {
-        if (c === '.' || y < 5) return '.'; // the roof cargo is gone
-        if (c === 'e' && y > 25) return 'A'; // hubcaps
+        if (c === '.' || y < cargo) return '.'; // the roof cargo (the rows above `cargo`) is gone
+        if (c === 'e' && y > hubs) return 'A'; // hubcaps
         if (c === 'k') return 'k';
         const n = (x * 7 + y * 13) % 11;
         return n === 0 ? 'R' : n < 4 ? 'A' : n < 8 ? 'k' : 'n';
@@ -1147,6 +1147,10 @@ export const SPRITES = {
     palm: { outline: true, frames: { idle: palm } },
     chiva: { outline: true, frames: { idle: chiva(), bob: chiva({ bob: 1 }) } },
     chivaWreck: { outline: true, frames: { idle: charred(chiva()) } },
+    // The other buyers' vehicles, shot: Don Chepe's hat and the cartons are gone with the top rows.
+    tiendaWreck: { outline: true, frames: { idle: charred(tiendaTrike(), { cargo: 6, hubs: 18 }) } },
+    superWreck: { outline: true, frames: { idle: charred(superTruck(), { cargo: 1, hubs: 22 }) } },
+    liquidoWreck: { outline: true, frames: { idle: charred(tankerTruck(), { cargo: 1, hubs: 22 }) } },
     tienda: { outline: true, frames: { idle: tiendaTrike(), b: tiendaTrike({ pedal: true }) } },
     super: { outline: true, frames: { idle: superTruck(), bob: superTruck({ bob: 1 }), left: superTruck({ left: true }), leftBob: superTruck({ bob: 1, left: true }) } },
     liquido: { outline: true, frames: { idle: tankerTruck(), bob: tankerTruck({ bob: 1 }), left: tankerTruck({ left: true }), leftBob: tankerTruck({ bob: 1, left: true }) } },

@@ -588,15 +588,17 @@ function startGame(audio) {
 
     /**
      * What a shot (la escopeta's or Don Efraín's) hit besides a threat or a
-     * vacuna man: the chiva going up, sounds and feathers, and David on the
+     * vacuna man: vehicles going up, sounds and feathers, and David on the
      * worst of it, in the lines of `t`. Returns true if he said anything.
      */
-    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, chiva }, t) {
-        if (chiva) {
-            scene.explode(chiva.x, chiva.y);
-            setTimeout(() => sfx('boom'), 60);
-            scene.float('¡BUUUM!', chiva.x, chiva.y - 30, 'bang');
-        }
+    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, vehicles = [] }, t) {
+        vehicles.forEach((v, i) => {
+            setTimeout(() => {
+                scene.explode(v.x, v.y);
+                sfx('boom');
+                scene.float('¡BUUUM!', v.x, v.y - 30, 'bang');
+            }, 60 + i * 250); // a chain of them goes off one after another
+        });
         if (neighbour || nephews.length || pets.length) setTimeout(() => sfx('yelp'), 150);
         else if (robot) setTimeout(() => sfx('zap'), 120);
         else if (hens || chicks) setTimeout(() => sfx('kill'), 120);
@@ -604,7 +606,7 @@ function startGame(audio) {
         if (nephews.length) {
             setTimeout(() => sfx('sad'), 700);
             ui.say(t.nephew(nephews), 'sad', 9000);
-        } else if (chiva) ui.say(t.chiva, 'surprised', 10000);
+        } else if (vehicles.length) ui.say(t.vehicle[vehicles[0].kind], 'surprised', 10000);
         else if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
         else if (pets.length) ui.say(t.pet(pets), 'sad', 9000);
         else if (hens) ui.say(t.hen(hens), 'sad', 8000);
@@ -679,7 +681,7 @@ function startGame(audio) {
     /** Closes the open police question, if any. */
     let closePolice = null;
 
-    /** The police at the gate after a shot neighbour or a blown-up chiva: pay the fine, or a mordida (a captain takes none). */
+    /** The police at the gate after a shot neighbour or a blown-up vehicle: pay the fine, or a mordida (a captain takes none). */
     function askPolice({ captain, chiva, fine, bribe }) {
         const t = TEXT.escopeta.police;
         const choices = [{ label: t.fine(formatPesos(fine)), primary: true, run: () => {
@@ -690,7 +692,8 @@ function startGame(audio) {
             const paid = answerPolice(world, 'bribe');
             if (paid !== null) ui.say(t.bribed(formatPesos(paid)), 'worried', 6000);
         } });
-        closePolice = ui.ask((captain ? t.captain : chiva ? t.chiva : t.here)(formatPesos(fine)), choices, 'worried',
+        const vehicle = chiva === true ? 'chiva' : chiva; // the blown-up vehicle's kind
+        closePolice = ui.ask((captain ? t.captain : vehicle ? t.vehicle[vehicle] : t.here)(formatPesos(fine)), choices, 'worried',
             () => (world.police?.phase === 'here' ? world.police.wait / world.police.waitFull : 0));
     }
 

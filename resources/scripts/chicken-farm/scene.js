@@ -16,11 +16,8 @@ import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THR
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { boostDef, channelVisit, coopSlots, hasArea, hasDefence, housing, oldHens, trayCap } from './state.js';
-import { WORLD_W } from './world.js';
-
-/** Channel pickups the scene saw arrive, so one only drives off after it came. */
-const visitSeen = {};
+import { boostDef, coopSlots, hasArea, hasDefence, housing, oldHens, trayCap } from './state.js';
+import { WORLD_W, roadVisit } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
 const BELT_Y = 113; // top of the conveyor belt, just in front of the coops
@@ -339,25 +336,28 @@ export function createScene(host, sprites, world, { onTap }) {
         }
     }
 
-    /** The chiva's wreck on the road: flames that die down, and smoke. */
+    /** The wrecks on the road: flames along the top of each, dying down, and smoke. */
     function drawWreck(now) {
-        const w = world.wreck;
-        if (!w) return;
-        const left = w.time / ESCOPETA.chiva.wreck;
-        const flames = Math.ceil(left * 6);
-        for (let k = 0; k < flames; k++) {
-            const fx = w.x - 22 + k * 9 + Math.sin(now / 90 + k * 2) * 1.5;
-            const h = 4 + ((Math.floor(now / 80) + k * 3) % 4);
-            blob(fx, SCENE_H - 26 - h / 2, 4, PALETTE.r);
-            blob(fx, SCENE_H - 27 - h / 2, 3, PALETTE.Y);
-            blob(fx, SCENE_H - 26 - h, 2, PALETTE.y);
+        for (const w of world.wrecks) {
+            const img = sprites[`${w.kind}Wreck`].idle;
+            const top = SCENE_H - img.height + 6; // where the flames burn: the top of the charred body
+            const span = img.width - 16;
+            const left = w.time / ESCOPETA.chiva.wreck;
+            const flames = Math.ceil(left * (Math.floor(span / 9) + 1)); // 9 px apart, dying out from the front
+            for (let k = 0; k < flames; k++) {
+                const fx = w.x - span / 2 + k * 9 + Math.sin(now / 90 + k * 2) * 1.5;
+                const h = 4 + ((Math.floor(now / 80) + k * 3) % 4);
+                blob(fx, top - h / 2, 4, PALETTE.r);
+                blob(fx, top - 1 - h / 2, 3, PALETTE.Y);
+                blob(fx, top - h, 2, PALETTE.y);
+            }
+            for (let k = 0; k < 4; k++) {
+                const p = (now / 2000 + k / 4) % 1;
+                ctx.globalAlpha = 0.6 * (1 - p) * Math.min(1, left * 2);
+                blob(w.x - span / 4 + (k * span) / 8 + Math.sin(p * 5 + k) * 4, top - 6 - p * 40, 5 + Math.round(p * 7), PALETTE.A);
+            }
+            ctx.globalAlpha = 1;
         }
-        for (let k = 0; k < 4; k++) {
-            const p = (now / 2000 + k / 4) % 1;
-            ctx.globalAlpha = 0.6 * (1 - p) * Math.min(1, left * 2);
-            blob(w.x - 10 + k * 7 + Math.sin(p * 5 + k) * 4, SCENE_H - 32 - p * 40, 5 + Math.round(p * 7), PALETTE.A);
-        }
-        ctx.globalAlpha = 1;
     }
 
     /** Burst rays: 8 directions, `len` long from radius `r`, in `color`. */
@@ -609,12 +609,8 @@ export function createScene(host, sprites, world, { onTap }) {
         }
         // The other buyers' pickups: Don Chepe's tricycle, the súper's truck, the plant's tanker.
         for (const def of CHANNELS) {
-            const visit = channelVisit(state, def);
-            if (visit && visit.phase !== 'leaving') visitSeen[def.id] = true;
-            if (!visit || (visit.phase === 'leaving' && !visitSeen[def.id])) {
-                visitSeen[def.id] = false;
-                continue;
-            }
+            const visit = def.visit && roadVisit(world, def);
+            if (!visit) continue;
             const frames = sprites[def.id];
             const leaving = visit.phase === 'leaving';
             const moving = visit.phase !== 'here' && Math.floor(time / (def.id === 'tienda' ? 200 : 120)) % 2;
@@ -626,7 +622,7 @@ export function createScene(host, sprites, world, { onTap }) {
             const frame = leaving ? (moving ? 'leftBob' : 'left') : moving ? 'bob' : 'idle';
             things.push([ROAD_Y + 0.5, frames[frame], Math.round(visit.x), SCENE_H, false]);
         }
-        if (world.wreck) things.push([ROAD_Y + 1, sprites.chivaWreck.idle, Math.round(world.wreck.x), SCENE_H, false]);
+        for (const w of world.wrecks) things.push([ROAD_Y + 1, sprites[`${w.kind}Wreck`].idle, Math.round(w.x), SCENE_H, false]);
         drawThreats(time, cam, things);
         // La torre, with Don Efraín behind its railing: aiming, holding the rifle, or asleep.
         if (state.guard) {

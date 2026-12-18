@@ -14,7 +14,7 @@ import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUB
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import { stepGuard } from './guard.js';
 import {
-    addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 import { facesBody, spawn, stepThreats, syncPets } from './threats.js';
 
@@ -29,7 +29,7 @@ export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
     // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js.
-    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, wreck: null, state, events: [] };
+    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, wrecks: [], visitSeen: {}, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -666,6 +666,7 @@ function stepChannels(world, dt) {
             stepChiva(world, def, channel, dt);
             continue;
         }
+        roadVisit(world, def);
         if (!channel.on) continue;
         const before = channel.timer;
         channel.timer -= dt;
@@ -678,6 +679,22 @@ function stepChannels(world, dt) {
             world.events.push({ type: 'channelSold', id: def.id, ...sellToChannel(state, def.id) });
         }
     }
+}
+
+/**
+ * A buyer's vehicle on the road (Don Chepe's tricycle, the súper's truck, the
+ * plant's tanker) as { x, phase }, or null. It comes from the channel's timer
+ * alone, so one that's leaving counts only if it was seen arriving: not right
+ * after the channel is bought, or after a reload.
+ */
+export function roadVisit(world, def) {
+    const visit = channelVisit(world.state, def);
+    if (visit && visit.phase !== 'leaving') world.visitSeen[def.id] = true;
+    if (!visit || (visit.phase === 'leaving' && !world.visitSeen[def.id])) {
+        world.visitSeen[def.id] = false;
+        return null;
+    }
+    return visit;
 }
 
 /** Fiado debts count down; then Don Chepe pays… or he doesn't. */

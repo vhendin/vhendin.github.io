@@ -6,22 +6,25 @@
  * A shot lands up to ESCOPETA.spread px off the tap and hits every body within
  * ESCOPETA.radius px of where it lands (a body is a box over its feet): the
  * threat dies and the next one waits longer, a vacuna man on the road stops
- * being a problem, hens, pollitos, pets and nephews die, the robot breaks, the
- * chiva blows up (a fireball that hits everything near it, and the police come),
- * and the neighbour runs off and sends the police.
+ * being a problem, hens, pollitos, pets and nephews die, the robot breaks, a
+ * vehicle on the road (the chiva, Don Chepe's tricycle, the súper's truck, the
+ * plant's tanker) blows up (a fireball that hits everything near it, that
+ * buyer is gone until bought again, and the police come), and the neighbour
+ * runs off and sends the police.
  */
 
-import { ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
+import { CHANNELS, ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
 import { familyDemand, loseChannel, loseChick, loseHen, losePet, loseWorker, payPolice, policeDemand, threatWait } from './state.js';
+import { roadVisit } from './world.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
 // Half-width and height of a body, over its feet.
-const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], chiva: [30, 34] };
+const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27] };
 // Where the police stand: next to la vacuna's spot at the gate. The sister stands on its other side.
 const POLICE_X = VACUNA.gateX + 12;
 const FAMILY_X = VACUNA.gateX - 12;
-// The chiva's wheels, at the bottom of the scene.
+// The vehicles' wheels, at the bottom of the scene.
 const BUS_Y = ROAD_Y + 2;
 
 /** True if a blast at (ix, iy) reaching `radius` px hits a body with its feet at (x, y). */
@@ -36,10 +39,11 @@ export const canShoot = (world) => world.state.escopeta;
 
 /**
  * Fire at (x, y) in world px (the caller checks there are shells). Uses a
- * shell and does what the pellets hit; a hit chiva blows up and its fireball
+ * shell and does what the pellets hit; a hit vehicle blows up and its fireball
  * hits everything around it too. Returns { x, y, kill (the threat's kind, or
  * null), vacuna, hens, neighbour (her name, or null), nephews (their names),
- * robot, chicks, pets (their names), chiva (where it blew up, or null) }.
+ * robot, chicks, pets (their names), vehicles (the ones that blew up: { kind,
+ * x, y }, kind being the channel's id) }.
  */
 export function fire(world, x, y) {
     const { state } = world;
@@ -54,25 +58,25 @@ export function fire(world, x, y) {
 
 /**
  * A shot landing at (ix, iy) that hits everything within `radius` px (la
- * escopeta's, or the vigilante's bullet): what it hits, the chiva's fireball,
- * and who comes to the gate about it (the sister, the police). Returns the
- * same result as fire(), without an event. With `vehicles: false` (Don
- * Efraín's bullets) it passes the chiva by: blowing one up is only ever the
- * player's own doing.
+ * escopeta's, or the vigilante's bullet): what it hits, the fireballs of the
+ * vehicles it blows up (one can set off the next), and who comes to the gate
+ * about it (the sister, the police). Returns the same result as fire(),
+ * without an event. With `vehicles: false` (Don Efraín's bullets) it passes
+ * the vehicles by: blowing one up is only ever the player's own doing.
  */
 export function shot(world, ix, iy, radius, { vehicles = true } = {}) {
-    const result = { x: ix, y: iy, kill: null, vacuna: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], chiva: null };
+    const result = { x: ix, y: iy, kill: null, vacuna: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles);
-    if (result.chiva) strike(world, result.chiva.x, result.chiva.y, ESCOPETA.chiva.radius, result);
+    for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
         if (world.family?.phase === 'coming') world.family.names.push(...result.nephews);
         else if (world.familyLater) world.familyLater.names.push(...result.nephews);
         else world.familyLater = { timer: rand(...ESCOPETA.family.after), names: [...result.nephews] };
     }
     // The police come once, for the worst of it.
-    if ((result.neighbour || result.chiva) && !world.police) {
+    if ((result.neighbour || result.vehicles.length) && !world.police) {
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
-        if (result.chiva) world.policeLater.chiva = true;
+        if (result.vehicles.length) world.policeLater.chiva = result.vehicles[0].kind; // which vehicle: their line, and the bigger fine
     }
     return result;
 }
@@ -144,19 +148,28 @@ function strike(world, ix, iy, radius, result, vehicles = true) {
         world.corpses.push({ x: w.x, y: w.y, flip: w.flip, time: THREATS.corpse, kind: w.sprite });
         result.nephews.push(w.name);
     }
-    // The chiva: it goes up, and leaves a burning wreck on the road.
+    if (!vehicles) return;
+    // A vehicle on the road: it goes up, leaves a burning wreck, and that buyer is gone.
+    const blowUp = (kind, x) => {
+        loseChannel(state, kind);
+        world.wrecks.push({ kind, x, time: ESCOPETA.chiva.wreck });
+        result.vehicles.push({ kind, x, y: BUS_Y - Math.round(BOX[kind][1] * 0.4) });
+    };
     const bus = world.chiva;
-    if (vehicles && bus && hit(bus.x, BUS_Y, BOX.chiva)) {
+    if (bus && hit(bus.x, BUS_Y, BOX.chiva)) {
         world.chiva = null;
-        loseChannel(state, 'chiva');
-        world.wreck = { x: bus.x, time: ESCOPETA.chiva.wreck };
-        result.chiva = { x: bus.x, y: BUS_Y - 14 };
+        blowUp('chiva', bus.x);
+    }
+    for (const def of CHANNELS) {
+        const visit = def.visit && state.channels[def.id] && roadVisit(world, def);
+        if (visit && hit(visit.x, BUS_Y, BOX[def.id])) blowUp(def.id, visit.x);
     }
 }
 
-/** The chiva's wreck burns on the road, then is towed away. `dt` is game seconds. */
+/** The wrecks burn on the road, then are towed away. `dt` is game seconds. */
 export function stepWreck(world, dt) {
-    if (world.wreck && (world.wreck.time -= dt) <= 0) world.wreck = null;
+    for (const w of world.wrecks) w.time -= dt;
+    world.wrecks = world.wrecks.filter((w) => w.time > 0);
 }
 
 /**
@@ -213,7 +226,7 @@ export function stepPolice(world, dt, real) {
     const later = world.policeLater;
     if (later && !world.police && (later.timer -= dt) <= 0) {
         world.policeLater = null;
-        world.police = { x: -12, phase: 'coming', captain: later.captain, chiva: !!later.chiva, flip: false };
+        world.police = { x: -12, phase: 'coming', captain: later.captain, chiva: later.chiva || false, flip: false }; // chiva: the blown-up vehicle's kind (true in older saves: the chiva)
     }
     const p = world.police;
     if (!p) return;
