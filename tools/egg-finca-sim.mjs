@@ -151,6 +151,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         vacunaRefused: 0,
         hensTaken: 0,
         hungry: 0, // game seconds with no feed
+        full: 0, // game seconds with the basket (nearly) full
         live: { seconds: 0, earned: 0 },
         away: { seconds: 0, net: 0, earned: 0, spent: 0 },
         samples: [], // every 10 game minutes
@@ -165,6 +166,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     let incomeRate = 0; // pesos per game second, over the last couple of minutes
     let lastFull = -Infinity; // when the basket was last (nearly) full
     let lastSpoil = -Infinity; // when a yard egg last went bad
+    let lastKill = -Infinity; // when the fox last killed a hen
 
     const buy = (label, ok) => {
         if (!ok) return false;
@@ -242,8 +244,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         return { label: `addon ${id}`, cost: S.addonCost(c, addon), run: () => S.buyAddon(state, i, id) };
     }
 
-    function defenceOption() {
-        const open = D.DEFENCES.filter((d) => !S.defenceBlock(state, d));
+    function defenceOption(threat) {
+        const open = D.DEFENCES.filter((d) => !S.defenceBlock(state, d) && (!threat || d.threat === threat));
         if (!open.length) return null;
         const def = open.sort((a, b) => a.cost - b.cost)[0];
         return { label: `defence ${def.id}`, cost: def.cost, run: () => { if (!S.buyDefence(state, def.id)) return false; T.syncPets(world); return true; } };
@@ -296,11 +298,18 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         const list = [];
         if (!state.feedOrder && state.hens >= 12) list.push({ label: 'feed order', cost: D.FEED_ORDER.cost, run: () => S.buyFeedOrder(state) });
         if (t - lastFull < 60) list.push(basketOption());
+        // A basket that keeps filling up needs more buyers: the first sales channel that can be bought.
+        if (t - lastFull < 60) {
+            const channel = D.CHANNELS.map((c) => (state.channels[c.id] || S.channelBlock(state, c) ? null : channelOption(c.id))).find(Boolean);
+            if (channel) list.push({ ...channel, anyPrice: true }); // more income straight away: worth it even while saving for a goal
+        }
         if (state.workers.includes('sobrino') && t - lastSpoil < 60) list.push(workerOption('primo'));
         for (const perk of D.PERKS) {
             if (!S.hasPerk(state, perk.id) && state.workers.includes(perk.worker)) list.push({ label: `perk ${perk.id}`, cost: perk.cost, run: () => S.buyPerk(state, perk.id) });
         }
         if (state.workers.length || state.belt) list.push(addonOption('rollout'));
+        // Hens lost to the fox lately: the next fox defence (cheapest first).
+        if (t - lastKill < 300) list.push(defenceOption('fox'));
         return list.filter(Boolean);
     }
 
@@ -328,7 +337,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             const far = !g || (g.cost - cash) / Math.max(incomeRate, 1) > SAVE_FOR;
             if (!far) break;
             const cap = g ? g.cost * FILLER_SHARE : Infinity;
-            const fix = fillers().find((o) => o.cost <= cap && o.cost <= cash);
+            const fix = fillers().find((o) => (o.anyPrice || o.cost <= cap) && o.cost <= cash);
             if (fix) {
                 if (buy(fix.label, fix.run())) continue;
                 break;
@@ -371,6 +380,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             } else if (e.type === 'threatStopped' && e.by !== 'tap') {
                 m.stoppedByDefence += 1;
             } else if (e.type === 'henKilled') {
+                lastKill = t;
                 addLoss(S.henCost(state));
             } else if (e.type === 'eggEaten') {
                 addLoss(e.count * D.EGG.price);
@@ -405,7 +415,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     }
 
     function sample() {
-        m.samples.push({ min: Math.round(t / 60), hens: state.hens, pesos: Math.round(state.pesos), earned: state.stats.earned, eps: S.eggsPerSecond(state) });
+        m.samples.push({ min: Math.round(t / 60), hens: state.hens, pesos: Math.round(state.pesos), earned: state.stats.earned, laid: state.stats.laid, sold: state.stats.sold, eps: S.eggsPerSecond(state) });
     }
 
     /** Time away (the idler): the real offline catch-up, then the farm is rebuilt as on return. */
@@ -423,6 +433,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         m.fines += report.fines;
         m.vacunaPaid += report.vacuna;
         m.loss[state.defences.length ? 'guarded' : 'open'] += report.killed * S.henCost(state) + report.eaten * D.EGG.price;
+        if (report.killed) lastKill = t + seconds; // back home to crosses by the fence
         note(`away ${Math.round(seconds / 60)} min: +${report.earned} sold, −${report.spent} trip, ${report.killed} killed, ${report.eaten} eaten`);
         t += seconds;
         todo = [];
@@ -448,7 +459,10 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         if (state.defences.length) m.earnedGuarded += state.stats.earned - earnedBefore;
         else if (m.firstThreat !== null) m.earnedOpen += state.stats.earned - earnedBefore;
         if (state.feed <= 0) m.hungry += dt;
-        if (state.eggs >= S.basketCap(state) * 0.9) lastFull = t;
+        if (state.eggs >= S.basketCap(state) * 0.9) {
+            lastFull = t;
+            m.full += dt;
+        }
         handleEvents();
 
         tapBudget = Math.min(2, tapBudget + (P.taps / P.speed) * dt);
@@ -492,6 +506,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         spoiledShare: s.laid ? (m.groundSpoiled + m.offlineSpoiled + s.rotted) / s.laid : 0,
         eatenShare: s.laid ? s.eaten / s.laid : 0,
         hungryShare: m.hungry / Math.max(1, m.live.seconds),
+        fullShare: m.full / Math.max(1, m.live.seconds),
         lossOpen: m.earnedOpen > 0 ? m.loss.open / m.earnedOpen : null,
         lossGuarded: m.earnedGuarded > 0 ? m.loss.guarded / m.earnedGuarded : null,
         lossAll: threatEarned > 0 ? (m.loss.open + m.loss.guarded) / threatEarned : null,
@@ -557,13 +572,15 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'First threat'.padEnd(36)} ${spread(runs.map((r) => r.firstThreat), fmtMin, n)}`);
 
     out.push('\nOver time (medians)');
-    out.push(`  ${'min'.padStart(5)} ${'hens'.padStart(6)} ${'eggs/s'.padStart(7)} ${'income/min'.padStart(12)} ${'cash'.padStart(12)}`);
+    out.push(`  ${'min'.padStart(5)} ${'hens'.padStart(6)} ${'eggs/s'.padStart(7)} ${'laid/min'.padStart(9)} ${'sold/min'.padStart(9)} ${'income/min'.padStart(12)} ${'cash'.padStart(12)}`);
     const rows = runs[0].samples.length;
     for (let i = 0; i < rows; i++) {
         const at = (k) => quantile(runs.map((r) => r.samples[i]?.[k] ?? null), 0.5);
-        const income = i ? quantile(runs.map((r) => (r.samples[i] && r.samples[i - 1]
-            ? (r.samples[i].earned - r.samples[i - 1].earned) / Math.max(1, r.samples[i].min - r.samples[i - 1].min) : null)), 0.5) : null;
-        out.push(`  ${String(runs[0].samples[i].min).padStart(5)} ${String(Math.round(at('hens'))).padStart(6)} ${at('eps').toFixed(1).padStart(7)} ${fmtPesos(income).padStart(12)} ${fmtPesos(at('pesos')).padStart(12)}`);
+        // Per minute since the row before.
+        const rate = (k) => (i ? quantile(runs.map((r) => (r.samples[i] && r.samples[i - 1]
+            ? (r.samples[i][k] - r.samples[i - 1][k]) / Math.max(1, r.samples[i].min - r.samples[i - 1].min) : null)), 0.5) : null);
+        const count = (x) => (x === null ? '—' : String(Math.round(x)));
+        out.push(`  ${String(runs[0].samples[i].min).padStart(5)} ${String(Math.round(at('hens'))).padStart(6)} ${at('eps').toFixed(1).padStart(7)} ${count(rate('laid')).padStart(9)} ${count(rate('sold')).padStart(9)} ${fmtPesos(rate('earned')).padStart(12)} ${fmtPesos(at('pesos')).padStart(12)}`);
     }
 
     out.push('\nLosses and leaks (share)');
@@ -571,6 +588,7 @@ function report(profileId, runs, opts, GOALS) {
     line('Eggs gone bad / laid', 'spoiledShare');
     line('Eggs eaten by la chucha / laid', 'eatenShare');
     line('Hens hungry (time share)', 'hungryShare');
+    line('Basket full (time share)', 'fullShare');
     line('Threat losses / income, no defence', 'lossOpen');
     line('Threat losses / income, defended', 'lossGuarded');
     line('La vacuna paid / income', 'vacunaShare');
