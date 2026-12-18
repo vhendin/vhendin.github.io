@@ -7,7 +7,8 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, NEIGHBOUR, OFFLINE, TEXT, TICK_MS } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, NEIGHBOUR, OFFLINE, RULETA, TEXT, TICK_MS } from './data.js';
+import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
 import { createScene } from './scene.js';
@@ -66,13 +67,19 @@ function startGame() {
     });
     const warned = { renewed: false, trayFull: false, hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
+    const audio = createAudio();
+    const sfx = audio.play;
 
-    const ui = createUI(root, state, sprites, {
+    const ui = createUI(root, state, sprites, withSounds({
+        sound: sfx,
+        toggleSound: () => audio.toggle(),
         sell() {
             const { buyer } = state;
+            if (buyer.phase !== 'here' || state.eggs === 0) sfx('nope');
             if (buyer.phase !== 'here') return ui.say(TEXT.nobodyHere, 'worried');
             if (state.eggs === 0) return ui.say(TEXT.soldNothing(buyer.name), 'worried');
             const { count, pesos, broken } = S.sellToBuyer(state);
+            sfx('coin');
             warned.basketFull = false;
             if (broken) scene.float(TEXT.broke(broken), NEIGHBOUR.gateX, 126, 'small');
             ui.say(TEXT.sold(formatNumber(count - broken), buyer.name, formatPesos(pesos)));
@@ -84,6 +91,7 @@ function startGame() {
         },
         hire(id) {
             if (!S.hireWorker(state, id)) return;
+            sfx('fanfare');
             syncWorkers(world);
             const text = TEXT.hired[id];
             ui.say(typeof text === 'function' ? text(world.workers.at(-1).name) : text, 'surprised', 6000);
@@ -102,7 +110,9 @@ function startGame() {
             }
         },
         buyChannel(id) {
-            if (S.buyChannel(state, id)) ui.say(TEXT.channelOpen[id], 'surprised', 6000);
+            if (!S.buyChannel(state, id)) return;
+            sfx('fanfare');
+            ui.say(TEXT.channelOpen[id], 'surprised', 6000);
         },
         toggleChannel(id) {
             S.toggleChannel(state, id);
@@ -111,7 +121,9 @@ function startGame() {
             if (S.buyHen(state)) syncHens(world, true);
         },
         buyIncubator() {
-            if (S.buyIncubator(state)) ui.say(TEXT.incubatorBought[state.incubator.level], 'surprised', 7000);
+            if (!S.buyIncubator(state)) return;
+            sfx('fanfare');
+            ui.say(TEXT.incubatorBought[state.incubator.level], 'surprised', 7000);
         },
         retireHens() {
             const leaving = removeHens(world, S.leavingHens(state));
@@ -129,7 +141,9 @@ function startGame() {
             ], 'surprised');
         },
         buyEscopeta() {
-            if (S.buyEscopeta(state)) ui.say(TEXT.escopeta.bought, 'happy', 6000);
+            if (!S.buyEscopeta(state)) return;
+            sfx('fanfare');
+            ui.say(TEXT.escopeta.bought, 'happy', 6000);
         },
         buyShells() {
             S.buyShells(state);
@@ -137,7 +151,10 @@ function startGame() {
         shoot() {
             if (aiming) return setAiming(false);
             if (!canShoot(world)) return;
-            if (state.shells <= 0) return ui.say(TEXT.escopeta.noShells, 'worried', 6000);
+            if (state.shells <= 0) {
+                sfx('nope');
+                return ui.say(TEXT.escopeta.noShells, 'worried', 6000);
+            }
             setAiming(true);
             ui.say(TEXT.escopeta.aim, 'surprised', 4000);
         },
@@ -153,6 +170,7 @@ function startGame() {
         },
         upgradeCoop(i) {
             if (!S.upgradeCoop(state, i)) return;
+            sfx('fanfare');
             const level = COOP_LEVELS[state.coops[i].level];
             ui.say(TEXT.upgraded(level.name, level.cap), 'surprised');
         },
@@ -163,7 +181,9 @@ function startGame() {
             if (S.buyFeed(state)) warned.hungry = false;
         },
         buyBelt() {
-            if (S.buyBelt(state)) ui.say(TEXT.beltOn, 'surprised', 6000);
+            if (!S.buyBelt(state)) return;
+            sfx('fanfare');
+            ui.say(TEXT.beltOn, 'surprised', 6000);
         },
         buyFeedOrder() {
             if (S.buyFeedOrder(state)) ui.say(TEXT.feedOrderOpen, 'surprised', 6000);
@@ -174,6 +194,7 @@ function startGame() {
         buyArea() {
             const area = S.nextArea(state);
             if (!S.buyArea(state)) return;
+            sfx('fanfare');
             scene.rebuild();
             scene.panTo(AREAS.indexOf(area) * AREA_W);
             ui.say(`¡Qué chimba! ${area.name} is ours. More room for the hens.`, 'surprised');
@@ -184,7 +205,25 @@ function startGame() {
             S.wipe();
             location.reload();
         },
-    });
+    }));
+
+    /**
+     * Every action that spends pesos makes the buy sound, except the big
+     * buys (FANFARE), which play a fanfare of their own when they go through.
+     */
+    function withSounds(actions) {
+        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'openRuleta', 'sancocho']);
+        for (const [name, run] of Object.entries(actions)) {
+            if (typeof run !== 'function' || name === 'sound') continue;
+            actions[name] = (...args) => {
+                const before = state.pesos;
+                const result = run(...args);
+                if (state.pesos < before && !FANFARE.has(name)) sfx('buy');
+                return result;
+            };
+        }
+        return actions;
+    }
 
     /**
      * La ruleta's card, over the farm standing still. Each spin is done as
@@ -205,6 +244,7 @@ function startGame() {
             spin: () => (S.paySpin(state) ? rollSlice() : null),
             landed(i) {
                 const result = applySlice(world, i, scene.centerX());
+                sfx(result.id === 'gripe' && !result.spared ? 'sad' : RULETA.slices[i].bad ? 'nope' : 'fanfare');
                 results.push(result);
                 return ruletaLine(result);
             },
@@ -249,6 +289,7 @@ function startGame() {
         const leaving = removeHens(world, S.leavingHens(state));
         const { count, pesos } = S.sancocho(state);
         if (!count) return;
+        sfx('coin');
         for (const hen of leaving) scene.float('🍲', hen.x, hen.y - 14, 'small');
         ui.say(TEXT.sancocho(count, formatPesos(pesos)), 'surprised', 6000);
     }
@@ -271,10 +312,11 @@ function startGame() {
             if (canShoot(world) && state.shells > 0) fire(world, x, y);
             return;
         }
-        if (shooThreat(world, x, y, radius)) return;
+        if (shooThreat(world, x, y, radius)) return; // its sound comes with the threatStopped event
         const boost = boostAt(world, x, y, radius);
         if (boost) {
             const id = takeBoost(world);
+            sfx('powerup');
             scene.float(`${S.boostDef(id).icon} ×${S.boostDef(id).work || S.boostDef(id).lay || S.boostDef(id).price}`.replace('.', ','), boost.x, boost.y - 14, 'gold');
             ui.say(pick(TEXT.boostOn[id]), 'happy', 5000);
             return;
@@ -283,6 +325,7 @@ function startGame() {
         if (egg) {
             if (!collectEgg(world, egg)) {
                 scene.float('¡Canasta llena!', egg.x, egg.y - 10, 'small');
+                sfx('nope');
                 if (!warned.basketFull) {
                     warned.basketFull = true;
                     ui.say(TEXT.basketFull, 'worried', 6000);
@@ -291,6 +334,7 @@ function startGame() {
                 return;
             }
             const value = egg.gold ? EGG.goldValue : 1;
+            sfx(egg.gold ? 'gold' : 'pick');
             scene.float(`+${value}`, egg.x, egg.y - 10, egg.gold ? 'gold' : '');
             // On a tinto, a tap scoops up the eggs around it too.
             if (S.boostOn(state, 'tinto')) scoopEggs(world, egg, S.boostDef('tinto').scoop);
@@ -310,7 +354,9 @@ function startGame() {
             return;
         }
         const hen = henAt(world, x, y);
-        if (hen) scene.float(pick(TEXT.henTaps), hen.x, hen.y - 18, 'small');
+        if (!hen) return;
+        sfx('cluck');
+        scene.float(pick(TEXT.henTaps), hen.x, hen.y - 18, 'small');
     }
 
     function emptyTrayByHand(i) {
@@ -321,6 +367,7 @@ function startGame() {
             return;
         }
         scene.float(`+${count}`, slot.x, slot.y - 30, '');
+        sfx('pick');
         warned.trayFull = false;
     }
 
@@ -328,15 +375,20 @@ function startGame() {
         for (const event of world.events) {
             if (event.type === 'feedDelivered') {
                 scene.float(pick(TEXT.feedDelivered), NEIGHBOUR.gateX, 132, 'small');
+                sfx('moto');
                 warned.hungry = false;
             }
             if (event.type === 'trayFull' && !warned.trayFull) {
                 warned.trayFull = true;
                 ui.say(TEXT.trayFull, 'worried', 6000);
             }
-            if (event.type === 'golden') ui.say(TEXT.golden, 'surprised');
+            if (event.type === 'golden') {
+                sfx('sparkle');
+                ui.say(TEXT.golden, 'surprised');
+            }
             if (event.type === 'hungry' && !warned.hungry) {
                 warned.hungry = true;
+                sfx('nope');
                 ui.say(TEXT.hungry, 'worried', 7000);
                 ui.highlight('feed');
             }
@@ -348,10 +400,12 @@ function startGame() {
             if (event.type === 'buyerLeft') ui.say(TEXT.buyerLeft(event.name), 'worried', 5000);
             if (event.type === 'autoSold' && event.count) {
                 scene.float(`+${formatPesos(event.pesos)}`, NEIGHBOUR.gateX, 132, 'gold');
+                sfx('coin');
                 warned.basketFull = false;
             }
             if (event.type === 'spoiled') {
                 scene.float('💨', event.egg.x, event.egg.y - 8, 'small');
+                sfx('spoil');
                 if (!warned.spoiled) {
                     warned.spoiled = true;
                     ui.say(TEXT.spoiled, 'worried', 7000);
@@ -359,7 +413,10 @@ function startGame() {
             }
             if (event.type === 'channelSold') onChannelSold(event);
             if (event.type === 'shot') onShot(event);
-            if (event.type === 'policeHere') askPolice(event);
+            if (event.type === 'policeHere') {
+                sfx('whistle');
+                askPolice(event);
+            }
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -370,9 +427,13 @@ function startGame() {
                 if (first) state.tips.push(`boost-${event.id}`);
                 if (first) ui.say(TEXT.boostFirst[event.id], 'surprised', 9000);
                 scene.float(TEXT.boostSeen[event.id], event.x, event.y - 18, 'small');
+                sfx('sparkle');
             }
             if (event.type === 'boostMissed') ui.say(TEXT.boostGone(S.boostDef(event.id).name), 'worried', 4000);
-            if (event.type === 'hatched' && event.count) scene.float(`🐣 +${event.count}`, 46, 118, 'small');
+            if (event.type === 'hatched' && event.count) {
+                scene.float(`🐣 +${event.count}`, 46, 118, 'small');
+                sfx('hatch');
+            }
             if (event.type === 'hensRenewed') {
                 scene.float(`🌿 ${event.count}`, 40, 110, 'small');
                 if (!warned.renewed) {
@@ -381,8 +442,11 @@ function startGame() {
                 }
             }
             if (event.type === 'channelSoon') ui.say(TEXT.superSoon(formatNumber(event.have), formatNumber(event.need)), 'worried', 6000);
+            if (event.type === 'fiadoPaid') sfx('coin');
+            if (event.type === 'fiadoLost') sfx('nope');
             if (event.type === 'fiadoPaid') ui.say(TEXT.fiadoPaid(formatPesos(event.pesos)), 'surprised');
             if (event.type === 'fiadoLost') ui.say(pick(TEXT.fiadoLost)(formatPesos(event.pesos)), 'worried', 6000);
+            if (event.type === 'chivaHonk') sfx('horn');
             if (event.type === 'chivaHonk') scene.float(TEXT.chivaHonk, S.channelDef('chiva').stopX, 118, 'small');
             if (event.type.startsWith('threat') || ['henKilled', 'eggEaten', 'vacunaHere', 'vacunaIgnored', 'hensTaken'].includes(event.type)) onThreat(event);
             if (event.type === 'yardFull' && !warned.yardFull) {
@@ -399,21 +463,28 @@ function startGame() {
      */
     function onThreat(event) {
         const { type, kind } = event;
-        if (type === 'vacunaHere') askVacuna(event.demand);
+        if (type === 'vacunaHere') {
+            sfx('ominous');
+            askVacuna(event.demand);
+        }
         if (type === 'vacunaIgnored') {
             closeVacuna?.();
             ui.say(TEXT.vacuna.ignored, 'worried', 7000);
         }
         if (type === 'hensTaken') {
             for (const spot of event.spots) scene.float('💨', spot.x, spot.y - 10, '');
+            sfx('sad');
             ui.say(TEXT.vacuna.taken(event.spots.length), 'sad', 9000);
         }
+        if (type === 'threatWarn') sfx('warn');
+        if (type === 'threatIn') sfx(kind === 'fox' ? 'growl' : 'hiss');
         if (type === 'threatWarn') {
             const first = !state.tips.includes(`threat-${kind}`);
             if (first) state.tips.push(`threat-${kind}`);
             ui.say(first ? TEXT.threatFirst[kind] : pick(TEXT.threatWarn[kind]), 'surprised', first ? 9000 : 5000);
         }
         if (type === 'threatStopped') {
+            sfx({ tap: 'shoo', firulais: 'bark', electrica: 'zap' }[event.by] || 'shoo');
             if (event.by === 'tap') {
                 scene.float('¡Fuera!', event.x, event.y - 14, '');
                 ui.say(pick(TEXT.shooed[kind]), 'happy');
@@ -423,6 +494,7 @@ function startGame() {
             }
         }
         if (type === 'henKilled') {
+            sfx('kill');
             for (const dx of [-5, 0, 5]) scene.float('🪶', event.x + dx, event.y - 8, 'small');
         }
         if (type === 'eggEaten') scene.float(`-${event.count} 🥚`, event.x, event.y - 12, 'small');
@@ -431,6 +503,7 @@ function startGame() {
             const advise = !state.defences.length && !state.tips.includes('defence');
             if (advise) state.tips.push('defence');
             const text = event.killed ? TEXT.henKilled(event.killed) : TEXT.eaten(event.eaten);
+            sfx(event.killed ? 'sad' : 'nope');
             ui.say(advise ? `${text} ${TEXT.tips.defence}` : text, event.killed ? 'sad' : 'worried', advise ? 12000 : 7000);
             if (advise) ui.highlight('defence');
         }
@@ -440,6 +513,9 @@ function startGame() {
     function onShot({ x, y, kill, vacuna, hens, neighbour }) {
         const t = TEXT.escopeta;
         scene.float(t.bang, x, y - 6, '');
+        sfx('bang');
+        if (neighbour) setTimeout(() => sfx('yelp'), 150);
+        else if (hens) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
         if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
         else if (hens) ui.say(t.hen(hens), 'sad', 8000);
@@ -500,9 +576,11 @@ function startGame() {
         if (!result) return;
         if (!result.done) return ui.say(TEXT.goalNew(result.next.text), 'happy', 7000);
         celebrating = true;
+        sfx('fanfare');
         ui.celebrate(result.done, result.next, () => {
             celebrating = false;
             collectGoal(state); // the farm stood still, so the goal is still met
+            sfx('coin');
             scene.float(`+${formatPesos(result.done.reward)}`, scene.centerX(), 60, 'gold');
             persist();
         });
@@ -511,6 +589,8 @@ function startGame() {
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
     function onChannelSold({ id, count, pesos, fine, broken }) {
         if (count) warned.basketFull = false;
+        if (fine) sfx('nope');
+        else if (count && id !== 'tienda') sfx('coin');
         if (broken) scene.float(TEXT.broke(broken), NEIGHBOUR.gateX, 126, 'small');
         if (id === 'tienda') {
             if (count) scene.float(`fiado ${formatPesos(pesos)}`, NEIGHBOUR.gateX, 132, 'small');
@@ -551,7 +631,7 @@ function startGame() {
         // La escopeta's button: up while there's something to shoot; aiming ends when the target is gone.
         const shootable = canShoot(world);
         if (aiming && (!shootable || frozen())) setAiming(false);
-        ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused, shoot: !shootable ? 'off' : aiming ? 'aiming' : 'ready' });
+        ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused, shoot: !shootable ? 'off' : aiming ? 'aiming' : 'ready', muted: audio.muted });
         requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

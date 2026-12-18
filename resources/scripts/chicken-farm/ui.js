@@ -101,7 +101,11 @@ export function createUI(root, state, sprites, actions) {
     const feed = stat(bar, '🌽', 'Feed (raciones)');
     const hens = stat(bar, '🐔', 'Hens / seats in coops');
     const rate = el('div', 'rate');
-    bar.append(rate);
+    // Sound on/off (audio.js keeps the choice).
+    const soundBtn = el('button', 'sound-btn');
+    soundBtn.type = 'button';
+    soundBtn.addEventListener('click', actions.toggleSound);
+    bar.append(rate, soundBtn);
 
     const layout = el('div', 'layout');
     const farm = el('div', 'farm');
@@ -498,7 +502,7 @@ export function createUI(root, state, sprites, actions) {
 
     /* ---------- per-frame refresh (cheap: only touches changed text) ---------- */
 
-    function update(time, { worried, paused, shoot = 'off' }) {
+    function update(time, { worried, paused, shoot = 'off', muted = false }) {
         baseMood = worried ? 'worried' : 'happy';
         animateFace(time);
         setText(pesos, `$${formatShort(state.pesos)}`);
@@ -523,6 +527,9 @@ export function createUI(root, state, sprites, actions) {
         pauseCover.hidden = !paused;
         setText(speedBtn, `⏩ ×${state.speed}`);
         speedBtn.classList.toggle('fast', state.speed > 1);
+        setText(soundBtn, muted ? '🔈' : '🔊');
+        soundBtn.setAttribute('aria-label', muted ? 'Sound off: turn on' : 'Sound on: mute');
+        soundBtn.classList.toggle('off', muted);
         shootBtn.hidden = shoot === 'off' || paused;
         shootBtn.classList.toggle('aiming', shoot === 'aiming');
         setText(shootText, shoot === 'aiming' ? '¡Apunte!' : `${TEXT.escopeta.button} ×${state.shells}`);
@@ -965,6 +972,7 @@ export function createUI(root, state, sprites, actions) {
             canvas.style.transition = `transform ${ms}ms cubic-bezier(0.12, 0.8, 0.2, 1)`;
             canvas.style.transform = `rotate(${angle}deg)`;
             turning = true;
+            clickPast();
             line.classList.remove('pop');
             setText(line, TEXT.ruleta.spinning);
             refresh();
@@ -982,6 +990,28 @@ export function createUI(root, state, sprites, actions) {
             backdrop.remove();
             onClose();
         });
+
+        /** While it turns: a click each time a slice edge passes the pointer (read from the wheel's live rotation). */
+        function clickPast() {
+            const total = RULETA.slices.reduce((sum, s) => sum + s.weight, 0);
+            const edges = [];
+            RULETA.slices.reduce((sum, s) => (edges.push((sum / total) * 360), sum + s.weight), 0);
+            const under = () => {
+                const m = getComputedStyle(canvas).transform.match(/matrix\(([^,]+),\s*([^,]+)/);
+                const turned = m ? (Math.atan2(Number(m[2]), Number(m[1])) * 180) / Math.PI : 0;
+                const at = (((-turned) % 360) + 360) % 360; // the wheel's angle under the pointer
+                return edges.filter((e) => e <= at).length;
+            };
+            let slice = under();
+            const frame = () => {
+                if (!turning || !backdrop.isConnected) return;
+                const now = under();
+                if (now !== slice) actions.sound?.('tick');
+                slice = now;
+                requestAnimationFrame(frame);
+            };
+            requestAnimationFrame(frame);
+        }
     }
 
     /** The wheel's face, drawn once at the screen's resolution (it turns as a whole). */

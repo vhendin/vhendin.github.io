@@ -811,6 +811,10 @@ a {
     .rate {
         display: none;
     }
+
+    .sound-btn {
+        margin-left: auto;
+    }
 }
 
 @media (min-width: 820px) {
@@ -985,6 +989,21 @@ a {
 /* While aiming, the farm gets a crosshair. */
 .scene.aiming canvas {
     cursor: crosshair;
+}
+
+/* Sound on/off, at the end of the top bar. */
+.sound-btn {
+    flex: none;
+    padding: 2px 6px;
+    font-size: 1rem;
+    background: var(--cream);
+    border: var(--border);
+    box-shadow: 2px 2px 0 var(--roast);
+    cursor: pointer;
+}
+
+.sound-btn.off {
+    opacity: 0.6;
 }
 
 /* La ruleta's button: a red dot while a free spin waits. */
