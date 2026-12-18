@@ -639,7 +639,7 @@ export const TEXT = {
     ],
     // Tips, each shown once per farm when it becomes useful (rules in tips.js).
     tips: {
-        firstHen: 'Buy a second hen: "Gallina criolla", in the shop below. She\'s lonely.',
+        firstHen: 'Buy a second hen: "Gallina criolla", in la tienda. She\'s lonely.',
         tapEgg: 'An egg! Tap it to put it in the basket. Eggs left on the ground go bad after a minute.',
         sell: (name) => `${name} is at the gate. Tap the red button to sell her eggs, before she leaves!`,
         homeless: 'Parce, the hens with a ? over their heads have no seat in a coop. They eat and wander but don\'t lay. A box nest has 2 seats: build another coop, or upgrade one.',

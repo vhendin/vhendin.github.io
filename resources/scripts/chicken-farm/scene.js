@@ -2,8 +2,11 @@
  * The Egg Finca — the farm scene: a wide world seen through a swipeable
  * camera, with parallax layers (sky → mountains → hills → farm).
  *
- * The canvas has a low internal resolution (always SCENE_H tall; as wide as
- * the screen allows) scaled up by an integer factor. Static parts of the farm
+ * The canvas has a low internal resolution (SCENE_H tall, plus extra sky on
+ * top and a wider road with jungle in front when the box it fills is taller;
+ * as wide as the box) scaled up by an
+ * integer factor. On a phone the scene sets its own height; in the desktop
+ * layout (CSS sets --fill: 1 on the host) it fills the room CSS gives it. Static parts of the farm
  * (grass, fence, house, locked areas) are cached in one world-wide canvas and
  * redrawn only when an area is bought. Text (floaters, labels, edge arrows)
  * is DOM on top of the canvas so it stays crisp.
@@ -26,6 +29,10 @@ const DRAG_THRESHOLD = 6; // css px a pointer must move before a tap becomes a d
 const INCUBATOR_SPOT = { x: 22, y: YARD.top + 4 }; // la incubadora's feet, by the house's left wall
 const WIRE_Y = [YARD.top - 20, YARD.top - 12]; // the strands of the cerca de púas: over the posts, and between the rails
 const BATTERY_X = 202; // the cerca eléctrica's car battery, by the fence between the last coop and la torre
+const MIN_VIEW = 300; // px of farm a desktop scene tries to show across, before it grows its pixels
+const MAX_EXTRA = 110; // px of extra sky and foreground a desktop scene adds rather than show less farm
+const MAX_FRONT = 56; // px of foreground (more road, a grass verge, jungle) under the farm; the rest of the extra is sky
+const FRONT_PARALLAX = 1.2; // the jungle in front pans a little faster than the farm
 
 export function createScene(host, sprites, world, { onTap }) {
     const { state } = world;
@@ -42,6 +49,10 @@ export function createScene(host, sprites, world, { onTap }) {
 
     let scale = 2;
     let viewW = 240;
+    let skyTop = 0; // rows of extra sky above the farm's SCENE_H
+    let front = 0; // rows of foreground under it
+    let road = null; // the foreground's road and verge, world-wide (dimmed under locked areas)
+    let jungle = null; // the foreground's jungle, as wide as its parallax needs
     let camX = 0;
     let velocity = 0; // px/s, for drag inertia
     let target = null; // camera x we're gliding to (edge-arrow taps)
@@ -51,18 +62,36 @@ export function createScene(host, sprites, world, { onTap }) {
     /* ---------- sizing ---------- */
 
     function resize() {
-        const cssW = wrap.clientWidth;
-        const maxCssH = Math.max(260, window.innerHeight * 0.55);
-        // Prefer filling the width; drop the scale if the scene would be too tall.
-        scale = Math.max(1, Math.min(Math.ceil(cssW / AREA_W), Math.floor(maxCssH / SCENE_H)));
-        viewW = Math.min(WORLD_W, Math.ceil(cssW / scale));
+        const cssW = host.clientWidth;
+        const fill = getComputedStyle(host).getPropertyValue('--fill').trim() === '1';
+        let rows = SCENE_H;
+        if (fill) {
+            // Desktop: fill the host. The biggest scale whose farm fits its height, made
+            // smaller while that shows too little farm across and the extra sky stays modest.
+            const cssH = Math.max(SCENE_H * 2, host.clientHeight);
+            scale = Math.max(2, Math.min(Math.floor(cssH / SCENE_H), Math.floor(cssW / 200)));
+            while (scale > 2 && cssW / scale < MIN_VIEW && cssH / (scale - 1) - SCENE_H <= MAX_EXTRA) scale--;
+            rows = Math.ceil(cssH / scale); // the part row on top is cut off: the scene sits on the host's floor
+        } else {
+            // Phone: prefer filling the width; drop the scale if the scene would be too tall, but never under 2.
+            const maxCssH = Math.max(260, window.innerHeight * 0.55);
+            scale = Math.max(2, Math.min(Math.ceil(cssW / AREA_W), Math.floor(maxCssH / SCENE_H)));
+        }
+        const w = Math.min(WORLD_W, Math.ceil(cssW / scale));
+        if (w === viewW && rows === canvas.height && `${rows * scale}px` === wrap.style.height && canvas.width === w) return;
+        viewW = w;
+        // The extra rows: two thirds (up to MAX_FRONT) in front of the farm, the rest sky. A phone has none.
+        front = Math.min(MAX_FRONT, Math.round(((rows - SCENE_H) * 2) / 3));
+        skyTop = rows - SCENE_H - front;
         canvas.width = viewW;
-        canvas.height = SCENE_H;
+        canvas.height = rows;
         canvas.style.width = `${viewW * scale}px`;
-        canvas.style.height = `${SCENE_H * scale}px`;
-        wrap.style.height = `${SCENE_H * scale}px`;
+        canvas.style.height = `${rows * scale}px`;
+        wrap.style.height = `${rows * scale}px`;
         ctx.imageSmoothingEnabled = false;
-        sky = buildSky(viewW);
+        sky = buildSky(viewW, skyTop);
+        road = front ? buildRoad(sprites, state, front) : null;
+        jungle = front ? buildJungle(Math.ceil((WORLD_W - viewW) * FRONT_PARALLAX) + viewW + 1, front) : null;
         clampCamera();
     }
 
@@ -73,6 +102,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** Redraw the cached static farm (call after buying an area). */
     function rebuild() {
         ground = buildGround(sprites, state);
+        if (front) road = buildRoad(sprites, state, front);
     }
 
     /* ---------- input: drag to pan, tap to act ---------- */
@@ -103,7 +133,7 @@ export function createScene(host, sprites, world, { onTap }) {
         if (!drag.moved) {
             const rect = canvas.getBoundingClientRect();
             const sx = (e.clientX - rect.left) / scale;
-            const sy = (e.clientY - rect.top) / scale;
+            const sy = (e.clientY - rect.top) / scale - skyTop;
             onTap(camX + sx, sy, 22 / scale);
             velocity = 0;
         }
@@ -124,6 +154,7 @@ export function createScene(host, sprites, world, { onTap }) {
         if (e.key === 'ArrowRight') panBy(AREA_W / 2);
     });
     window.addEventListener('resize', resize);
+    new ResizeObserver(resize).observe(host);
 
     function panBy(dx) {
         panTo((target ?? camX) + dx);
@@ -196,7 +227,7 @@ export function createScene(host, sprites, world, { onTap }) {
         const node = el('div', `floater ${className}`);
         node.textContent = text;
         node.style.left = `${(x - camX) * scale}px`;
-        node.style.top = `${y * scale}px`;
+        node.style.top = `${(y + skyTop) * scale}px`;
         node.addEventListener('animationend', () => node.remove());
         overlay.append(node);
     }
@@ -490,10 +521,18 @@ export function createScene(host, sprites, world, { onTap }) {
         clampCamera();
         const cam = Math.round(camX);
 
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(sky, 0, 0);
+        // Everything else is drawn in farm coordinates, under the extra sky.
+        ctx.translate(0, skyTop);
+        if (skyTop > 12) {
+            drawClouds(ctx, viewW, cam * 0.03, skyTop, time);
+            drawRange(ctx, viewW, cam * 0.05, skyTop);
+        }
         drawMountains(ctx, viewW, cam * 0.1);
         drawHills(ctx, sprites, viewW, cam * 0.35);
         ctx.drawImage(ground, cam, 0, viewW, SCENE_H, 0, 0, viewW, SCENE_H);
+        if (road) ctx.drawImage(road, cam, 0, viewW, front, 0, SCENE_H, viewW, front);
 
         const slots = coopSlots(state);
         ctx.save();
@@ -622,6 +661,8 @@ export function createScene(host, sprites, world, { onTap }) {
         drawBlasts(now);
         drawBooms(now);
         ctx.restore();
+        // The jungle in front, over the bottom of the road.
+        if (jungle) ctx.drawImage(jungle, Math.round(cam * FRONT_PARALLAX), 0, viewW, jungle.height, 0, SCENE_H + front - jungle.height, viewW, jungle.height);
         // The blast's flash over the whole farm (longer for the chiva), and the shake.
         const since = now - (blasts.at(-1)?.at ?? -Infinity);
         const boomSince = now - (booms.at(-1)?.at ?? -Infinity);
@@ -629,7 +670,7 @@ export function createScene(host, sprites, world, { onTap }) {
         if (flash > 0) {
             ctx.globalAlpha = flash;
             ctx.fillStyle = PALETTE.W;
-            ctx.fillRect(0, 0, viewW, SCENE_H);
+            ctx.fillRect(0, -skyTop, viewW, SCENE_H + skyTop + front);
             ctx.globalAlpha = 1;
         }
         const shaking = now - shakeAt < shakeFor;
@@ -722,18 +763,76 @@ function el(tag, className) {
     return node;
 }
 
-/** Sky with a dithered band towards the horizon (screen-fixed). */
-function buildSky(w) {
-    const { canvas, ctx } = makeCanvas(w, SCENE_H, 1);
+/**
+ * Sky with a dithered band towards the horizon (screen-fixed). `top` rows of
+ * extra sky go above it, darkening upwards through dithered bands.
+ */
+function buildSky(w, top = 0) {
+    const { canvas, ctx } = makeCanvas(w, SCENE_H + top, 1);
     ctx.fillStyle = PALETTE.s;
-    ctx.fillRect(0, 0, w, HORIZON);
+    ctx.fillRect(0, 0, w, top + HORIZON);
+    // Above the farm's own sky: one deeper blue per 30 rows, dithered into the next.
+    const bands = [PALETTE.s, '#5FA8D6', '#4A8CC4', '#3E74B0'];
+    for (let y = top - 1; y >= 0; y--) {
+        const depth = (top - y) / 30;
+        const band = Math.min(bands.length - 1, Math.floor(depth));
+        const next = Math.min(bands.length - 1, band + 1);
+        const mix = depth - Math.floor(depth); // how far into the dither towards the next band
+        for (let x = 0; x < w; x++) {
+            const dither = mix > 0.5 && (x + y) % 2 === 0 && (mix > 0.75 || (x + 2 * y) % 4 === 0);
+            ctx.fillStyle = bands[dither ? next : band];
+            ctx.fillRect(x, y, 1, 1);
+        }
+    }
     ctx.fillStyle = '#A6DAEE';
     for (let y = 40; y < HORIZON; y += 2) {
         for (let x = (y / 2) % 2; x < w; x += 2) {
-            if (y > 52 || (x + y) % 4 === 0) ctx.fillRect(x, y, 1, 1);
+            if (y > 52 || (x + y) % 4 === 0) ctx.fillRect(x, top + y, 1, 1);
         }
     }
     return canvas;
+}
+
+/**
+ * Puffy clouds drifting through the extra sky of a tall scene (`top` rows),
+ * behind the far range; `offset` is the parallax-scaled camera x.
+ */
+function drawClouds(ctx, w, offset, top, time) {
+    const span = w + 80; // a cloud wraps around after drifting off the right edge
+    const count = Math.max(2, Math.round(w / 90));
+    for (let i = 0; i < count; i++) {
+        const seed = Math.sin(i * 91.7) * 1000;
+        const width = 18 + Math.round((seed - Math.floor(seed)) * 16);
+        const speed = 2 + (i % 3); // px per second
+        const x = ((((i * span) / count + (time / 1000) * speed - offset) % span) + span) % span - 40;
+        const y = Math.round(-top + 12 + ((i * 37) % Math.max(1, top - 4)) * 0.8);
+        const left = Math.round(x);
+        ctx.fillStyle = PALETTE.W;
+        ctx.fillRect(left, y - 3, width, 3);
+        ctx.fillRect(left + 3, y - 6, width - 8, 3);
+        ctx.fillRect(left + Math.round(width / 3), y - 8, Math.round(width / 3), 2);
+        ctx.fillStyle = '#DDEBF3';
+        ctx.fillRect(left + 1, y, width - 2, 1);
+    }
+}
+
+/**
+ * A far, hazy range behind the peaks, rising into the extra sky of a tall
+ * scene (`top` rows); `offset` is the parallax-scaled camera x.
+ */
+function drawRange(ctx, w, offset, top) {
+    const rise = Math.min(top, 70) * 0.8; // how far above the farm's sky its tallest peaks reach
+    const peaks = [[0, 0.55, 60], [110, 1, 70], [230, 0.7, 55], [330, 0.9, 75], [450, 0.6, 60]];
+    for (const [px, height, half] of peaks) {
+        const tip = Math.round(36 - rise * height);
+        const cx = Math.round(px - offset);
+        if (cx + half < 0 || cx - half > w) continue;
+        for (let y = tip; y < 64; y++) {
+            const span = Math.round(((y - tip) / (64 - tip)) * half);
+            ctx.fillStyle = y - tip < 5 ? '#E4EEF4' : '#A9BFCD';
+            ctx.fillRect(cx - span, y, span * 2 + 1, 1);
+        }
+    }
 }
 
 /** Far snow-capped peaks; `offset` is the parallax-scaled camera x. */
@@ -793,6 +892,124 @@ function buildGround(sprites, state) {
 
     drawFenceWire(ctx, state);
     drawSprite(ctx, sprites.house.idle, 40, YARD.top - 2);
+    return canvas;
+}
+
+/**
+ * The foreground's road and verge under the farm (`h` rows): the dirt road
+ * goes on, with wheel ruts, then a grass verge. Dimmed under locked areas,
+ * like the farm above it.
+ */
+function buildRoad(sprites, state, h) {
+    const { canvas, ctx } = makeCanvas(WORLD_W, h, 1);
+    const dirtRows = Math.min(12, Math.round(h * 0.35));
+    // The dirt tile's lower half first: the farm's road ends with its upper half.
+    for (let y = 0; y < dirtRows; y += 8) {
+        for (let x = 0; x < WORLD_W; x += 16) ctx.drawImage(sprites.dirt.idle, 0, ((y / 8) % 2 ? 0 : 8), 16, 8, x, y, 16, 8);
+    }
+    ctx.fillStyle = PALETTE.U;
+    for (const ry of [Math.round(dirtRows * 0.3), Math.round(dirtRows * 0.75)]) {
+        for (let x = 0; x < WORLD_W; x++) if ((x * 7) % 23 > 3) ctx.fillRect(x, ry, 1, 1);
+    }
+    for (let y = dirtRows; y < h; y += 16) {
+        for (let x = 0; x < WORLD_W; x += 16) ctx.drawImage(sprites.grass.idle, x, y);
+    }
+    ctx.fillStyle = PALETTE.g;
+    ctx.fillRect(0, dirtRows, WORLD_W, 1);
+    AREAS.forEach((area, i) => {
+        if (hasArea(state, area.id)) return;
+        ctx.fillStyle = 'rgba(42, 26, 18, 0.28)';
+        ctx.fillRect(i * AREA_W, 0, AREA_W, h);
+    });
+    return canvas;
+}
+
+/**
+ * The jungle in front of the farm (`w` wide, for its parallax): a dark wall
+ * of undergrowth along the bottom of a foreground `h` rows tall, and out of
+ * it broad banana leaves, heart-shaped malanga leaves, ferns and now and then
+ * a red-and-yellow heliconia.
+ */
+function buildJungle(w, h) {
+    const tall = Math.max(8, Math.min(34, Math.round(h * 0.85))); // the tallest leaves; the road and more verge, the taller it is, show above
+    const { canvas, ctx } = makeCanvas(w, tall, 1);
+    let seed = 11;
+    const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    const C = { dark: '#1E3B1B', shade: '#2A5224', leaf: '#3F7D34', bright: '#58A043', light: '#8CC85E' };
+    const dot = (x, y, c) => {
+        ctx.fillStyle = c;
+        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+    };
+    /*
+     * A leaf from its base at `angle` (radians, 0 = right, π/2 = up), drooping
+     * under its weight, `width` px each side at its widest: filled across its
+     * own axis, the upper half lighter, with a pale midrib.
+     */
+    const leaf = (x0, y0, angle, len, width, droop) => {
+        let x = x0;
+        let y = y0;
+        let a = angle;
+        const steps = Math.ceil(len * 2);
+        for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const half = width * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.95));
+            const nx = -Math.sin(a);
+            const ny = -Math.cos(a);
+            for (let k = -half; k <= half; k += 0.5) dot(x + nx * k, y + ny * k, k > 0 ? C.bright : C.leaf);
+            if (t > 0.1 && t < 0.9) dot(x, y, C.light);
+            x += Math.cos(a) * 0.5;
+            y -= Math.sin(a) * 0.5;
+            a -= droop * Math.sign(Math.cos(a) || 1) / steps; // tips bend down, away from the stem
+        }
+    };
+    // Back: the undergrowth's bumpy wall.
+    for (let x = 0; x < w; x++) {
+        const top = Math.round(tall * 0.42 + Math.sin(x / 9) * 3 + Math.sin(x / 3.7) * 1.5);
+        ctx.fillStyle = C.dark;
+        ctx.fillRect(x, top, 1, tall - top);
+        if ((x * 13) % 7 === 0) dot(x, top + 2 + (x % 5), C.shade);
+    }
+    const base = tall + 2;
+    for (let x = 4 + rand() * 6; x < w; x += 9 + rand() * 12) {
+        const kind = rand();
+        if (kind < 0.4) {
+            // Banana: three or four long broad leaves, arching out to both sides.
+            const n = 3 + Math.floor(rand() * 2);
+            for (let k = 0; k < n; k++) {
+                const side = k % 2 ? 1 : -1;
+                const a = side > 0 ? 0.5 + rand() * 0.7 : Math.PI - 0.5 - rand() * 0.7;
+                leaf(x, base - rand() * 3, a, tall * (0.75 + rand() * 0.35), 2.6, 1.1);
+            }
+        } else if (kind < 0.7) {
+            // Malanga: a stem or two, each ending in a big heart-shaped leaf.
+            for (let k = 0; k < 1 + Math.floor(rand() * 2); k++) {
+                const lx = x + (k ? 5 : 0);
+                const top = Math.round(tall * (0.2 + rand() * 0.25));
+                ctx.fillStyle = C.shade;
+                ctx.fillRect(Math.round(lx), top + 3, 1, base - top);
+                for (let dy = 0; dy < 8; dy++) {
+                    const half = Math.round(4.5 * Math.sin((Math.PI * (dy + 1)) / 9) + (dy < 2 ? 1 : 0));
+                    for (let dx = -half; dx <= half; dx++) dot(lx + dx, top + dy, dx < 0 ? C.leaf : C.bright);
+                }
+                dot(lx, top, C.dark); // the notch at the top of the heart
+                for (let dy = 1; dy < 7; dy++) dot(lx, top + dy, C.light);
+            }
+        } else {
+            // Fern: a fan of fronds with leaflets.
+            for (let k = -3; k <= 3; k++) leaf(x, base, Math.PI / 2 + k * 0.36, tall * (0.5 + rand() * 0.3), 1.2, 0.6);
+        }
+        if (rand() < 0.2) {
+            // A heliconia: a hanging zigzag of red bracts tipped yellow.
+            const fy = Math.round(tall * (0.2 + rand() * 0.2));
+            const fx = Math.round(x + (rand() - 0.5) * 8);
+            for (let j = 0; j < 4; j++) {
+                const zx = fx + (j % 2 ? 1 : -1);
+                ctx.fillStyle = PALETTE.r;
+                ctx.fillRect(zx, fy + j * 2, 2, 2);
+                dot(zx + (j % 2 ? 1 : 0), fy + j * 2, PALETTE.y);
+            }
+        }
+    }
     return canvas;
 }
 

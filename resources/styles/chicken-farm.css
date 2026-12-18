@@ -439,11 +439,19 @@ a {
     background: var(--yellow);
 }
 
-/* Shop tabs: Granja, Ventas, Ayudantes, Defensa. A dot marks a tab with a row not seen yet. */
+/*
+ * Shop tabs: Granja, Ventas, Ayudantes, Defensa. A dot marks a tab with a row not seen yet.
+ * On a phone they stay under the top bar (ui.js keeps --bar-h at its height) while the shop scrolls by.
+ */
 .shop-tabs {
+    position: sticky;
+    top: var(--bar-h, 0px);
+    z-index: 4;
     display: flex;
     gap: 5px;
-    margin-bottom: 4px;
+    margin: -6px 0 4px;
+    padding: 6px 0 4px;
+    background: #fff;
 }
 
 .shop-tab {
@@ -808,9 +816,23 @@ a {
 
 @media (max-width: 480px) {
     .topbar {
-        gap: 5px;
+        gap: 4px;
         padding-left: 6px;
         padding-right: 6px;
+    }
+
+    /* Room for all four stats and both buttons on one row, down to a 375 px phone. */
+    .topbar .sound-btn {
+        padding: 2px 3px;
+        font-size: 0.85rem;
+    }
+
+    /* Smaller ⏸/⏩, la ruleta and la escopeta, so they cover less of a phone's farm. */
+    .scene-host .time-btns {
+        right: 4px;
+        bottom: 4px;
+        transform: scale(0.85);
+        transform-origin: bottom right;
     }
 
     .stat {
@@ -836,43 +858,70 @@ a {
     }
 }
 
-@media (min-width: 820px) {
+/*
+ * Desktop: the game is the window, no page scroll. The farm fills the left
+ * from the top bar to the bottom (scene.js reads --fill and grows the scene to
+ * the host's size); the sidebar on the right holds the sell button, the
+ * pickups, the goal and the shop, whose tab scrolls inside. A phone held
+ * sideways or a tablet held upright keeps the stacked layout.
+ */
+@media (min-width: 820px) and (min-height: 560px) and (min-aspect-ratio: 5/4) {
     #app:not(.gallery) {
-        padding: 0 16px 24px;
+        display: flex;
+        flex-direction: column;
+        max-width: 1800px;
+        height: 100vh;
+        height: 100dvh;
+        padding: 0 16px 6px;
     }
 
     .layout {
-        flex-direction: row;
-        align-items: stretch; /* the shop takes the farm column's height */
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 420px);
+        grid-template-rows: auto auto auto minmax(0, 1fr);
+        gap: 0 20px; /* the sidebar's rows space themselves, so a hidden one leaves no gap */
         margin-top: 16px;
     }
 
+    /* The farm column's parts become grid items: the scene left, the rest in the sidebar. */
     .farm {
-        flex: 1;
-        min-width: 0;
+        display: contents;
     }
 
     .scene-host {
+        --fill: 1;
+        grid-column: 1;
+        grid-row: 1 / -1;
+        min-height: 0;
+        overflow: hidden;
         border: var(--border);
         box-shadow: var(--shadow);
     }
 
-    .sell,
-    .pickups {
-        margin: 0;
+    /* On the host's floor: a part pixel row of sky is cut off at the top, never the road. */
+    .scene {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
     }
 
-    /*
-     * The shop is as tall as the farm column beside it (contain: size keeps its
-     * rows from setting the height) and its tab scrolls inside.
-     */
+    .sell,
+    .pickups,
+    .goal {
+        grid-column: 2;
+        margin: 0 0 12px;
+    }
+
     .shop {
+        grid-column: 2;
+        grid-row: 4;
         display: flex;
         flex-direction: column;
-        width: 340px;
-        min-height: 360px;
-        margin: 0;
-        contain: size;
+        min-height: 0;
+        margin: 0 0 4px;
     }
 
     .shop-panel {
@@ -880,6 +929,10 @@ a {
         min-height: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
+    }
+
+    .footer {
+        margin-top: 6px;
     }
 }
 

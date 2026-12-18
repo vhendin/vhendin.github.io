@@ -151,7 +151,12 @@ export function createUI(root, state, sprites, actions) {
         btn.id = `tab-${tab.id}`;
         btn.setAttribute('role', 'tab');
         btn.setAttribute('aria-controls', `panel-${tab.id}`);
-        btn.addEventListener('click', () => selectTab(tab.id));
+        btn.addEventListener('click', () => {
+            // Tabs stuck under the top bar (a phone, scrolled down the shop): show the new tab from its first row.
+            const stuck = tabBar.getBoundingClientRect().top <= parseFloat(getComputedStyle(tabBar).top) + 1;
+            selectTab(tab.id);
+            if (stuck) window.scrollBy(0, panel.getBoundingClientRect().top - tabBar.getBoundingClientRect().bottom);
+        });
         const panel = el('div', 'shop-panel');
         panel.id = `panel-${tab.id}`;
         panel.dataset.tab = tab.id;
@@ -425,6 +430,8 @@ export function createUI(root, state, sprites, actions) {
     footer.append(reset);
 
     root.append(bar, layout, footer);
+    // The top bar's height (it wraps on a narrow phone), for the shop tabs that stick under it.
+    new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', `${bar.offsetHeight}px`)).observe(bar);
 
     /* ---------- David's dock (portrait + speech bubble, top-left of the scene) ---------- */
 
