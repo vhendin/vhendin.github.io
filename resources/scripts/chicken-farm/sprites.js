@@ -428,6 +428,50 @@ const house = (() => {
     return p.rows();
 })();
 
+/**
+ * La incubadora, one sprite per level, in front of the house. The `b` frame
+ * is its light blinking.
+ * - casera (12×9): a styrofoam box with a window, a bulb on top.
+ * - gabinete (14×17): a grey cabinet, eggs on racks behind the glass, a fan, a red light.
+ * - planta (26×22): a little whitewashed hatchery, a yellow sign, pollitos in the lit window.
+ */
+const incubatorBox = (on) => [
+    '.....kk.....',
+    `....y${on ? 'oo' : 'yy'}y....`,
+    '....yYYy....',
+    '.eeeeeeeeee.',
+    'cccccccccccc',
+    'cckkkkkkkkcc',
+    'cckEEFEEFkcc',
+    'cckkkkkkkkcc',
+    'eeeeeeeeeeee',
+];
+function incubatorCabinet(on) {
+    const p = paint(14, 17);
+    p.rect(0, 0, 14, 17, 'a').rect(0, 0, 14, 1, 'A').rect(0, 16, 14, 1, 'A').rect(0, 0, 1, 17, 'A').rect(13, 0, 1, 17, 'A');
+    p.rect(2, 2, 6, 2, 'A').rect(3, 2, 1, 2, 'a').rect(5, 2, 1, 2, 'a'); // the fan's grille
+    p.px(11, 2, on ? 'r' : 'R');
+    p.rect(2, 5, 10, 9, 'k');
+    for (const y of [6, 9, 12]) {
+        p.rect(3, y + 1, 8, 1, 'A');
+        for (let x = 3; x < 11; x += 2) p.px(x, y, 'E');
+    }
+    p.rect(1, 15, 2, 1, 'k').rect(11, 15, 2, 1, 'k');
+    return p.rows();
+}
+function incubatorPlant(on) {
+    const p = paint(26, 22);
+    for (let j = 0; j < 5; j++) p.rect(4 - j, j, 18 + 2 * j, 1, j % 2 ? 'T' : 't');
+    p.rect(1, 5, 24, 17, 'c').rect(1, 5, 24, 1, 'e').rect(1, 19, 24, 3, 'r');
+    p.rect(4, 7, 18, 4, 'y').rect(4, 7, 18, 1, 'Y');
+    for (let x = 6; x < 21; x += 2) p.px(x, 9, 'k'); // INCUBADORA, too small to read
+    p.rect(3, 13, 9, 6, 'k');
+    if (on) p.rect(4, 14, 7, 4, 'Y');
+    for (const x of [5, 7, 9]) p.px(x, 16, 'y').px(x, 15, 'o');
+    p.rect(15, 12, 7, 10, 'b').rect(16, 13, 2, 3, 'B').rect(19, 13, 2, 3, 'B').px(20, 17, 'o');
+    return p.rows();
+}
+
 /* ---------- signs (12×12): "se vende" (buyable) and wooden (ahorita) ---------- */
 
 /**
@@ -943,6 +987,9 @@ export const SPRITES = {
     police: { outline: true, frames: { idle: policeMan, walk: policeWalk } },
     shotgun: { outline: true, frames: { idle: shotgun } },
     tower: { outline: true, frames: { idle: tower } },
+    incubator0: { outline: true, frames: { idle: incubatorBox(true), b: incubatorBox(false) } },
+    incubator1: { outline: true, frames: { idle: incubatorCabinet(true), b: incubatorCabinet(false) } },
+    incubator2: { outline: true, frames: { idle: incubatorPlant(true), b: incubatorPlant(false) } },
     guard: { outline: true, frames: { idle: guardIdle, aim: guardAim, sleep: guardSleep } },
     // Shot bodies (la escopeta): whole until they're half eaten, then the same bones as a hen.
     foxDead: { outline: true, frames: { idle: upsideDown(fox()) } },

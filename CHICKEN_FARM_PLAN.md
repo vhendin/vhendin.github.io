@@ -288,7 +288,8 @@ docs/CHICKEN-FARM.md
 - [x] Music sequencer + cumbia loop, attack music-cut: a 16-bar chiptune cumbia (96 BPM, A minor) on a look-ahead step sequencer in `audio.js`, quieter than the effects, its own 🎵 toggle (remembered); attacks cut it with a record scratch to a tense 2-bar loop, and it resumes at the bar where it stopped
 - [x] ⏸ Pause stops the music too; ▶ picks it up at the bar where it stopped
 - [x] Wider shotgun spread: a shot hits everything within 9 px of where it lands (was 3), and the pellet holes cover that whole circle
-- [ ] Everything bought shows on the farm: the cerca de púas and the cerca eléctrica on the fence, la incubadora by the house, and whatever else can be bought but isn't visible yet
+- [x] The fences and la incubadora show on the farm (after playtest: "everything we can buy should be visible"): barbed strands on the back fence; the eléctrica adds insulators, a car battery and sparks; la incubadora in front of the house, one sprite per level with a blinking light
+- [ ] The rest of what's bought shows on the farm too: basket levels, the feed order, the tienda / supermercado / huevo líquido pickups, the coop add-ons (cama de viruta, Virgen sticker, perches, bombillo, radio), the helpers' perks
 - [ ] Achievements
 
 ### Phase 5 — Long game

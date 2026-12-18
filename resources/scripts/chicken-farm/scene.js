@@ -13,13 +13,16 @@ import { AREA_W, AREAS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THREATS, YARD
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { boostDef, coopSlots, hasArea, housing, oldHens, trayCap } from './state.js';
+import { boostDef, coopSlots, hasArea, hasDefence, housing, oldHens, trayCap } from './state.js';
 import { WORLD_W } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
 const BELT_Y = 113; // top of the conveyor belt, just in front of the coops
 const BELT_START = 72; // the belt ends by the house, where the basket is
 const DRAG_THRESHOLD = 6; // css px a pointer must move before a tap becomes a drag
+const INCUBATOR_SPOT = { x: 22, y: YARD.top + 4 }; // la incubadora's feet, by the house's left wall
+const WIRE_Y = [YARD.top - 20, YARD.top - 12]; // the strands of the cerca de púas: over the posts, and between the rails
+const BATTERY_X = 202; // the cerca eléctrica's car battery, by the fence between the last coop and la torre
 
 export function createScene(host, sprites, world, { onTap }) {
     const { state } = world;
@@ -359,6 +362,21 @@ export function createScene(host, sprites, world, { onTap }) {
     }
 
     /** The blasts in world space (inside the camera transform). */
+    /** The cerca eléctrica: now and then a spark jumps somewhere along the wire. */
+    function drawSparks(time) {
+        if (!hasDefence(state, 'electrica')) return;
+        const tick = Math.floor(time / 90);
+        if (tick % 9) return;
+        const width = state.areas.length * AREA_W;
+        const x = Math.round(camX + ((tick * 97) % Math.max(1, Math.min(viewW, width - camX))));
+        const y = WIRE_Y[(tick >> 3) % 2];
+        ctx.fillStyle = PALETTE.o;
+        ctx.fillRect(x, y - 1, 1, 3);
+        ctx.fillRect(x - 1, y, 3, 1);
+        ctx.fillStyle = PALETTE.W;
+        ctx.fillRect(x, y, 1, 1);
+    }
+
     /* ---------- la torre: the laser sight, rifle shots, and Zzz ---------- */
 
     const TRACER_MS = 500;
@@ -492,6 +510,11 @@ export function createScene(host, sprites, world, { onTap }) {
                 things.push([y + 4, sprites.tray[fill], x + COOP_LEVELS[coop.level].door, y + 5, false]);
             }
         });
+        // La incubadora, in front of the house's left wall: its light blinks.
+        if (state.incubator) {
+            const level = Math.min(2, state.incubator.level);
+            things.push([INCUBATOR_SPOT.y, sprites[`incubator${level}`][Math.floor(time / 700) % 4 ? 'idle' : 'b'], INCUBATOR_SPOT.x - (level === 2 ? 6 : 0), INCUBATOR_SPOT.y, false]);
+        }
         const homes = housing(state);
         const old = oldHens(state);
         world.hens.forEach((hen, i) => {
@@ -573,6 +596,7 @@ export function createScene(host, sprites, world, { onTap }) {
         drawBrokenRobot(now);
         drawWreck(now);
         drawGuard(time, now);
+        drawSparks(time);
         drawBlasts(now);
         drawBooms(now);
         ctx.restore();
@@ -745,7 +769,51 @@ function buildGround(sprites, state) {
         drawSprite(ctx, area.soon ? sprites.signSoon.idle : sprites.signForSale.idle, x0 + AREA_W / 2, 124);
     });
 
+    drawFenceWire(ctx, state);
     drawSprite(ctx, sprites.house.idle, 40, YARD.top - 2);
     return canvas;
 }
 
+/**
+ * The cerca de púas on the back fence of every bought area: two grey strands
+ * (over the posts, and between the rails) sagging a little between posts,
+ * with barbs. The cerca eléctrica adds yellow insulators on the posts and a
+ * car battery by the fence; its sparks are drawn live (drawSparks).
+ */
+function drawFenceWire(ctx, state) {
+    if (!hasDefence(state, 'puas')) return;
+    const electric = hasDefence(state, 'electrica');
+    const width = state.areas.length * AREA_W;
+    for (const y of WIRE_Y) {
+        for (let x = 0; x < width; x++) {
+            const sag = Math.round(Math.sin(((x % 16) / 16) * Math.PI));
+            ctx.fillStyle = PALETTE.A;
+            ctx.fillRect(x, y + sag, 1, 1);
+            if (x % 6 === 3) {
+                ctx.fillRect(x - 1, y + sag - 1, 1, 1);
+                ctx.fillRect(x + 1, y + sag + 1, 1, 1);
+                ctx.fillRect(x + 1, y + sag - 1, 1, 1);
+                ctx.fillRect(x - 1, y + sag + 1, 1, 1);
+            }
+        }
+        if (!electric) continue;
+        ctx.fillStyle = PALETTE.y;
+        for (let x = 1; x < width; x += 16) ctx.fillRect(x, y - 1, 2, 3);
+    }
+    if (!electric) return;
+    // The car battery on the ground, with its cable up to the wire.
+    const bx = BATTERY_X;
+    const by = YARD.top - 7;
+    ctx.fillStyle = PALETTE.k;
+    ctx.fillRect(bx - 4, by, 8, 7);
+    ctx.fillStyle = PALETTE.A;
+    ctx.fillRect(bx - 3, by + 1, 6, 5);
+    ctx.fillStyle = PALETTE.r;
+    ctx.fillRect(bx - 3, by - 1, 2, 1);
+    ctx.fillStyle = PALETTE.k;
+    ctx.fillRect(bx + 1, by - 1, 2, 1);
+    ctx.fillStyle = PALETTE.y;
+    ctx.fillRect(bx - 2, by + 3, 4, 1);
+    ctx.fillStyle = PALETTE.r;
+    for (let y = WIRE_Y[1]; y < by - 1; y++) ctx.fillRect(bx - 2, y, 1, 1);
+}

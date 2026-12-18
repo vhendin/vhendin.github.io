@@ -172,6 +172,7 @@ function startGame() {
         buyDefence(id) {
             if (!S.buyDefence(state, id)) return;
             syncPets(world);
+            scene.rebuild(); // the fences show on the cached ground
             ui.say(TEXT.defenceBought[id], 'happy', 6000);
         },
         buyCoop() {
