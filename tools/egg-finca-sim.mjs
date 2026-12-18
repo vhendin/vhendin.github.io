@@ -14,7 +14,8 @@
  *   node tools/egg-finca-sim.mjs --set HEN.layEvery=12 --set CHANNELS.2.price=1500
  *   node tools/egg-finca-sim.mjs --seeds 1 --log      # one run, with every purchase
  *
- * Times are game time. See docs/CHICKEN-FARM.md ("Tuning with the sim").
+ * Times are active play time: minutes on the farm, added up over the
+ * sessions (time away is left out). See docs/CHICKEN-FARM.md ("Tuning with the sim").
  */
 
 import { availableParallelism } from 'node:os';
@@ -31,10 +32,11 @@ const GAME = '../resources/scripts/chicken-farm/';
  * `vacuna`: 'pay' or 'refuse'.
  * `speed`: game speed (1, 2 or 4).
  * `session`/`away`: minutes on the farm, then minutes away (offline catch-up), repeated. 0 = always there.
+ * Attentive plays in one sitting; Sessions plays 10 minutes, then leaves for 2 hours (the offline cap).
  */
 const PROFILES = {
     attentive: { name: 'Attentive', taps: 1.5, react: 2, shoo: 0.8, vacuna: 'pay', speed: 1, session: 0, away: 0 },
-    idler: { name: 'Check-in idler', taps: 1.5, react: 3, shoo: 0.6, vacuna: 'pay', speed: 1, session: 5, away: 20 },
+    sessions: { name: 'Sessions', taps: 1.5, react: 2, shoo: 0.8, vacuna: 'pay', speed: 1, session: 10, away: 120 },
 };
 
 /* ---------- targets (from CHICKEN_FARM_PLAN.md, section 5) ---------- */
@@ -46,11 +48,13 @@ const PROFILES = {
  */
 const TARGETS = [
     { label: 'First automation (sobrino) ~5 min', metric: 'goal:Hire the sobrino', min: 3, max: 7 },
+    // Nobody plays an hour in one go: tier 3 should come within about six 10-minute sessions.
     { label: 'First threat ~8 min', metric: 'firstThreat', min: 6, max: 10, profiles: ['attentive'] },
-    { label: 'Tier 3 (Recogetrón 3000) ~45 min', metric: 'goal:Buy the Recogetrón 3000', min: 35, max: 55, profiles: ['attentive'] },
+    { label: 'Tier 3 (Recogetrón 3000) by ~60 min', metric: 'goal:Buy the Recogetrón 3000', min: 40, max: 75 },
     { label: 'Threat losses unprotected ≤ 15% of income', metric: 'lossOpen', max: 0.15 },
     { label: 'Threat losses protected ~2% of income', metric: 'lossGuarded', max: 0.04 },
-    { label: 'Away pays about half of being there', metric: 'awayRatio', min: 0.4, max: 0.65, profiles: ['idler'] },
+    // Idle keeps the farm afloat, no more: pesos about the same after time away.
+    { label: 'Away about breaks even (net / live income)', metric: 'awayRatio', min: -0.15, max: 0.05, profiles: ['sessions'] },
 ];
 
 /* ---------- command line ---------- */
@@ -67,7 +71,7 @@ function parseArgs(argv) {
         else if (arg === '--set') opts.set.push(next());
         else if (arg === '--log') opts.log = true;
         else if (arg === '--help' || arg === '-h') {
-            console.log('Usage: node tools/egg-finca-sim.mjs [--profile attentive,idler|all] [--seeds 20] [--minutes 120] [--seed 1] [--set PATH=VALUE]... [--log]');
+            console.log('Usage: node tools/egg-finca-sim.mjs [--profile attentive,sessions|all] [--seeds 20] [--minutes 120] [--seed 1] [--set PATH=VALUE]... [--log]');
             process.exit(0);
         } else throw new Error(`Unknown option ${arg}`);
     }
@@ -126,7 +130,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     let world = W.createWorld(state);
 
     const dt = D.TICK_MS / 1000;
-    const end = minutes * 60;
+    const end = minutes * 60; // active seconds
+    let active = 0; // seconds on the farm (time away not counted)
     let t = 0;
     const lines = [];
     const note = (text) => { if (log) lines.push(`${clock(t)}  ${text}`); };
@@ -293,9 +298,35 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         return options.sort((a, b) => b.value - a.value)[0] || null;
     }
 
+    /**
+     * Old hens out, young ones in: when a third of the flock is old and the
+     * pesos cover buying them all back, the old hens go (retired while that
+     * still raises the pasture bonus, else sancocho, which pays a little) and
+     * the hens are bought back at once. Old hens lay at 30% and keep their seats.
+     */
+    function renewOption() {
+        const k = S.leavingHens(state);
+        if (k < Math.max(2, state.hens / 3)) return null;
+        const retire = S.pastureBonus(state) < D.OLD_HENS.maxBonus;
+        let cost = retire ? 0 : -S.sancochoPay(state);
+        for (let j = 0; j < k; j++) cost += S.henCost({ hens: state.hens - k + j });
+        return {
+            label: `${retire ? 'retire' : 'sancocho'} ${k} old hens and buy them back`,
+            cost,
+            anyPrice: true, // the flock's laying comes back at once
+            run: () => {
+                W.removeHens(world, k);
+                if (retire) S.retireHens(state);
+                else S.sancocho(state);
+                for (let j = 0; j < k; j++) buyHen();
+                return true;
+            },
+        };
+    }
+
     /** Things a player buys between goals: fixes for what's going wrong (bought when affordable), then the best laying buy. */
     function fillers() {
-        const list = [];
+        const list = [renewOption()];
         if (!state.feedOrder && state.hens >= 12) list.push({ label: 'feed order', cost: D.FEED_ORDER.cost, run: () => S.buyFeedOrder(state) });
         if (t - lastFull < 60) list.push(basketOption());
         // A basket that keeps filling up needs more buyers: the first sales channel that can be bought.
@@ -369,7 +400,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                 m.fines += e.fine || 0;
             } else if (e.type === 'threatWarn') {
                 m.threats += 1;
-                if (m.firstThreat === null) m.firstThreat = t / 60;
+                if (m.firstThreat === null) m.firstThreat = active / 60;
                 note(`threat: ${e.kind}`);
                 if (Math.random() < P.shoo) {
                     later(P.react * (0.5 + Math.random()), () => {
@@ -405,7 +436,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     }
 
     function checkGoals() {
-        for (const g of D.GOALS) if (!(g.text in m.goals) && G.goalMet(state, g)) m.goals[g.text] = t / 60;
+        for (const g of D.GOALS) if (!(g.text in m.goals) && G.goalMet(state, g)) m.goals[g.text] = active / 60;
         const r = G.stepGoals(state);
         if (r?.done) {
             m.rewards += r.done.reward;
@@ -415,10 +446,10 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     }
 
     function sample() {
-        m.samples.push({ min: Math.round(t / 60), hens: state.hens, pesos: Math.round(state.pesos), earned: state.stats.earned, laid: state.stats.laid, sold: state.stats.sold, eps: S.eggsPerSecond(state) });
+        m.samples.push({ min: Math.round(active / 60), hens: state.hens, pesos: Math.round(state.pesos), earned: state.stats.earned, laid: state.stats.laid, sold: state.stats.sold, eps: S.eggsPerSecond(state) });
     }
 
-    /** Time away (the idler): the real offline catch-up, then the farm is rebuilt as on return. */
+    /** Time away (sessions): the real offline catch-up, then the farm is rebuilt as on return. */
     function goAway(seconds) {
         const rottedBefore = state.stats.rotted;
         const earnedBefore = state.stats.earned;
@@ -443,17 +474,17 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     sample();
     let nextSample = 600;
     let nextDecide = 0;
-    let sessionEnd = P.session ? P.session * 60 : Infinity;
-    while (t < end) {
-        if (t >= sessionEnd) {
-            const away = Math.min(P.away * 60, end - t);
-            goAway(away);
-            sessionEnd = t + P.session * 60;
+    let sessionEnd = P.session ? P.session * 60 : Infinity; // in active seconds
+    while (active < end) {
+        if (active >= sessionEnd) {
+            goAway(P.away * 60);
+            sessionEnd = active + P.session * 60;
             continue;
         }
         const earnedBefore = state.stats.earned;
         W.stepWorld(world, dt);
         t += dt;
+        active += dt;
         m.live.seconds += dt;
         m.live.earned += state.stats.earned - earnedBefore;
         if (state.defences.length) m.earnedGuarded += state.stats.earned - earnedBefore;
@@ -486,12 +517,12 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             checkGoals();
             shop();
         }
-        if (t >= nextSample) {
-            nextSample = (Math.floor(t / 600) + 1) * 600; // after time away, the next 10-minute mark
+        if (active >= nextSample) {
+            nextSample += 600;
             sample();
         }
     }
-    if (m.samples[m.samples.length - 1].min !== Math.round(t / 60)) sample();
+    if (m.samples[m.samples.length - 1].min !== Math.round(active / 60)) sample();
 
     const s = state.stats;
     const threatEarned = m.earnedOpen + m.earnedGuarded;
@@ -513,6 +544,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         vacunaShare: s.earned ? m.vacunaPaid / s.earned : 0,
         finesShare: s.earned ? m.fines / s.earned : 0,
         rewardsShare: s.earned ? m.rewards / (s.earned + m.rewards) : 0,
+        oldShare: state.hens ? S.oldHens(state) / state.hens : 0,
         awayRatio: m.away.seconds && m.live.earned ? (m.away.net / m.away.seconds) / (m.live.earned / m.live.seconds) : null,
         threats: m.threats,
         shooed: m.shooed,
@@ -563,9 +595,9 @@ function report(profileId, runs, opts, GOALS) {
     const P = PROFILES[profileId];
     const n = runs.length;
     const out = [];
-    const away = P.session ? `, ${P.session} min on / ${P.away} min away` : '';
+    const away = P.session ? `, ${P.session} min on / ${P.away} min away` : ', one sitting';
     out.push(`\n=== ${P.name} — ${n} seed${n > 1 ? 's' : ''}, ${opts.minutes} min, ×${P.speed}, taps ${P.taps}/s, shoos ${Math.round(P.shoo * 100)}%, vacuna: ${P.vacuna}${away} ===`);
-    out.push(DIM('Game minutes, median [10th–90th percentile].'));
+    out.push(DIM('Active minutes (time on the farm), median [10th–90th percentile].'));
 
     out.push('\nGoals (minute first met)');
     for (const g of GOALS) out.push(`  ${g.text.padEnd(36)} ${spread(runs.map((r) => r.goals[g.text] ?? null), fmtMin, n)}`);
@@ -594,7 +626,8 @@ function report(profileId, runs, opts, GOALS) {
     line('La vacuna paid / income', 'vacunaShare');
     line('Supermarket fines / income', 'finesShare');
     line('Goal rewards / all pesos in', 'rewardsShare');
-    if (P.session) line('Away income per s / live income per s', 'awayRatio', (x) => x.toFixed(2));
+    if (P.session) line('Away net pesos per s / live income per s', 'awayRatio', (x) => x.toFixed(2));
+    if (P.session) line('Old hens / flock at the end', 'oldShare');
     const avg = (key) => runs.reduce((sum, r) => sum + r[key], 0) / n;
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
