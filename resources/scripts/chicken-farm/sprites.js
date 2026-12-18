@@ -400,6 +400,123 @@ const flag = [
     'n.....',
 ];
 
+/* ---------- the rest of a coop's add-ons (scene.js puts them on each coop level) ---------- */
+
+/** The Virgen del Carmen sticker: a white edge, a gold halo, her face and blue mantle (5×6, no outline). */
+const virgen = ['WWWWW', 'WWoWW', 'WbpbW', 'WbbbW', 'WbbbW', 'WWWWW'];
+
+/** The bombillo hanging from the eave on its cord (3×4, no outline; scene.js adds the glow). */
+const bulb = ['.k.', '.k.', 'ooo', '.o.'];
+
+/** The radio con vallenato on the ground: a red box, a speaker, a dial, an antenna (8×6). */
+const radio = ['.....k..', '......k.', 'rrrrrrrr', 'rAaArwWr', 'raAarkkr', 'rrrrrrrr'];
+
+/** A music note rising from the radio (4×5). */
+const note = ['.WW.', '.W.W', '.W..', 'WW..', 'WW..'];
+
+/* ---------- where the basket's eggs wait (BASKETS levels; scene.js puts them by the house) ---------- */
+
+/** La canasta: a woven basket with a handle, empty, with some eggs or heaped full (10×7). */
+const canasta = (eggs) => [
+    '...nnnn...',
+    '..n....n..',
+    eggs === 'full' ? '.nEFEEFEn.' : eggs === 'some' ? '.n..EFE.n.' : '.n......n.',
+    'LlLlLlLlLl',
+    'lLlLlLlLlL',
+    '.LlLlLlLl.',
+    '..llllll..',
+];
+
+/** El huacal: a wooden crate of planks, its eggs showing over the top (14×7). */
+const huacal = (eggs) => [
+    eggs === 'full' ? '..EE..EE..EE..' : '..............',
+    eggs === 'full' ? '.EFEEFEEFEEFE.' : eggs === 'some' ? '...EFE..EFE...' : '..............',
+    'lLLLLLLLLLLLLl',
+    'lnnnnnnnnnnnnl',
+    'lLLLLLLLLLLLLl',
+    'lnnnnnnnnnnnnl',
+    'lLLLLLLLLLLLLl',
+];
+
+/** El cuarto de huevos: a lean-to against the house, a tin roof, a plank door, an egg on a sign (18×18). */
+const storeroom = [
+    'aAaAaA............',
+    'aAaAaAaAaA........',
+    'aAaAaAaAaAaAaA....',
+    'aAaAaAaAaAaAaAaAaA',
+    'AAAAAAAAAAAAAAAAAA',
+    '.eeeeeeeeeeeeeeee.',
+    '.cccccccccccccccc.',
+    '.ccnnnnnnnccccccc.',
+    '.ccnlllllncbbbbbc.',
+    '.ccnlllllncbbEbbc.',
+    '.ccnlllllncbEEEbc.',
+    '.ccnlllllncbEEEbc.',
+    '.ccnlllloncbEEFbc.',
+    '.ccnlllllncbbFbbc.',
+    '.ccnlllllncbbbbbc.',
+    '.ccnlllllnccccccc.',
+    '.rrnlllllnrrrrrrr.',
+    '.rrnlllllnrrrrrrr.',
+];
+
+/** El cuarto frío: a steel cold room, a snowflake on it, a heavy door, its compressor's fan turning on the roof (18×18). */
+function coldroom(turn) {
+    const fan = turn ? ['AWaWaWA', 'AaWaWaA'] : ['AaWaWaA', 'AWaWaWA'];
+    return [
+        '.........AAAAAAA..',
+        `.........${fan[0]}..`,
+        `.........${fan[1]}..`,
+        'AAAAAAAAAAAAAAAAAA',
+        '.WWWWWWWWWWWWWWWW.',
+        '.bbbbbbbbbbbbbbbb.',
+        '.WWWWWWWWWWWWWWWW.',
+        '.WAAAAAAAAWWWWWWW.',
+        '.WAeeeeeeAWbWbWWW.',
+        '.WAeeeeeeAWWbWWWW.',
+        '.WAeeeeeeAWbWbWWW.',
+        '.WAeeeeAAAWWWWWWW.',
+        '.WAeeeeeeAWWWWWWW.',
+        '.WAeeeeeeAWWWWWWW.',
+        '.WAeeeeeeAWWWWWWW.',
+        '.WAeeeeeeAWWWWWWW.',
+        '.AAAAAAAAAAAAAAAA.',
+        '.AAAAAAAAAAAAAAAA.',
+    ];
+}
+
+/* ---------- feed: sacks against the house, and the agropecuaria's moto ---------- */
+
+/** A sack of concentrado lying down: white woven plastic, a red band, a green logo (8×6). */
+const sack = ['.wwwwww.', 'wWWWWWWw', 'wWrrrrWw', 'wWWgWWWw', 'wWWWWWWw', '.wwwwww.'];
+
+/**
+ * The agropecuaria's delivery boy on his moto, facing right: a yellow helmet,
+ * a sack strapped behind him (18×16). `bob` lifts him off the wheels on a bump.
+ */
+function moto({ bob = false } = {}) {
+    const body = [
+        '.......yyy........',
+        '......yyyyy.......',
+        '......yyykk.......',
+        '.......ppp........',
+        '.wwww..bbbb.......',
+        '.wWWw..bbbbpp.....',
+        '.wrrw..bbbb.ppk...',
+        '.wwww..BBBB...k...',
+        '.rrrrrrrrrrrrrrk..',
+        '..krrrrrrrrrrrk...',
+    ];
+    const wheels = [
+        '..kkk.......kkk...',
+        '.kAaAk.....kAaAk..',
+        '.kaWak.....kaWak..',
+        '.kAaAk.....kAaAk..',
+        '..kkk.......kkk...',
+    ];
+    return bob ? [...body, '...k.........k....', ...wheels] : ['..................', ...body, ...wheels];
+}
+
 /* ---------- farmhouse (56×38): whitewash, clay roof, blue door + shutters ---------- */
 
 const house = (() => {
@@ -660,6 +777,21 @@ const signForSale = [
     ...signPost,
 ];
 const signSoon = signForSale.map((r) => r.replace(/W/g, 'L').replace(/r/g, 'n'));
+
+/* ---------- the helpers' perks (scene.js draws them on and around the helpers) ---------- */
+
+/** "HUEVOS" painted on a board by the road: the sobrino tends the gate (27×11). */
+const signHuevos = (() => {
+    const p = paint(27, 11).rect(0, 0, 27, 7, 'l').rect(1, 1, 25, 5, 'W');
+    letters(p, 2, 1, 'HUEVOS', 'r');
+    return p.rect(4, 7, 2, 4, 'n').rect(21, 7, 2, 4, 'n').rows();
+})();
+
+/** El balde: a blue plastic bucket on a wire handle (5×5). */
+const balde = ['.kkk.', 'k...k', 'bbbbb', 'bWbbb', '.bbb.'];
+
+/** No phone plan: a red cross by the signal bars, over the sobrino on his phone (7×4). */
+const noSignal = ['r.r...W', '.r...WW', 'r.r.WWW', '...WWWW'];
 
 /* ---------- fence (16×12 tile), bush (14×8), palm (18×40) ---------- */
 
@@ -1091,6 +1223,19 @@ export const SPRITES = {
     galpon: { outline: true, frames: { idle: galpon } },
     galponModern: { outline: true, frames: { idle: galponModern } },
     flag: { outline: true, frames: { idle: flag } },
+    virgen: { outline: false, frames: { idle: virgen } },
+    bulb: { outline: false, frames: { idle: bulb } },
+    radio: { outline: true, frames: { idle: radio } },
+    note: { outline: true, frames: { idle: note } },
+    canasta: { outline: true, frames: { empty: canasta('empty'), some: canasta('some'), full: canasta('full') } },
+    huacal: { outline: true, frames: { empty: huacal('empty'), some: huacal('some'), full: huacal('full') } },
+    storeroom: { outline: true, frames: { idle: storeroom } },
+    sack: { outline: true, frames: { idle: sack } },
+    signHuevos: { outline: true, frames: { idle: signHuevos } },
+    balde: { outline: true, frames: { idle: balde } },
+    noSignal: { outline: true, frames: { idle: noSignal } },
+    moto: { outline: true, frames: { idle: moto(), bob: moto({ bob: true }) } },
+    coldroom: { outline: true, frames: { idle: coldroom(false), b: coldroom(true) } },
     david: {
         outline: true,
         frames: {

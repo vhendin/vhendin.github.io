@@ -103,6 +103,7 @@ function startGame(audio) {
         buyBasket() {
             if (!S.buyBasket(state)) return;
             warned.basketFull = false;
+            scene.centerOn(scene.basketX);
             ui.say(TEXT.basketUp(BASKETS[state.basket].name, S.basketCap(state)), 'surprised');
         },
         hire(id) {
@@ -202,7 +203,8 @@ function startGame(audio) {
             ui.say(TEXT.upgraded(level.name, level.cap), 'surprised');
         },
         buyAddon(i, id) {
-            S.buyAddon(state, i, id);
+            // Glide over to the coop, so the new add-on shows.
+            if (S.buyAddon(state, i, id)) scene.centerOn(S.coopSlots(state)[i].x);
         },
         buyFeed() {
             if (S.buyFeed(state)) warned.hungry = false;
@@ -415,6 +417,7 @@ function startGame(audio) {
         for (const event of world.events) {
             if (event.type === 'feedDelivered') {
                 scene.float(pick(TEXT.feedDelivered), NEIGHBOUR.gateX, 132, 'small');
+                scene.deliver();
                 sfx('moto');
                 warned.hungry = false;
             }
@@ -634,6 +637,7 @@ function startGame(audio) {
     function feedOut() {
         if (S.giftFeed(state)) {
             sfx('moto');
+            scene.deliver();
             scene.float(pick(TEXT.feedDelivered), NEIGHBOUR.gateX, 132, 'small');
             ui.ask(TEXT.feedGift(formatPesos(S.feedCost(state))), [{ label: TEXT.feedGiftOk, primary: true }], 'surprised');
             warned.hungry = false;

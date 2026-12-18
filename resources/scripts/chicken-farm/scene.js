@@ -16,7 +16,7 @@ import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THR
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { boostDef, coopSlots, hasArea, hasDefence, housing, oldHens, trayCap } from './state.js';
+import { basketCap, boostDef, coopSlots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, oldHens, perkDef, trayCap, workerDef } from './state.js';
 import { WORLD_W, roadVisit } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -24,12 +24,33 @@ const BELT_Y = 113; // top of the conveyor belt, just in front of the coops
 const BELT_START = 72; // the belt ends by the house, where the basket is
 const DRAG_THRESHOLD = 6; // css px a pointer must move before a tap becomes a drag
 const INCUBATOR_SPOT = { x: 22, y: YARD.top + 4 }; // la incubadora's feet, by the house's left wall
+const BASKET_SPOT = { x: 70, y: 109 }; // the canasta's (later el huacal's) feet, at the belt's end by the house
+const FEED_SPOT = { x: 53, y: 97 }; // the feed sacks' pile, against the house under its right window
+const MOTO = { from: -24, stop: 44, ride: 900, stay: 1600 }; // the feed delivery: world x it rides in from and stops at, ms riding each way and stopped
+const SIGN_SPOT = { x: 26, y: 151 }; // the HUEVOS sign by the road, once the sobrino tends the gate
+const ROOM_SPOT = { x: 70, y: 98 }; // the cuarto de huevos' (later the cuarto frío's) feet, against the house's right wall
 const WIRE_Y = [YARD.top - 20, YARD.top - 12]; // the strands of the cerca de púas: over the posts, and between the rails
 const BATTERY_X = 202; // the cerca eléctrica's car battery, by the fence between the last coop and la torre
 const MIN_VIEW = 300; // px of farm a desktop scene tries to show across, before it grows its pixels
 const MAX_EXTRA = 110; // px of extra sky and foreground a desktop scene adds rather than show less farm
 const MAX_FRONT = 56; // px of foreground (more road, a grass verge, jungle) under the farm; the rest of the extra is sky
 const FRONT_PARALLAX = 1.2; // the jungle in front pans a little faster than the farm
+
+/*
+ * Where a coop's add-ons go on each level's sprite, in the sprite's own pixels
+ * (column, row from its top left, outline not counted). `virgen`: the sticker's
+ * top left. `lamp`: the bombillo's cord, under the eave over the door.
+ * `perches`: [left, right, row] of a bar across a window, with sleeping hens on
+ * it. `radio`: [column, rows in front of the coop] where it stands on the
+ * ground. `straw`: [from, to] columns of shavings spilling out on the ground.
+ */
+const ADDON_SPOTS = [
+    { virgen: [10, 3], straw: [[-3, 18]] },
+    { virgen: [12, 12], lamp: [20, 7], perches: [[5, 10, 13]], radio: [7, 3], straw: [[9, 13], [26, 30]] },
+    { virgen: [26, 17], lamp: [17, 9], perches: [[5, 10, 15], [25, 30, 15]], radio: [30, 3], straw: [[7, 11], [24, 28]] },
+    { virgen: [18, 15], lamp: [11, 8], perches: [[16, 25, 11], [28, 37, 11], [40, 49, 11], [52, 61, 11]], radio: [24, 3], straw: [[3, 7], [16, 20]] },
+    { virgen: [14, 12], lamp: [9, 7], perches: [[21, 25, 14], [36, 40, 14], [51, 55, 14]], radio: [32, 3], straw: [[1, 5], [14, 18]] },
+];
 
 export function createScene(host, sprites, world, { onTap }) {
     const { state } = world;
@@ -504,6 +525,30 @@ export function createScene(host, sprites, world, { onTap }) {
         }
     }
 
+    /* ---------- the agropecuaria's moto, delivering feed ---------- */
+
+    let moto = null; // { at } once it's on its way (at: the draw time it set off; null until the next draw)
+
+    /** The feed order (or Doña Fanny's free sack) arrives: the moto rides up the road to the house, stops, and rides back. */
+    function deliver() {
+        moto = { at: null };
+    }
+
+    function drawMoto(time, things) {
+        if (!moto) return;
+        moto.at ??= time;
+        const ms = time - moto.at;
+        const back = ms > MOTO.ride + MOTO.stay;
+        if (ms > MOTO.ride * 2 + MOTO.stay) {
+            moto = null;
+            return;
+        }
+        const p = Math.min(1, back ? (ms - MOTO.ride - MOTO.stay) / MOTO.ride : ms / MOTO.ride);
+        const x = back ? MOTO.stop + (MOTO.from - MOTO.stop) * p : MOTO.from + (MOTO.stop - MOTO.from) * p;
+        const riding = ms < MOTO.ride || back;
+        things.push([ROAD_Y + 0.6, sprites.moto[riding && Math.floor(time / 90) % 2 ? 'bob' : 'idle'], Math.round(x), ROAD_Y + 1, back]);
+    }
+
     /* ---------- drawing ---------- */
 
     function draw(time, dt) {
@@ -545,6 +590,7 @@ export function createScene(host, sprites, world, { onTap }) {
             const { x, y } = slots[i];
             things.push([y - 0.5, img, x, y, false]);
             if (coop.addons.includes('flag')) things.push([y - 0.4, sprites.flag.idle, x + img.width / 2 - 8, y - img.height + 3, false]);
+            addons(coop, i, img, x, y, time, things);
             // Roll-out nests: the tray by the door, filling up.
             const cap = trayCap(coop);
             if (cap) {
@@ -557,6 +603,19 @@ export function createScene(host, sprites, world, { onTap }) {
             const level = Math.min(2, state.incubator.level);
             things.push([INCUBATOR_SPOT.y, sprites[`incubator${level}`][Math.floor(time / 700) % 4 ? 'idle' : 'b'], INCUBATOR_SPOT.x - (level === 2 ? 6 : 0), INCUBATOR_SPOT.y, false]);
         }
+        // Where the basket's eggs wait: la canasta, then el huacal, filling up; from the third level a
+        // storeroom against the house too, and at the fourth a cold room with its fan turning.
+        const fill = !state.eggs ? 'empty' : state.eggs < basketCap(state) / 2 ? 'some' : 'full';
+        things.push([BASKET_SPOT.y, sprites[state.basket ? 'huacal' : 'canasta'][fill], BASKET_SPOT.x, BASKET_SPOT.y, false]);
+        if (state.basket >= 3) things.push([ROOM_SPOT.y, sprites.coldroom[Math.floor(time / 120) % 2 ? 'b' : 'idle'], ROOM_SPOT.x, ROOM_SPOT.y, false]);
+        else if (state.basket === 2) things.push([ROOM_SPOT.y, sprites.storeroom.idle, ROOM_SPOT.x, ROOM_SPOT.y, false]);
+        // The feed sacks against the house: none when the feed's gone, three with 3 minutes or more left.
+        const left = state.feed / Math.max(1e-9, feedPerSecond(state));
+        const sacks = state.feed <= 0 ? 0 : left < 60 ? 1 : left < 180 ? 2 : 3;
+        [[-4, 0], [4, 0], [0, -5]].slice(0, sacks).forEach(([dx, dy], k) => {
+            things.push([FEED_SPOT.y + k * 0.01, sprites.sack.idle, FEED_SPOT.x + dx, FEED_SPOT.y + dy, false]);
+        });
+        drawMoto(time, things);
         const homes = housing(state);
         const old = oldHens(state);
         world.hens.forEach((hen, i) => {
@@ -583,7 +642,9 @@ export function createScene(host, sprites, world, { onTap }) {
             const broken = w.id === 'robot' && state.robotBroken;
             const frame = broken ? 'broken' : w.mode === 'phone' ? 'phone' : w.mode === 'walk' && Math.floor(time / 160 + w.anim) % 2 ? 'walk' : 'idle';
             things.push([w.y, frames[frame], w.x, w.y, w.flip]);
+            helperPerks(w, frame, time, things);
         }
+        if (hasPerk(state, 'puerta') && state.workers.includes('sobrino')) things.push([SIGN_SPOT.y, sprites.signHuevos.idle, SIGN_SPOT.x, SIGN_SPOT.y, false]);
         const buyer = state.buyer;
         if (buyer.phase !== 'away') {
             const walking = buyer.phase !== 'here';
@@ -649,7 +710,11 @@ export function createScene(host, sprites, world, { onTap }) {
             things.push([egg.y - 0.1, egg.gold ? sprites.goldenEgg.idle : sprites.egg.idle, egg.x, egg.y - hop, false]);
         }
         things.sort((a, b) => a[0] - b[0]);
-        for (const [, img, x, y, flip] of things) drawSprite(ctx, img, x, y, flip);
+        // A thing is a sprite, or a function that paints itself (a coop's add-ons).
+        for (const [, img, x, y, flip] of things) {
+            if (typeof img === 'function') img();
+            else drawSprite(ctx, img, x, y, flip);
+        }
         drawBrokenRobot(now);
         drawWreck(now);
         drawGuard(time, now);
@@ -674,6 +739,135 @@ export function createScene(host, sprites, world, { onTap }) {
         canvas.style.transform = shaking ? `translate(${Math.round((Math.random() - 0.5) * 2 * amp)}px, ${Math.round((Math.random() - 0.5) * 2 * amp)}px)` : '';
 
         updateOverlay();
+    }
+
+    /**
+     * A coop's add-ons, at its level's ADDON_SPOTS: wood shavings spilling on
+     * the ground in front, the Virgen sticker on the wall, perches with
+     * sleeping hens through the windows, the bombillo glowing over the door,
+     * and the radio in front with notes rising from it.
+     */
+    function addons(coop, i, img, x, y, time, things) {
+        const spot = ADDON_SPOTS[coop.level];
+        const has = (id) => coop.addons.includes(id);
+        const ox = Math.round(x - img.width / 2) + 1; // the sprite's own pixel (0, 0)
+        const oy = y - img.height + 1;
+        const dot = (px, py, w, h, color) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(px, py, w, h);
+        };
+        if (has('straw')) {
+            // On the ground: drawn just before the coop, so its outline goes over the shavings.
+            things.push([y - 0.6, () => {
+                const colors = [PALETTE.w, PALETTE.e, PALETTE.w, PALETTE.o, PALETTE.L];
+                for (const [from, to] of spot.straw) {
+                    for (let c = from; c <= to; c++) {
+                        const k = c * 7 + i * 3;
+                        // A low heap: two rows, a third in the middle, and a few loose curls in front.
+                        const edge = Math.min(c - from, to - c);
+                        dot(ox + c, y, 1, 1, colors[k % 5]);
+                        dot(ox + c, y - 1, 1, 1, colors[(k + 2) % 5]);
+                        if (edge > 0 && k % 3) dot(ox + c, y - 2, 1, 1, colors[(k + 4) % 5]);
+                        if (k % 4 === 1) dot(ox + c, y + 2, 1, 1, PALETTE.w);
+                    }
+                }
+            }]);
+        }
+        things.push([y - 0.45, () => {
+            if (has('perch') && spot.perches) {
+                for (const [left, right, row] of spot.perches) {
+                    dot(ox + left, oy + row, right - left + 1, 1, PALETTE.L);
+                    for (let c = left; c < right; c += 4) {
+                        dot(ox + c, oy + row - 1, 2, 1, PALETTE.w);
+                        dot(ox + c + 1, oy + row - 2, 1, 1, PALETTE.r);
+                    }
+                }
+            }
+            if (has('virgen')) drawSprite(ctx, sprites.virgen.idle, ox + spot.virgen[0] + 2.5, oy + spot.virgen[1] + 6);
+            if (has('lamp') && spot.lamp) {
+                const [c, row] = spot.lamp;
+                const bulb = sprites.bulb.idle;
+                drawSprite(ctx, bulb, ox + c, oy + row + bulb.height);
+                // The glow: steady, with a flicker now and then.
+                ctx.globalAlpha = Math.floor(time / 90 + i * 7) % 37 ? 0.22 : 0.08;
+                disc(ox + c, oy + row + 3, 5, PALETTE.o);
+                ctx.globalAlpha = 1;
+            }
+        }]);
+        if (has('radio') && spot.radio) {
+            const rx = ox + spot.radio[0];
+            const ry = y + spot.radio[1];
+            things.push([ry, sprites.radio.idle, rx, ry, false]);
+            // A note rising from it every 1.4 s, swaying and fading.
+            const p = (time / 1400 + i * 0.37) % 1;
+            things.push([ry + 0.01, () => {
+                ctx.globalAlpha = 1 - p;
+                drawSprite(ctx, sprites.note.idle, rx + 2 + Math.round(Math.sin(p * 6) * 2), ry - 8 - Math.round(p * 12));
+                ctx.globalAlpha = 1;
+            }]);
+        }
+    }
+
+    /**
+     * What a helper's perks look like. The sobrino and the primos: the bucket
+     * in his hand (put down while he's on his phone), dust behind him when
+     * he's had his lunch, and no signal on his phone with no phone plan. The
+     * robot: a glint running over its oiled head, and the second gripper's
+     * pincers on its arms.
+     */
+    function helperPerks(w, frame, time, things) {
+        const def = workerDef(w.id);
+        const has = (id) => hasPerk(state, id) && perkDef(id).worker === (def.family || w.id);
+        const img = sprites[w.sprite].idle;
+        const left = Math.round(w.x - img.width / 2);
+        const top = Math.round(w.y) - img.height;
+        const dir = w.flip ? -1 : 1;
+        if (has('balde')) {
+            // In his hand: the sprite's column 9, row 9 (mirrored when he faces left).
+            if (frame === 'phone') things.push([w.y - 0.01, sprites.balde.idle, left + (w.flip ? -2 : 16), w.y, false]);
+            else things.push([w.y + 0.01, sprites.balde.idle, left + (w.flip ? 3.5 : 10.5), w.y - 2, false]);
+        }
+        if (has('almuerzo') && w.mode === 'walk') {
+            things.push([w.y - 0.02, () => {
+                for (let k = 0; k < 2; k++) {
+                    const p = (time / 320 + k / 2) % 1;
+                    ctx.globalAlpha = 0.8 * (1 - p);
+                    blob(w.x - dir * (5 + p * 6), w.y - 1 - p * 3, 2 + p * 2, PALETTE.e);
+                }
+                ctx.globalAlpha = 1;
+            }]);
+        }
+        if (has('datos') && frame === 'phone' && Math.floor(time / 500) % 3) {
+            things.push([w.y + 0.02, sprites.noSignal.idle, Math.round(w.x), top - 1, false]);
+        }
+        if (has('aceite') && !state.robotBroken) {
+            // Every 2.4 s, for a moment, a glint runs across the top of its head.
+            const p = (time / 2400 + w.anim) % 1;
+            if (p < 0.2) {
+                things.push([w.y + 0.02, () => {
+                    const gx = left + 5 + Math.round((p / 0.2) * 6);
+                    ctx.fillStyle = PALETTE.W;
+                    ctx.fillRect(gx, top + 3, 1, 3);
+                    ctx.fillRect(gx - 1, top + 4, 3, 1);
+                }]);
+            }
+        }
+        if (has('pinza')) {
+            // Open pincers at the end of both arms (the sprite's columns 0 and 13, under row 12).
+            things.push([w.y + 0.01, () => {
+                for (const c of [0, 13]) {
+                    const px = left + 1 + c;
+                    ctx.fillStyle = PALETTE.k;
+                    ctx.fillRect(px - 2, top + 14, 5, 4);
+                    ctx.fillStyle = PALETTE.a;
+                    ctx.fillRect(px - 1, top + 14, 3, 1);
+                    ctx.fillRect(px - 1, top + 15, 1, 2);
+                    ctx.fillRect(px + 1, top + 15, 1, 2);
+                    ctx.fillStyle = PALETTE.k;
+                    ctx.fillRect(px, top + 15, 1, 2);
+                }
+            }]);
+        }
     }
 
     /**
@@ -748,7 +942,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */
