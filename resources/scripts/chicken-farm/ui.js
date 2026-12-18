@@ -4,11 +4,11 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    fiadoOwed, freeSpins, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
+    fiadoOwed, freeSpins, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -302,6 +302,22 @@ export function createUI(root, state, sprites, actions) {
         buy: () => actions.buyDefence(def.id),
     }));
     items.push(...defenceRows);
+    // La escopeta, then its shells once it's bought.
+    items.push(shopRow(tabPanel('defensa'), {
+        name: TEXT.escopeta.name,
+        desc: TEXT.escopeta.desc,
+        meta: () => (state.escopeta ? `Shells: ${state.shells}` : 'Aim it yourself: one shot per visit'),
+        price: () => ESCOPETA.cost,
+        blocked: () => (state.escopeta ? '✓ Tiene' : ''),
+        buy: actions.buyEscopeta,
+    }), shopRow(tabPanel('defensa'), {
+        name: '',
+        desc: '',
+        dynamic: () => (state.escopeta ? { name: TEXT.escopeta.shells(ESCOPETA.shells), desc: TEXT.escopeta.shellsDesc(state.shells) } : null),
+        meta: () => '',
+        price: () => shellCost(state),
+        buy: actions.buyShells,
+    }));
 
     // One button per coop, opening its upgrade panel (same as tapping it on the farm).
     const coopList = el('div', 'coop-list');
@@ -426,7 +442,18 @@ export function createUI(root, state, sprites, actions) {
     pauseCover.hidden = true;
     pauseCover.append(el('span', 'pause-title', '⏸ Pausa'), el('span', 'pause-hint', 'Tap to continue'));
     pauseCover.addEventListener('click', actions.togglePause);
-    sceneHost.append(pauseCover, timeBtns);
+    // La escopeta: up while there's something to shoot; tap it, then tap the target.
+    const shootBtn = el('button', 'shoot-btn');
+    shootBtn.type = 'button';
+    shootBtn.hidden = true;
+    const gun = el('canvas', 'shoot-gun');
+    gun.width = sprites.shotgun.idle.width;
+    gun.height = sprites.shotgun.idle.height;
+    gun.getContext('2d').drawImage(sprites.shotgun.idle, 0, 0);
+    const shootText = el('span', 'shoot-text');
+    shootBtn.append(gun, shootText);
+    shootBtn.addEventListener('click', actions.shoot);
+    sceneHost.append(pauseCover, timeBtns, shootBtn);
 
     let message = null; // { mood, until }
     let baseMood = 'happy';
@@ -471,7 +498,7 @@ export function createUI(root, state, sprites, actions) {
 
     /* ---------- per-frame refresh (cheap: only touches changed text) ---------- */
 
-    function update(time, { worried, paused }) {
+    function update(time, { worried, paused, shoot = 'off' }) {
         baseMood = worried ? 'worried' : 'happy';
         animateFace(time);
         setText(pesos, `$${formatShort(state.pesos)}`);
@@ -496,6 +523,9 @@ export function createUI(root, state, sprites, actions) {
         pauseCover.hidden = !paused;
         setText(speedBtn, `⏩ ×${state.speed}`);
         speedBtn.classList.toggle('fast', state.speed > 1);
+        shootBtn.hidden = shoot === 'off' || paused;
+        shootBtn.classList.toggle('aiming', shoot === 'aiming');
+        setText(shootText, shoot === 'aiming' ? '¡Apunte!' : `${TEXT.escopeta.button} ×${state.shells}`);
         ruletaBtn.hidden = !ruletaOpen(state);
         if (!ruletaBtn.hidden) ruletaBtn.classList.toggle('free', freeSpins(state) > 0);
         for (const row of items) row.update();

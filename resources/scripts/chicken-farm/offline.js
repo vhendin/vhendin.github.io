@@ -147,6 +147,7 @@ export function catchUp(state, seconds) {
     state.buyer.phase = 'away';
     state.buyer.timer = Math.min(state.buyer.timer, NEIGHBOUR.every[0]);
     state.buyer.x = -12;
+    state.buyer.hurt = false; // a neighbour la escopeta hit has got over it
     state.stats.laid += report.laid;
     report.sold = state.stats.sold - soldBefore;
     report.earned = state.stats.earned - earnedBefore;

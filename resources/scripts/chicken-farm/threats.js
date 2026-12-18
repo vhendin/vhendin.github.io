@@ -284,6 +284,7 @@ export function answerVacuna(world, pay) {
     if (v?.phase !== 'here') return null;
     v.phase = 'leaving';
     if (pay) return payVacuna(world.state, v.demand);
+    v.refused = true; // la escopeta can still change his mind, before he's off the road
     world.revenge = { timer: rand(...VACUNA.revenge) };
     return 0;
 }

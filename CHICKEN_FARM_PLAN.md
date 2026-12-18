@@ -120,6 +120,7 @@ A shop item: David's old shotgun, and the one countermeasure that needs the play
 - While a threat is on screen, a shotgun button shows up. Tap it, then tap the target: **one shot** per threat, with ammo bought in the shop.
 - The shot has a small spread and the targets move. Miss, and the shot can hit **a hen or the neighbour** by mistake. The risk is the whole point: a fox right next to the coop is a hard shot.
 - Hitting the threat drives it off (or kills it). Hitting a hen kills it, with the usual memorial. Hitting the neighbour: no gate sales for a few minutes, David's portrait turns scared, and later **the police come asking questions**. Pay a fine, or slip them a *mordida* (bribe): cheaper, but it can come back to bite.
+- **La vacuna, answered with lead.** With the shotgun, refusing la vacuna isn't the end of it: he walks back down the road, and if he's shot before he's off the screen, nobody comes back for the hens and nothing is paid.
 - **Corpses become hen food.** A shot fox, hen or neighbour stays where it fell, and hens come over to peck at it. It shrinks in steps as it's eaten and counts as feed while it lasts, then it's gone. Dark, practical, very finca.
 
 **Tone: dark, not whimsical.** Attacks are shown on screen: hens get hit, flop over, small pixel blood splats and feathers, the attackers leave. Then a short, sad memorial moment: the bodies stay a few seconds, David's portrait turns sad/angry, tiny crosses with candles appear by the fence and stay for a while. The warm, friendly voice everywhere else is the contrast that makes it hurt.
@@ -270,7 +271,7 @@ docs/CHICKEN-FARM.md
 - [x] Defences re-priced after playtest (they were bought within minutes and the threats felt harmless): Michi 120k, púas 150k, Firulais 250k, electric fence 2M (≈ 10 min of income at 8 hens for the first pet); the "Buy a defence" goal moved to after 25 hens (40k)
 - [ ] More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)
 - [x] Bodies as hen food: a killed hen's body lies 30 s; once the yard is clear, up to 5 nearby hens flock round and peck at it; it shrinks (whole, ribs, bones) and counts as feed while they eat
-- [ ] La escopeta: shotgun button during a threat, one aimed shot with spread; can hit hens or the neighbour; shot bodies become hen food like killed hens
+- [x] La escopeta: bought under Defensa, shells in boxes of 5; a button while a threat or a refused vacuna man is on screen, one aimed shot per visit with spread; it hits everything near the impact. A shot threat dies (next one waits ×2), a shot vacuna man means no revenge, hit hens die, a hit neighbour stays away and sends the police (fine, or a mordida that may come back as a double fine). Shot bodies become hen food. Live only; the sim bot doesn't shoot
 
 ### Phase 4 — Flavour & polish
 - [x] ⏸ Pause button (and P / space): stops the simulation under a *Pausa* cover; shop and panning still work

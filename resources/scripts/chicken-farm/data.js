@@ -471,10 +471,43 @@ export const DEFENCES = [
 ];
 
 /** Internal pixel width of one farm area; the world is AREA_W × AREAS.length wide. */
+/**
+ * La escopeta: David's old shotgun, bought once under Defensa (`cost`);
+ * shells come `shells` to a pack for `packMinutes` of income (as la ruleta
+ * counts it, at least `minPack`). It's only out while there is something to
+ * shoot: el zorro or la chucha (lurking or in the yard), or a refused vacuna
+ * man walking off. One shot per visit, aimed with a tap. The pellets land up
+ * to `spread` px off the tap and hit everything within `radius` px: the
+ * target, but also hens and the neighbour next to it.
+ * - A shot zorro or chucha dies (a body for the hens), and the next threat
+ *   waits `peace` × as long.
+ * - A refused vacuna man shot before he's off the road: nobody comes back
+ *   for the hens.
+ * - A hit hen dies, with a cross by the fence.
+ * - A hit neighbour runs off and stays away `scared` game seconds; then the
+ *   police come (`police.after` game seconds later) and want `share` of the
+ *   cash (at least `min`) as a fine, or `bribe` × that as a mordida. A mordida
+ *   comes back as a double fine with chance `comeback` (`back` seconds later).
+ *   He waits `wait` real seconds at the gate; silence is the fine.
+ */
+export const ESCOPETA = {
+    cost: 300_000,
+    shells: 5,
+    packMinutes: 1,
+    minPack: 20_000,
+    spread: 5,
+    radius: 3,
+    peace: 2,
+    scared: 240,
+    police: { after: [40, 90], share: 0.1, min: 50_000, bribe: 0.5, comeback: 0.3, back: [120, 240], wait: 20 },
+};
+
 export const AREA_W = 240;
 
 /** Where hens can walk (y of their feet). */
 export const YARD = { top: 98, bottom: 150 };
+/** Feet of people walking along the road (the neighbour, la vacuna, the police). */
+export const ROAD_Y = 158;
 
 /**
  * Coop levels (index 0–4). Each coop holds `cap` hens; `rest` multiplies how
@@ -652,6 +685,35 @@ export const TEXT = {
         taken: (n) => `${n === 1 ? 'One hen is' : `${n} hens are`} gone. No feathers, no tracks. Just gone. I should have paid.`,
         pay: (pesos) => `Pagar ${pesos}`,
         refuse: 'No pago',
+    },
+    // La escopeta (main.js).
+    escopeta: {
+        name: 'La escopeta del abuelo',
+        desc: 'My abuelo\'s old shotgun, from the wardrobe. When something comes for the farm, a button shows up: aim and shoot. One shot per visit. Shotguns spread, parce: mind the hens.',
+        shells: (n) => `Cartuchos ×${n}`,
+        shellsDesc: (have) => `Shells for la escopeta, a box at a time. ${have ? `${have} in the drawer.` : 'The drawer is empty.'}`,
+        bought: 'My abuelo\'s escopeta. It smells of oil and old arguments. I\'ll buy shells.',
+        button: 'Disparar',
+        aim: '¡Apunte… y dispare! Tap where to shoot.',
+        noShells: 'No shells, parce. A box of cartuchos is in the shop, under Defensa.',
+        bang: '¡PUM!',
+        miss: ['Missed. The monte laughs at us.', 'Nothing. I need glasses. New glasses.', 'Pellets everywhere except where they should be.'],
+        killed: {
+            fox: ['¡Le di! One zorro less. The others will think twice.', 'Got the zorro. The hens will eat well. Don\'t look.'],
+            chucha: ['¡Chao, chucha! The yard smells better already.', 'One shot, one chucha. My abuelo would be proud.'],
+        },
+        vacuna: 'Down on the road, sunglasses and all. Nobody\'s coming for the hens. Nobody saw anything, parce. Right?',
+        hen: (n) => (n === 1 ? '¡No, no, no! I hit a hen. Perdóname, mija.' : `¡Juemadre! ${n} hens caught the pellets. I'll light the candles.`),
+        neighbour: (name) => `¡AY! I hit ${name}! Birdshot, in the… she'll live. She ran off screaming. This won't end well.`,
+        police: {
+            here: (pesos) => `A policeman at the gate. "Buenas. A neighbour says she was shot from this finca." The fine: ${pesos}.`,
+            captain: (pesos) => `The policeman is back, with his captain. "We heard about the mordida." The fine is now ${pesos}, and nobody's smiling.`,
+            fine: (pesos) => `Multa: ${pesos}`,
+            bribe: (pesos) => `Mordida: ${pesos}`,
+            paid: (pesos) => `Paid the fine: ${pesos}. With a receipt and everything.`,
+            bribed: (pesos) => `${pesos} in a folded newspaper. "Aquí no pasó nada." Let's hope.`,
+            ignored: (pesos) => `He got tired of waiting and wrote the fine anyway: ${pesos}, straight from the coffee tin.`,
+        },
     },
     sancochoSure: (n, pesos) => `Sancocho: ${n === 1 ? 'one old hen' : `${n} old hens`} into the pot for ${pesos}? There's no taking it back.`,
     whileAway: (r) => [r.killed ? `While you were out the zorro got ${r.killed} ${r.killed === 1 ? 'hen' : 'hens'}.` : '', r.eaten ? `The chucha ate ${r.eaten} eggs.` : ''].filter(Boolean).join(' '),

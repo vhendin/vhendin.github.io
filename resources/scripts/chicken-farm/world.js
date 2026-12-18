@@ -7,7 +7,8 @@
  * and the neighbour's visit live in state so they survive a reload.
  */
 
-import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, HEN, INCUBATOR, NEIGHBOUR, YARD } from './data.js';
+import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, YARD } from './data.js';
+import { stepPolice } from './escopeta.js';
 import {
     addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
@@ -24,7 +25,7 @@ export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
     // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js.
-    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, state, events: [] };
+    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -209,6 +210,7 @@ export function stepWorld(world, dt) {
     stepIncubator(world, dt);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
+    stepPolice(world, dt, dt / state.speed);
 }
 
 /* ---------- boosts: one turns up in the yard now and then; a tap uses it ---------- */
@@ -429,10 +431,12 @@ function stepBuyer(world, dt) {
             if (!buyer.bought) world.events.push({ type: 'buyerLeft', name: buyer.name });
         }
     } else {
-        buyer.x -= step;
+        // Shot (la escopeta): she runs, and doesn't come back for a while.
+        buyer.x -= step * (buyer.hurt ? 3 : 1);
         if (buyer.x <= -12) {
             buyer.phase = 'away';
-            buyer.timer = rand(...NEIGHBOUR.every);
+            buyer.timer = buyer.hurt ? ESCOPETA.scared : rand(...NEIGHBOUR.every);
+            buyer.hurt = false;
         }
     }
 }

@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, FOX, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -37,13 +37,15 @@ export function createState() {
         channels: {},
         threatTimer: null, // game seconds until the next threat; null until the flock first reaches THREATS.minHens
         defences: [], // bought defence ids
+        escopeta: false, // la escopeta is bought
+        shells: 0, // shells for it
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
         vacunaTimer: null, // game seconds until la vacuna comes; null until the cash first reaches VACUNA.minPesos
         goal: 0, // index in GOALS of David's current goal
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0 },
     };
 }
 
@@ -654,6 +656,38 @@ export function buyDefence(state, id) {
     if (defenceBlock(state, def) || !spend(state, def.cost)) return false;
     state.defences.push(id);
     return true;
+}
+
+/* ---------- la escopeta ---------- */
+
+/** A box of shells: ESCOPETA.packMinutes of income (as la ruleta counts it), rounded up to 1.000. */
+export const shellCost = (state) => Math.max(ESCOPETA.minPack, Math.ceil((ruletaIncome(state) * ESCOPETA.packMinutes) / 1_000) * 1_000);
+
+export function buyEscopeta(state) {
+    if (state.escopeta || !spend(state, ESCOPETA.cost)) return false;
+    state.escopeta = true;
+    return true;
+}
+
+export function buyShells(state) {
+    if (!state.escopeta || !spend(state, shellCost(state))) return false;
+    state.shells += ESCOPETA.shells;
+    return true;
+}
+
+/** What the police want for a shot neighbour: { fine, bribe }; a captain (after a mordida) doubles the fine. */
+export function policeDemand(state, captain = false) {
+    const { share, min, bribe } = ESCOPETA.police;
+    const fine = Math.max(min, Math.round((state.pesos * share) / 1_000) * 1_000) * (captain ? 2 : 1);
+    return { fine, bribe: Math.round((fine * bribe) / 1_000) * 1_000 };
+}
+
+/** Pay the police (as much as there is). Returns the pesos paid. */
+export function payPolice(state, pesos) {
+    const paid = Math.min(state.pesos, pesos);
+    state.pesos -= paid;
+    state.stats.police += paid;
+    return paid;
 }
 
 /** Hen i (in hen order) is killed: she leaves the flock, and gets a cross by the fence at `x` (unless `cross` is false). */

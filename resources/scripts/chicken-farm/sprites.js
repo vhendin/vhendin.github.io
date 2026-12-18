@@ -708,6 +708,43 @@ const vacunaTop = [
 const vacunaMan = [...vacunaTop, '....BB..BB....', '....BB..BB....', '....BB..BB....', '...kkk..kkk...'];
 const vacunaWalk = [...vacunaTop, '....BB.BB.....', '.....BB.BB....', '....BB...BB...', '...kk.....kk..'];
 
+/** A policeman (14×17): green cap with a badge, green uniform, a moustache, a belt, black boots. */
+const policeTop = [
+    '.....GGGG.....',
+    '....GGyGGG....',
+    '...kkkkkkkk...',
+    '....pkppkp....',
+    '.....PPPP.....',
+    '......pp......',
+    '....GGGGGG....',
+    '...GGyGGGGG...',
+    '...GGGGGGGG...',
+    '...pGGGGGGp...',
+    '....kkkkkk....',
+    '....GGGGGG....',
+    '....GGGGGG....',
+];
+const policeMan = [...policeTop, '....GG..GG....', '....GG..GG....', '...kkk..kkk...'];
+const policeWalk = [...policeTop, '.....GG.GG....', '....GG...GG...', '...kk.....kk..'];
+
+/** La escopeta (16×4), for its button: wooden stock, grey double barrel, trigger. */
+const shotgun = [
+    'nnn.............',
+    'nnnnllAAAAAAAAAA',
+    '.nnnlkkAAAAAAAAA',
+    '..n...k.........',
+];
+
+/** A dead animal: the live sprite upside down, legs in the air. */
+const upsideDown = (rows) => [...rows].reverse();
+
+/** A dead person: the standing sprite turned on its back (rotated, head to the right), empty rows trimmed. */
+function lyingDown(rows) {
+    const h = rows.length;
+    const turned = [...rows[0]].map((_, x) => rows.map((_, y) => rows[h - 1 - y][x]).join(''));
+    return turned.filter((row) => /[^.]/.test(row));
+}
+
 /** A dead hen (16×7): flat on her side, legs in the air, comb limp, eye shut. */
 const henDead = [
     '.....Y...Y......',
@@ -826,6 +863,12 @@ export const SPRITES = {
     cat: { outline: true, frames: { idle: cat(), run: cat({ run: true }) } },
     henDead: { outline: true, frames: { idle: henDead, half: henDeadHalf, bones: henDeadBones } },
     vacuna: { outline: true, frames: { idle: vacunaMan, walk: vacunaWalk } },
+    police: { outline: true, frames: { idle: policeMan, walk: policeWalk } },
+    shotgun: { outline: true, frames: { idle: shotgun } },
+    // Shot bodies (la escopeta): whole until they're half eaten, then the same bones as a hen.
+    foxDead: { outline: true, frames: { idle: upsideDown(fox()) } },
+    chuchaDead: { outline: true, frames: { idle: upsideDown(chucha()) } },
+    vacunaDead: { outline: true, frames: { idle: lyingDown(vacunaMan) } },
     blood: { outline: false, frames: { idle: blood } },
     cross: { outline: true, frames: { a: cross('oO'), b: cross('.y') } },
     alert: { outline: true, frames: { idle: alert } },

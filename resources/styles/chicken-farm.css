@@ -945,6 +945,48 @@ a {
     background: var(--yellow);
 }
 
+/* La escopeta: a big red button above ⏸/⏩ while there's something to shoot (on the right: la vacuna walks off to the left). */
+.shoot-btn {
+    position: absolute;
+    right: 6px;
+    bottom: 48px;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    font-family: var(--font-pixel);
+    font-size: 1rem;
+    color: var(--cream);
+    background: var(--red);
+    border: var(--border);
+    box-shadow: 3px 3px 0 var(--roast);
+    cursor: pointer;
+    animation: tip-blink 0.6s steps(2) infinite;
+    outline: 3px dashed transparent;
+    outline-offset: 2px;
+}
+
+.shoot-btn[hidden] {
+    display: none;
+}
+
+.shoot-btn.aiming {
+    background: var(--roast);
+    outline-color: var(--red);
+}
+
+.shoot-gun {
+    width: 48px;
+    height: 18px;
+    image-rendering: pixelated;
+}
+
+/* While aiming, the farm gets a crosshair. */
+.scene.aiming canvas {
+    cursor: crosshair;
+}
+
 /* La ruleta's button: a red dot while a free spin waits. */
 .ruleta-btn {
     position: relative;

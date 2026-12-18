@@ -16,6 +16,7 @@ import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
 import { collectGoal, stepGoals } from './goals.js';
+import { answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, shooThreat, syncPets } from './threats.js';
 import { boostAt, collectEgg, createWorld, eggAt, henAt, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
@@ -126,6 +127,19 @@ function startGame() {
                 { label: '🍲 Sancocho', primary: true, run: makeSancocho },
                 { label: 'No' },
             ], 'surprised');
+        },
+        buyEscopeta() {
+            if (S.buyEscopeta(state)) ui.say(TEXT.escopeta.bought, 'happy', 6000);
+        },
+        buyShells() {
+            S.buyShells(state);
+        },
+        shoot() {
+            if (aiming) return setAiming(false);
+            if (!canShoot(world)) return;
+            if (state.shells <= 0) return ui.say(TEXT.escopeta.noShells, 'worried', 6000);
+            setAiming(true);
+            ui.say(TEXT.escopeta.aim, 'surprised', 4000);
         },
         buyDefence(id) {
             if (!S.buyDefence(state, id)) return;
@@ -242,9 +256,21 @@ function startGame() {
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
     const tips = createTips(state, ui, () => state.seenIntro);
 
-    /** Tap on the farm: chase off a threat, use a boost, pick up an egg, poke a hen, or ask about a locked area. */
+    /** La escopeta: while aiming, the next tap on the farm is a shot. */
+    let aiming = false;
+    function setAiming(on) {
+        aiming = on;
+        scene.setAiming(on);
+    }
+
+    /** Tap on the farm (or the shot, while aiming): chase off a threat, use a boost, pick up an egg, poke a hen, or ask about a locked area. */
     function onTap(x, y, radius) {
         if (frozen()) return;
+        if (aiming) {
+            setAiming(false);
+            if (canShoot(world) && state.shells > 0) fire(world, x, y);
+            return;
+        }
         if (shooThreat(world, x, y, radius)) return;
         const boost = boostAt(world, x, y, radius);
         if (boost) {
@@ -332,6 +358,12 @@ function startGame() {
                 }
             }
             if (event.type === 'channelSold') onChannelSold(event);
+            if (event.type === 'shot') onShot(event);
+            if (event.type === 'policeHere') askPolice(event);
+            if (event.type === 'policeIgnored') {
+                closePolice?.();
+                ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
+            }
             if (event.type === 'boostDrop') {
                 // The first of each kind: David explains it. Then a word over it.
                 const first = !state.tips.includes(`boost-${event.id}`);
@@ -402,6 +434,36 @@ function startGame() {
             ui.say(advise ? `${text} ${TEXT.tips.defence}` : text, event.killed ? 'sad' : 'worried', advise ? 12000 : 7000);
             if (advise) ui.highlight('defence');
         }
+    }
+
+    /** La escopeta went off: a bang where it landed, feathers, and David on what it hit (the worst first). */
+    function onShot({ x, y, kill, vacuna, hens, neighbour }) {
+        const t = TEXT.escopeta;
+        scene.float(t.bang, x, y - 6, '');
+        if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
+        if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
+        else if (hens) ui.say(t.hen(hens), 'sad', 8000);
+        else if (vacuna) ui.say(t.vacuna, 'surprised', 8000);
+        else if (kill) ui.say(pick(t.killed[kill]), 'happy', 6000);
+        else ui.say(pick(t.miss), 'worried', 5000);
+    }
+
+    /** Closes the open police question, if any. */
+    let closePolice = null;
+
+    /** The police at the gate after a shot neighbour: pay the fine, or a mordida (a captain takes none). */
+    function askPolice({ captain, fine, bribe }) {
+        const t = TEXT.escopeta.police;
+        const choices = [{ label: t.fine(formatPesos(fine)), primary: true, run: () => {
+            const paid = answerPolice(world, 'fine');
+            if (paid !== null) ui.say(t.paid(formatPesos(paid)), 'worried', 6000);
+        } }];
+        if (!captain) choices.push({ label: t.bribe(formatPesos(bribe)), run: () => {
+            const paid = answerPolice(world, 'bribe');
+            if (paid !== null) ui.say(t.bribed(formatPesos(paid)), 'worried', 6000);
+        } });
+        closePolice = ui.ask(captain ? t.captain(formatPesos(fine)) : t.here(formatPesos(fine)), choices, 'worried',
+            () => (world.police?.phase === 'here' ? world.police.wait / world.police.waitFull : 0));
     }
 
     /** Closes the open vacuna question, if any. */
@@ -486,7 +548,10 @@ function startGame() {
         if (!frozen()) checkGoals();
         scene.draw(farmTime, dt / 1000); // real dt: panning still works while paused
         if (!celebrating && !reporting && !spinning) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
-        ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused });
+        // La escopeta's button: up while there's something to shoot; aiming ends when the target is gone.
+        const shootable = canShoot(world);
+        if (aiming && (!shootable || frozen())) setAiming(false);
+        ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused, shoot: !shootable ? 'off' : aiming ? 'aiming' : 'ready' });
         requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

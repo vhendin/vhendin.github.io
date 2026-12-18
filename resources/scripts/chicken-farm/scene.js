@@ -9,14 +9,13 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, COOP_LEVELS, EGG, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, COOP_LEVELS, EGG, ROAD_Y, THREATS, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
 import { boostDef, coopSlots, hasArea, housing, oldHens, trayCap } from './state.js';
 import { WORLD_W } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
-const ROAD_Y = 158; // feet of people walking along the road
 const BELT_Y = 113; // top of the conveyor belt, just in front of the coops
 const BELT_START = 72; // the belt ends by the house, where the basket is
 const DRAG_THRESHOLD = 6; // css px a pointer must move before a tap becomes a drag
@@ -271,6 +270,10 @@ export function createScene(host, sprites, world, { onTap }) {
             const frame = world.vacuna.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
             things.push([ROAD_Y, sprites.vacuna[frame], Math.round(world.vacuna.x), ROAD_Y, world.vacuna.phase === 'leaving']);
         }
+        if (world.police) {
+            const frame = world.police.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
+            things.push([ROAD_Y, sprites.police[frame], Math.round(world.police.x), ROAD_Y, world.police.flip]);
+        }
         if (world.chiva) {
             // Bumpy road: the body bobs while driving, and rests while loading.
             const frame = world.chiva.phase !== 'loading' && Math.floor(time / 120) % 2 ? 'bob' : 'idle';
@@ -309,11 +312,12 @@ export function createScene(host, sprites, world, { onTap }) {
             if (visible(m.x)) things.push([YARD.top - 1, sprites.cross[Math.floor(time / 300 + i) % 2 ? 'a' : 'b'], m.x, YARD.top - 1, false]);
         });
         for (const c of world.corpses) {
-            // Eaten in three steps: whole, half, bones.
+            // A hen is eaten in three steps: whole, half, bones. A shot zorro, chucha or man: whole, then bones.
             const left = c.time / THREATS.corpse;
             const frame = left > 2 / 3 ? 'idle' : left > 1 / 3 ? 'half' : 'bones';
+            const img = c.kind && frame !== 'bones' ? sprites[`${c.kind}Dead`].idle : sprites.henDead[frame];
             things.push([c.y - 0.3, sprites.blood.idle, c.x, c.y + 1, c.flip]);
-            things.push([c.y - 0.2, sprites.henDead[frame], c.x, c.y, c.flip]);
+            things.push([c.y - 0.2, img, c.x, c.y, c.flip]);
         }
         for (const pet of world.pets) {
             const frame = pet.mode === 'run' && Math.floor(time / 120) % 2 ? 'run' : 'idle';
@@ -367,7 +371,10 @@ export function createScene(host, sprites, world, { onTap }) {
 
     resize();
     rebuild();
-    return { draw, rebuild, float, panTo, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
+    /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
+    const setAiming = (on) => wrap.classList.toggle('aiming', on);
+
+    return { draw, rebuild, float, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
 }
 
 /* ---------- static layers ---------- */
