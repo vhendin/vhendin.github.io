@@ -278,9 +278,10 @@ docs/CHICKEN-FARM.md
 
 ### Phase 4 — Flavour & polish
 - [x] ⏸ Pause button (and P / space): stops the simulation under a *Pausa* cover; shop and panning still work
-- [x] Shop tabs (Granja, Ventas, Ayudantes, Defensa) with a dot for rows not seen yet; on wide screens the shop matches the farm column's height and scrolls inside
+- [x] Shop tabs (Farm, Sales, Helpers, Defence; first Granja, Ventas, Ayudantes, Defensa) with a dot for rows not seen yet; on wide screens the shop matches the farm column's height and scrolls inside
 - [x] Goal popup: a met goal pauses the farm under a card with confetti (goal, reward, next goal); the reward is paid on *¡Cobrar!*
 - [x] Vacation report you can't miss: a card over the paused farm (David's opening line, one row per thing that happened, bad ones in red, the pesos gained or lost since you left), open until *¡Hágale!*; short absences keep their one-line remark
+- [x] Texts readable without Spanish (playtest: some were hard to understand): buttons, shop tabs and labels in English; Spanish names kept, with the descriptions saying what they are; story words glossed where they first come up or where they're a choice (zorro, chucha, sancocho, mordida, la DIAN, concentrado, tinto…); la ruleta's slices named in English (Jackpot, Tax audit, Bird flu…)
 - [ ] Dialogue/notification texts, slang, jokes
 - [x] Boosts (tinto, vallenato, aguardiente): pop up in the yard every 2–4 min of play, tap within 20 s, 60 s each: helpers ×2 (and scooping taps), laying ×2, prices ×1,5 with 15% of the eggs broken. Only while playing. Sim: ≈ +4% income, goals 1–3 active min sooner, all targets met
 - [x] La ruleta: a prize wheel from the first threat on, one free spin a day and more bought (3 min of income, doubling per spin that day). 75% good (pesos, hens, a boost, golden eggs, another spin), 25% bad (la DIAN takes 20% of the cash, la vacuna now, gripe aviar kills half the flock at 5%). Sim: one free spin a run, pacing unchanged, all targets met

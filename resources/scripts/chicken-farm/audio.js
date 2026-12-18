@@ -6,7 +6,7 @@
  * Browsers only allow sound after a user gesture, so the AudioContext starts
  * on the first tap or key press. Effects and music are on by default; the 🔊
  * and 🎵 toggles turn each off, and the choices are kept in localStorage
- * (apart from the save, so "Nuevo juego" keeps them). Each effect has a minimum
+ * (apart from the save, so "New game" keeps them). Each effect has a minimum
  * gap between plays and only so many sounds play at once, so a busy farm
  * doesn't turn into noise.
  *

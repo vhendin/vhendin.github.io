@@ -27,7 +27,7 @@ import { boostAt, collectEgg, createWorld, eggAt, henAt, pendingVisits, removeHe
 const root = document.getElementById('app');
 const sprites = buildSprites();
 const params = new URLSearchParams(location.search);
-const FRESH_KEY = 'egg-finca-fresh'; // sessionStorage: set by the pause menu's "Nuevo juego" so the reload skips the title screen
+const FRESH_KEY = 'egg-finca-fresh'; // sessionStorage: set by the pause menu's "New game" so the reload skips the title screen
 
 // iOS Safari ignores user-scalable=no: cancel its pinch gestures so the game never zooms.
 for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
@@ -38,7 +38,7 @@ if (params.has('sprites')) {
 } else {
     // One audio for the title screen and the game: the menu's first tap starts the music.
     const audio = createAudio();
-    // Right after the pause menu's "Nuevo juego" (a reload), the player already chose: straight to the new farm.
+    // Right after the pause menu's "New game" (a reload), the player already chose: straight to the new farm.
     let fresh = false;
     try {
         fresh = sessionStorage.getItem(FRESH_KEY) === '1';
@@ -226,7 +226,7 @@ function startGame(audio) {
             scene.panTo(AREAS.indexOf(area) * AREA_W);
             ui.say(`¡Qué chimba! ${area.name} is ours. More room for the hens.`, 'surprised');
         },
-        // Menú principal: save, and the reload shows the title screen (without ?nointro, which skips it).
+        // Main menu: save, and the reload shows the title screen (without ?nointro, which skips it).
         mainMenu() {
             persist();
             resetting = true; // nothing saves over it on the way out
@@ -234,7 +234,7 @@ function startGame(audio) {
             url.searchParams.delete('nointro');
             location.replace(url);
         },
-        // Nuevo juego, once the pause menu asked "sure?".
+        // New game, once the pause menu asked "sure?".
         reset() {
             resetting = true;
             S.wipe();
@@ -364,7 +364,7 @@ function startGame(audio) {
         const egg = eggAt(world, x, y, radius);
         if (egg) {
             if (!collectEgg(world, egg)) {
-                scene.float('¡Canasta llena!', egg.x, egg.y - 10, 'small');
+                scene.float('Basket full!', egg.x, egg.y - 10, 'small');
                 sfx('nope');
                 if (!warned.basketFull) {
                     warned.basketFull = true;
@@ -403,7 +403,7 @@ function startGame(audio) {
         const slot = S.coopSlots(state)[i];
         const count = S.emptyTray(state, i);
         if (!count) {
-            scene.float('¡Canasta llena!', slot.x, slot.y - 30, 'small');
+            scene.float('Basket full!', slot.x, slot.y - 30, 'small');
             return;
         }
         scene.float(`+${count}`, slot.x, slot.y - 30, '');
@@ -545,7 +545,7 @@ function startGame(audio) {
         if (type === 'eggEaten') scene.float(`-${event.count} 🥚`, event.x, event.y - 12, 'small');
         if (type === 'threatGone' && event.enraged) sfx(event.killed ? 'sad' : 'nope');
         else if (type === 'threatGone' && (event.killed || event.eaten)) {
-            // The first loss with no defences bought: David points at the Defensa section.
+            // The first loss with no defences bought: David points at the Defence tab.
             const advise = !state.defences.length && !state.tips.includes('defence');
             if (advise) state.tips.push('defence');
             const text = event.killed ? TEXT.henKilled(event.killed) : TEXT.eaten(event.eaten);

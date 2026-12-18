@@ -132,12 +132,12 @@ export function createUI(root, state, sprites, actions) {
     const shop = el('aside', 'shop card');
     const tabBar = el('div', 'shop-tabs');
     tabBar.setAttribute('role', 'tablist');
-    shop.append(el('h2', '', 'La tienda'), tabBar);
+    shop.append(el('h2', '', 'The shop'), tabBar);
     const tabs = [
-        { id: 'granja', label: 'Granja' },
-        { id: 'ventas', label: 'Ventas' },
-        { id: 'ayudantes', label: 'Ayudantes' },
-        { id: 'defensa', label: 'Defensa' },
+        { id: 'granja', label: 'Farm' },
+        { id: 'ventas', label: 'Sales' },
+        { id: 'ayudantes', label: 'Helpers' },
+        { id: 'defensa', label: 'Defence' },
     ].map((tab) => {
         const btn = el('button', 'shop-tab', tab.label);
         btn.type = 'button';
@@ -187,7 +187,7 @@ export function createUI(root, state, sprites, actions) {
             ...SHOP.coop,
             meta: () => `${state.coops.length} ${state.coops.length === 1 ? 'coop' : 'coops'} · ${coopRoom(state) > 0 ? `room for ${coopRoom(state)} more` : 'no room left'}`,
             price: () => coopCost(state),
-            blocked: () => (coopRoom(state) <= 0 ? 'Sin espacio' : ''),
+            blocked: () => (coopRoom(state) <= 0 ? 'No room' : ''),
             buy: actions.buyCoop,
         },
         {
@@ -208,7 +208,7 @@ export function createUI(root, state, sprites, actions) {
                 return order.on ? `On · next delivery ${formatPesos(deliveryCost(state))}` : 'Paused';
             },
             price: () => FEED_ORDER.cost,
-            label: () => (state.feedOrder ? (state.feedOrder.on ? 'Pausar' : 'Activar') : ''),
+            label: () => (state.feedOrder ? (state.feedOrder.on ? 'Pause' : 'Resume') : ''),
             buy: () => (state.feedOrder ? actions.toggleFeedOrder() : actions.buyFeedOrder()),
         },
         {
@@ -242,8 +242,8 @@ export function createUI(root, state, sprites, actions) {
             return `${deal} · ${next}${owed}`;
         },
         price: () => def.cost,
-        blocked: () => (!state.channels[def.id] && channelBlock(state, def) ? 'Bloqueado' : ''),
-        label: () => (state.channels[def.id] ? (state.channels[def.id].on ? 'Pausar' : 'Activar') : ''),
+        blocked: () => (!state.channels[def.id] && channelBlock(state, def) ? 'Locked' : ''),
+        label: () => (state.channels[def.id] ? (state.channels[def.id].on ? 'Pause' : 'Resume') : ''),
         buy: () => (state.channels[def.id] ? actions.toggleChannel(def.id) : actions.buyChannel(def.id)),
     }));
     items.push(...channelRows);
@@ -269,7 +269,7 @@ export function createUI(root, state, sprites, actions) {
             blocked: () => {
                 if (broken(worker)) return '';
                 const block = workerBlock(state, worker.id);
-                return block === 'hired' ? '✓ Contratado' : block ? 'Bloqueado' : '';
+                return block === 'hired' ? '✓ Hired' : block ? 'Locked' : '';
             },
             buy: () => (broken(worker) ? actions.repairRobot() : actions.hire(worker.id)),
         })),
@@ -281,7 +281,7 @@ export function createUI(root, state, sprites, actions) {
                 return `For ${workerTitle(worker)}${family ? ` and ${workerTitle(family)}` : ''}`;
             },
             price: () => perk.cost,
-            blocked: () => (state.perks.includes(perk.id) ? '✓ Tiene' : ''),
+            blocked: () => (state.perks.includes(perk.id) ? '✓ Owned' : ''),
             buy: () => actions.buyPerk(perk.id),
         })),
     ]);
@@ -289,7 +289,7 @@ export function createUI(root, state, sprites, actions) {
         ...BELT,
         meta: () => (state.belt ? 'Carrying every roll-out tray to the basket' : beltBlock(state) || 'For coops with Nidos de rodillo'),
         price: () => BELT.cost,
-        blocked: () => (state.belt ? '✓ Instalada' : beltBlock(state) ? 'Bloqueado' : ''),
+        blocked: () => (state.belt ? '✓ Installed' : beltBlock(state) ? 'Locked' : ''),
         buy: actions.buyBelt,
     }));
     items.push(...helperRows);
@@ -306,7 +306,7 @@ export function createUI(root, state, sprites, actions) {
         price: () => def.cost,
         blocked: () => {
             const block = defenceBlock(state, def);
-            return block === 'owned' ? '✓ Tiene' : block ? 'Bloqueado' : '';
+            return block === 'owned' ? '✓ Owned' : block ? 'Locked' : '';
         },
         buy: () => actions.buyDefence(def.id),
     }));
@@ -317,7 +317,7 @@ export function createUI(root, state, sprites, actions) {
         desc: TEXT.escopeta.desc,
         meta: () => (state.escopeta ? `Shells: ${state.shells}` : 'Aim it yourself: one shot per visit'),
         price: () => ESCOPETA.cost,
-        blocked: () => (state.escopeta ? '✓ Tiene' : ''),
+        blocked: () => (state.escopeta ? '✓ Owned' : ''),
         buy: actions.buyEscopeta,
     }), shopRow(tabPanel('defensa'), {
         name: '',
@@ -359,7 +359,7 @@ export function createUI(root, state, sprites, actions) {
     const flockMeta = el('p', 'meta');
     flockText.append(el('h3', '', OLD_HENS.name), el('p', 'desc', OLD_HENS.desc), flockMeta);
     const flockBtns = el('div', 'flock-btns');
-    const retireBtn = el('button', 'btn price', 'Jubilar');
+    const retireBtn = el('button', 'btn price', 'Retire');
     const potBtn = el('button', 'btn price');
     for (const btn of [retireBtn, potBtn]) btn.type = 'button';
     // The row pops in when the first hen gets old and pushes the shop down: a
@@ -390,7 +390,7 @@ export function createUI(root, state, sprites, actions) {
             ].filter(Boolean).join(' · ');
         },
         price: () => nextIncubator(state)?.cost ?? 0,
-        blocked: () => (nextIncubator(state) ? '' : '✓ Tiene'),
+        blocked: () => (nextIncubator(state) ? '' : '✓ Owned'),
         buy: actions.buyIncubator,
     });
     items.push(incubatorRow);
@@ -409,7 +409,7 @@ export function createUI(root, state, sprites, actions) {
             state.retired ? `${formatNumber(state.retired)} in the pasture: +${String(bonus).replace('.', ',')}% laying` : '',
         ].filter(Boolean).join(' · '));
         retireBtn.disabled = !leaving;
-        setText(potBtn, leaving ? `🍲 ${formatPesos(sancochoPay(state))}` : '🍲 Sancocho');
+        setText(potBtn, leaving ? `🍲 ${formatPesos(sancochoPay(state))}` : '🍲 Soup');
         potBtn.disabled = !leaving;
     }
 
@@ -549,8 +549,8 @@ export function createUI(root, state, sprites, actions) {
     }
 
     /**
-     * Show the Defensa tab once threats start, and put a dot on a tab that got
-     * a row the player hasn't seen (a perk after hiring, a new area, Defensa
+     * Show the Defence tab once threats start, and put a dot on a tab that got
+     * a row the player hasn't seen (a perk after hiring, a new area, Defence
      * opening). Rows already there when the page loads count as seen.
      */
     function updateTabs() {
@@ -588,7 +588,7 @@ export function createUI(root, state, sprites, actions) {
         if (here) {
             const count = Math.min(state.eggs, buyer.want);
             main = count > 0
-                ? `Vender ${formatNumber(count)} huevos · ${formatPesos(Math.round(count * EGG.price * (boostOn(state, 'aguardiente') ? boostDef('aguardiente').price : 1)))} COP`
+                ? `Sell ${formatNumber(count)} eggs · ${formatPesos(Math.round(count * EGG.price * (boostOn(state, 'aguardiente') ? boostDef('aguardiente').price : 1)))} COP`
                 : `${buyer.name} wants eggs · basket empty`;
             sub = `${buyer.name} wants ${formatNumber(buyer.want)} · leaves in ${clock(buyer.timer, state.speed)}`;
         } else if (buyer.phase === 'coming') {
@@ -597,7 +597,7 @@ export function createUI(root, state, sprites, actions) {
         } else {
             main = 'Nobody at the gate';
             sub = buyer.phase === 'away'
-                ? `A neighbour comes ahorita (~${clock(buyer.timer + NEIGHBOUR.gateX / NEIGHBOUR.walkSpeed, state.speed)})`
+                ? `A neighbour comes soon (~${clock(buyer.timer + NEIGHBOUR.gateX / NEIGHBOUR.walkSpeed, state.speed)})`
                 : `${buyer.name} is walking home`;
         }
         setText(sellMain, main);
@@ -631,8 +631,8 @@ export function createUI(root, state, sprites, actions) {
             pickups.append(row.li); // re-appending keeps the list in countdown order
             const short = def.penalty ? Math.max(0, def.take - state.eggs) : 0;
             setText(row.what, short
-                ? `${formatNumber(def.take)} huevos · fine ${formatPesos(short * def.penalty)}`
-                : def.penalty ? `${formatNumber(def.take)} huevos` : `up to ${formatNumber(def.take)} huevos`);
+                ? `${formatNumber(def.take)} eggs · fine ${formatPesos(short * def.penalty)}`
+                : def.penalty ? `${formatNumber(def.take)} eggs` : `up to ${formatNumber(def.take)} eggs`);
             // The chiva's timer stops at zero while the bus is on the road.
             setText(row.time, def.id === 'chiva' && state.channels.chiva.timer <= 0 ? 'on the road' : clock(seconds, state.speed));
             row.li.classList.toggle('short', short > 0);
@@ -749,7 +749,7 @@ export function createUI(root, state, sprites, actions) {
             ...addon,
             meta: () => (coop.level < (addon.minLevel || 0) ? `Needs a better coop: upgrade to a ${COOP_LEVELS[addon.minLevel].name} first` : ''),
             price: () => addonCost(coop, addon),
-            blocked: () => (coop.addons.includes(addon.id) ? '✓ Tiene' : coop.level < (addon.minLevel || 0) ? 'Bloqueado' : ''),
+            blocked: () => (coop.addons.includes(addon.id) ? '✓ Owned' : coop.level < (addon.minLevel || 0) ? 'Locked' : ''),
             buy: () => actions.buyAddon(i, addon.id),
         }));
 
@@ -774,12 +774,12 @@ export function createUI(root, state, sprites, actions) {
                     ctx.imageSmoothingEnabled = false;
                     ctx.drawImage(img, 0, 0);
                 }
-                setText(title, `${level.name} · nivel ${coop.level + 1}`);
+                setText(title, `${level.name} · level ${coop.level + 1}`);
                 const living = housing(state).filter((h) => h === i).length;
                 const tray = trayCap(coop) ? ` · tray ${coop.tray || 0}/${trayCap(coop)}` : '';
                 setText(info, `${living}/${level.cap} hens · laying ×${coopRest(coop).toFixed(2).replace('.', ',')}${tray}`);
                 const next = COOP_LEVELS[coop.level + 1];
-                setText(upgradeName, next ? `Mejorar: ${next.name}` : 'Fully upgraded');
+                setText(upgradeName, next ? `Upgrade: ${next.name}` : 'Fully upgraded');
                 setText(upgradeDesc, next
                     ? `Holds ${next.cap} hens, laying ×${next.rest.toFixed(2).replace('.', ',')} before add-ons.${next.big ? ' Only fits a big slot (El Gallinero).' : ''}`
                     : 'This is as fancy as a chicken house gets. For now.');
@@ -1146,7 +1146,7 @@ export function createUI(root, state, sprites, actions) {
 
     /**
      * The card over the frozen farm while paused (⏸, P or Esc): Continuar,
-     * Cómo jugar (the basics, one row each), sound and music on/off, back to
+     * How to play (the basics, one row each), sound and music on/off, back to
      * the title screen, and a new game behind a "sure?". update() opens and
      * closes it with the pause, through `show(open, muted, music)`, which
      * also keeps the toggles' labels true. Tapping beside the card plays on.

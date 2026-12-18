@@ -177,7 +177,7 @@ export function housing(state) {
 /** Why coop i can't go up a level (empty string if it can). */
 export function upgradeBlock(state, i) {
     const next = COOP_LEVELS[state.coops[i].level + 1];
-    if (!next) return 'Nivel máximo';
+    if (!next) return 'Max level';
     if (next.big && !coopSlots(state)[i]?.big) return 'Needs a big slot';
     return '';
 }

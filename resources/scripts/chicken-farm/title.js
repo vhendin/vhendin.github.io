@@ -5,7 +5,7 @@
  * up by an integer factor: snowy peaks, coffee slopes, Colombian flags with
  * bunting between them, David and his hens. Over it the title and the menu:
  * "Continuar" when there is a save (with a line on how the farm stands),
- * "Nuevo juego" (which asks before wiping a save) and the 🔊/🎵 toggles.
+ * "New game" (which asks before wiping a save) and the 🔊/🎵 toggles.
  * The first tap anywhere also unlocks the audio (audio.js), so the cumbia
  * starts with the menu.
  */
@@ -91,7 +91,7 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
     document.body.classList.add('on-title');
     buttons.querySelector('button').focus({ preventScroll: true });
 
-    /** "Nuevo juego" over a save: a card asks first. */
+    /** "New game" over a save: a card asks first. */
     function askNew() {
         const card = el('div', 'title-confirm card');
         card.setAttribute('role', 'alertdialog');
