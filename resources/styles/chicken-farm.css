@@ -821,12 +821,6 @@ a {
         padding-right: 6px;
     }
 
-    /* Room for all four stats and both buttons on one row, down to a 375 px phone. */
-    .topbar .sound-btn {
-        padding: 2px 3px;
-        font-size: 0.85rem;
-    }
-
     /* Smaller ⏸/⏩, la ruleta and la escopeta, so they cover less of a phone's farm. */
     .scene-host .time-btns {
         right: 4px;
@@ -851,10 +845,6 @@ a {
 
     .rate {
         display: none;
-    }
-
-    .music-btn {
-        margin-left: auto;
     }
 }
 
@@ -1198,35 +1188,66 @@ a {
     color: var(--red);
 }
 
-/* While paused: a dim cover over the farm; tap it to play on. */
-.pause-cover {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    border: 0;
-    background: rgba(59, 42, 30, 0.45);
-    color: var(--cream);
-    font: inherit;
-    cursor: pointer;
+/* While paused: the pause menu, a card over the frozen farm (above any other card). */
+.pause-backdrop {
+    z-index: 11;
 }
 
-.pause-cover[hidden] {
+.pause-backdrop[hidden] {
+    display: none;
+}
+
+.pause-menu {
+    width: 100%;
+    max-width: 320px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+}
+
+.pause-view {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pause-view[hidden] {
     display: none;
 }
 
 .pause-title {
-    font-family: var(--font-pixel);
-    font-size: 1.6rem;
-    text-shadow: 2px 2px 0 var(--roast);
+    margin: 0 0 4px;
 }
 
-.pause-hint {
-    font-size: 0.9rem;
+.pause-toggles {
+    display: flex;
+    gap: 8px;
+}
+
+.pause-toggles .btn {
+    flex: 1;
+}
+
+/* Sound or music off: dimmed and struck through. */
+.pause-toggle.off {
+    opacity: 0.6;
+    text-decoration: line-through;
+}
+
+.pause-rules {
+    font-size: 0.85rem;
+    margin-bottom: 4px;
+    text-align: left;
+}
+
+.pause-view .ask-btns {
+    margin-top: 0;
+}
+
+/* A phone held sideways: no portrait, so the whole menu fits. */
+@media (max-height: 500px) {
+    .pause-menu .portrait {
+        display: none;
+    }
 }
 
 /* A tip points at something: a blinking dashed frame. */

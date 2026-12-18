@@ -101,14 +101,7 @@ export function createUI(root, state, sprites, actions) {
     const feed = stat(bar, '🌽', 'Feed (raciones)');
     const hens = stat(bar, '🐔', 'Hens / seats in coops');
     const rate = el('div', 'rate');
-    // Music and sound on/off (audio.js keeps the choices).
-    const musicBtn = el('button', 'sound-btn music-btn', '🎵');
-    musicBtn.type = 'button';
-    musicBtn.addEventListener('click', actions.toggleMusic);
-    const soundBtn = el('button', 'sound-btn');
-    soundBtn.type = 'button';
-    soundBtn.addEventListener('click', actions.toggleSound);
-    bar.append(rate, musicBtn, soundBtn);
+    bar.append(rate);
 
     const layout = el('div', 'layout');
     const farm = el('div', 'farm');
@@ -423,11 +416,7 @@ export function createUI(root, state, sprites, actions) {
     layout.append(farm, shop);
 
     const footer = el('footer', 'footer');
-    footer.innerHTML = '<a href="?sprites">Sprites</a> · ';
-    const reset = el('button', 'linkish', 'Start over');
-    reset.type = 'button';
-    reset.addEventListener('click', actions.reset);
-    footer.append(reset);
+    footer.innerHTML = '<a href="?sprites">Sprites</a>';
 
     root.append(bar, layout, footer);
     // The top bar's height (it wraps on a narrow phone), for the shop tabs that stick under it.
@@ -474,13 +463,8 @@ export function createUI(root, state, sprites, actions) {
     shootBtn.addEventListener('click', actions.shoot);
     const timeBtns = el('div', 'time-btns');
     timeBtns.append(shootBtn, ruletaBtn, pauseBtn, speedBtn);
-    // While paused a cover lies over the farm; tap it to play on.
-    const pauseCover = el('button', 'pause-cover');
-    pauseCover.type = 'button';
-    pauseCover.hidden = true;
-    pauseCover.append(el('span', 'pause-title', '⏸ Pausa'), el('span', 'pause-hint', 'Tap to continue'));
-    pauseCover.addEventListener('click', actions.togglePause);
-    sceneHost.append(pauseCover, timeBtns);
+    sceneHost.append(timeBtns);
+    const pauseMenu = createPauseMenu();
 
     let message = null; // { mood, until }
     let baseMood = 'happy';
@@ -547,14 +531,9 @@ export function createUI(root, state, sprites, actions) {
         setText(pauseBtn, paused ? '▶' : '⏸');
         pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
         pauseBtn.classList.toggle('on', !!paused);
-        pauseCover.hidden = !paused;
+        pauseMenu.show(!!paused, muted, music);
         setText(speedBtn, `⏩ ×${state.speed}`);
         speedBtn.classList.toggle('fast', state.speed > 1);
-        setText(soundBtn, muted ? '🔈' : '🔊');
-        soundBtn.setAttribute('aria-label', muted ? 'Sound off: turn on' : 'Sound on: mute');
-        soundBtn.classList.toggle('off', muted);
-        musicBtn.setAttribute('aria-label', music ? 'Music on: turn off' : 'Music off: turn on');
-        musicBtn.classList.toggle('off', !music);
         shootBtn.hidden = shoot === 'off' || paused;
         shootBtn.classList.toggle('aiming', shoot === 'aiming');
         setText(shootText, String(state.shells));
@@ -1161,6 +1140,97 @@ export function createUI(root, state, sprites, actions) {
         };
         requestAnimationFrame(tick);
         return canvas;
+    }
+
+    /* ---------- the pause menu ---------- */
+
+    /**
+     * The card over the frozen farm while paused (⏸, P or Esc): Continuar,
+     * Cómo jugar (the basics, one row each), sound and music on/off, back to
+     * the title screen, and a new game behind a "sure?". update() opens and
+     * closes it with the pause, through `show(open, muted, music)`, which
+     * also keeps the toggles' labels true. Tapping beside the card plays on.
+     */
+    function createPauseMenu() {
+        const t = TEXT.pause;
+        const backdrop = el('div', 'dialog-backdrop pause-backdrop');
+        backdrop.hidden = true;
+        const card = el('div', 'dialog card pause-menu');
+        card.setAttribute('role', 'dialog');
+        card.setAttribute('aria-label', t.title);
+        const big = portraitCanvas();
+        drawPortrait(big, sprites, 'idle');
+        const button = (label, primary, run) => {
+            const btn = el('button', `btn${primary ? ' btn-primary' : ''}`, label);
+            btn.type = 'button';
+            btn.addEventListener('click', run);
+            return btn;
+        };
+
+        // The menu itself.
+        const home = el('div', 'pause-view');
+        const soundBtn = button('', false, actions.toggleSound);
+        const musicBtn = button(t.music, false, actions.toggleMusic);
+        soundBtn.classList.add('pause-toggle');
+        musicBtn.classList.add('pause-toggle');
+        const toggles = el('div', 'pause-toggles');
+        toggles.append(soundBtn, musicBtn);
+        home.append(
+            el('h2', 'pause-title', `⏸ ${t.title}`),
+            button(t.resume, true, actions.togglePause),
+            button(t.howTo, false, () => view(rules)),
+            toggles,
+            button(t.menu, false, actions.mainMenu),
+            button(t.newGame, false, () => view(sure)),
+        );
+
+        // Cómo jugar.
+        const rules = el('div', 'pause-view');
+        const list = el('ul', 'report-rows pause-rules');
+        for (const [icon, text] of t.rules) {
+            const li = el('li');
+            li.append(el('span', 'report-icon', icon), el('span', 'report-label', text));
+            list.append(li);
+        }
+        rules.append(el('h2', 'pause-title', t.howTo), list, button(t.back, true, () => view(home)));
+
+        // Nuevo juego: sure?
+        const sure = el('div', 'pause-view');
+        const row = el('div', 'ask-btns');
+        row.append(button(TEXT.title.wipeNo, true, () => view(home)), button(TEXT.title.wipeYes, false, actions.reset));
+        sure.append(el('p', '', TEXT.title.wipeSure), row);
+
+        const views = [home, rules, sure];
+        function view(which) {
+            for (const v of views) v.hidden = v !== which;
+            card.scrollTop = 0;
+            which.querySelector('button').focus({ preventScroll: true });
+        }
+
+        card.append(big, ...views);
+        backdrop.append(card);
+        backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) actions.togglePause();
+        });
+        document.body.append(backdrop);
+
+        return {
+            show(open, muted, music) {
+                if (open && backdrop.hidden) {
+                    backdrop.hidden = false;
+                    view(home);
+                } else if (!open && !backdrop.hidden) {
+                    backdrop.hidden = true;
+                    if (backdrop.contains(document.activeElement)) document.activeElement.blur();
+                }
+                if (backdrop.hidden) return;
+                setText(soundBtn, t.sound(!muted));
+                soundBtn.setAttribute('aria-pressed', String(!muted));
+                soundBtn.classList.toggle('off', muted);
+                musicBtn.setAttribute('aria-pressed', String(music));
+                musicBtn.classList.toggle('off', !music);
+            },
+        };
     }
 
     /* ---------- intro dialog (first visit) ---------- */

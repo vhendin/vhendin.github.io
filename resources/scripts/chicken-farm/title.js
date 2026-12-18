@@ -67,7 +67,7 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
         buttons.append(button(t.newGame, true, () => start(true)));
     }
 
-    // 🔊/🎵, as in the game's top bar.
+    // 🔊/🎵 (in the game they're in the pause menu).
     const toggles = el('div', 'title-toggles');
     const soundBtn = el('button', 'sound-btn');
     const musicBtn = el('button', 'sound-btn music-btn');

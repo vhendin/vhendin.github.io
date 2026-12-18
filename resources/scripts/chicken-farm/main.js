@@ -27,7 +27,7 @@ import { boostAt, collectEgg, createWorld, eggAt, henAt, pendingVisits, removeHe
 const root = document.getElementById('app');
 const sprites = buildSprites();
 const params = new URLSearchParams(location.search);
-const FRESH_KEY = 'egg-finca-fresh'; // sessionStorage: set by "Start over" so the reload skips the title screen
+const FRESH_KEY = 'egg-finca-fresh'; // sessionStorage: set by the pause menu's "Nuevo juego" so the reload skips the title screen
 
 // iOS Safari ignores user-scalable=no: cancel its pinch gestures so the game never zooms.
 for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
@@ -38,7 +38,7 @@ if (params.has('sprites')) {
 } else {
     // One audio for the title screen and the game: the menu's first tap starts the music.
     const audio = createAudio();
-    // Right after "Start over" (a reload), the player already chose: straight to the new farm.
+    // Right after the pause menu's "Nuevo juego" (a reload), the player already chose: straight to the new farm.
     let fresh = false;
     try {
         fresh = sessionStorage.getItem(FRESH_KEY) === '1';
@@ -71,10 +71,12 @@ function startGame(audio) {
     let reporting = false; // the vacation report is open: same
     let spinning = false; // la ruleta's card is open: same
     const frozen = () => paused || celebrating || reporting || spinning;
-    // P (or the space bar, outside a button) pauses and resumes.
+    // P or Esc (or the space bar, outside a button) pauses and resumes; in the pause menu P and Esc play on.
     window.addEventListener('keydown', (e) => {
-        if (e.target.closest?.('input, textarea, button') || e.repeat || celebrating || reporting || spinning) return;
-        if (e.key === 'p' || e.key === 'P' || e.key === ' ') {
+        if (e.repeat || celebrating || reporting || spinning) return;
+        const inMenu = !!e.target.closest?.('.pause-menu');
+        if (e.target.closest?.('input, textarea, button') && !inMenu) return;
+        if (e.key === 'p' || e.key === 'P' || e.key === 'Escape' || (e.key === ' ' && !inMenu)) {
             e.preventDefault();
             paused = !paused;
         }
@@ -224,8 +226,16 @@ function startGame(audio) {
             scene.panTo(AREAS.indexOf(area) * AREA_W);
             ui.say(`¡Qué chimba! ${area.name} is ours. More room for the hens.`, 'surprised');
         },
+        // Menú principal: save, and the reload shows the title screen (without ?nointro, which skips it).
+        mainMenu() {
+            persist();
+            resetting = true; // nothing saves over it on the way out
+            const url = new URL(location.href);
+            url.searchParams.delete('nointro');
+            location.replace(url);
+        },
+        // Nuevo juego, once the pause menu asked "sure?".
         reset() {
-            if (!confirm('Start over? Your farm, hens and pesos will be gone.')) return;
             resetting = true;
             S.wipe();
             try {

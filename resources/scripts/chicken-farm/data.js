@@ -634,6 +634,28 @@ export const TEXT = {
         wipeYes: 'Sí, de cero',
         wipeNo: 'No',
     },
+    // The pause menu (⏸, P or Esc): a card over the frozen farm (ui.js).
+    pause: {
+        title: 'Pausa',
+        resume: 'Continuar',
+        howTo: 'Cómo jugar',
+        sound: (on) => (on ? '🔊 Sonido' : '🔈 Sonido'),
+        music: '🎵 Música',
+        menu: 'Menú principal',
+        newGame: 'Nuevo juego',
+        back: 'Volver',
+        // Cómo jugar: the basics, one row each.
+        rules: [
+            ['🥚', 'Tap eggs on the ground to put them in the basket. Left in the mud, they go bad.'],
+            ['💰', 'Sell at the gate with the red button. The stores under Ventas come and buy on their own.'],
+            ['🌽', 'Keep the feed sack full. Hungry hens scratch for bugs and barely lay.'],
+            ['🏠', 'Every hen needs a seat in a coop to lay: a ? means she has none. Build coops, or tap one to upgrade it.'],
+            ['👦', 'Ayudantes pick up the eggs for you. Not all of them, and not for free.'],
+            ['👵', 'Old hens lay less: send them to pasture, to the pot, or let la incubadora replace them.'],
+            ['🦊', 'Trouble shows up behind the back fence with a red !. Tap it to chase it off, and buy Defensa.'],
+            ['⭐', 'David\'s goals pay pesos. Close the game and he keeps the farm going, but he spends the surplus on trips.'],
+        ],
+    },
     intro: [
         '¡Quiubo, parce! I\'m David, and this is my finca.',
         'One hen, one box nest, and just enough pesos for a second hen. Let\'s buy her a friend. I\'ll tell you the rest as we go.',
