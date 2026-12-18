@@ -1186,3 +1186,124 @@ a {
 @keyframes tip-blink {
     50% { outline-color: var(--yellow); }
 }
+
+/* ---------- title screen (title.js) ---------- */
+
+/* The game waits behind the title screen: no page scroll under it. */
+body.on-title {
+    overflow: hidden;
+}
+
+.title-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    overflow: hidden;
+    background: #3E66A8;
+}
+
+.title-art {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+.title-menu {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    max-width: 460px;
+    margin: 0 auto;
+    padding: max(6vh, 24px) 16px 0;
+    text-align: center;
+}
+
+.title-logo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0;
+    line-height: 0.9;
+    animation: title-drop 0.6s steps(6) both;
+}
+
+.title-the {
+    font-size: clamp(1.6rem, 7vw, 2.6rem);
+    color: var(--cream);
+    text-shadow: 3px 0 var(--roast), -3px 0 var(--roast), 0 3px var(--roast), 0 -3px var(--roast), 4px 5px var(--roast);
+}
+
+/* "Finca" in the flag's stripes: half yellow, a quarter blue, a quarter red. */
+.title-finca {
+    font-size: clamp(3.6rem, 19vw, 6.6rem);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: linear-gradient(var(--yellow) 0 52%, var(--blue) 52% 74%, var(--red) 74%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(3px 0 0 var(--roast)) drop-shadow(-3px 0 0 var(--roast)) drop-shadow(0 3px 0 var(--roast)) drop-shadow(0 -3px 0 var(--roast)) drop-shadow(5px 6px 0 var(--roast));
+}
+
+@keyframes title-drop {
+    from { transform: translateY(-40px); opacity: 0; }
+}
+
+.title-tagline {
+    margin: 0;
+    font-family: var(--font-pixel);
+    font-size: 1.1rem;
+    color: var(--cream);
+    text-shadow: 2px 0 var(--roast), -2px 0 var(--roast), 0 2px var(--roast), 0 -2px var(--roast);
+}
+
+.title-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: min(260px, 100%);
+    margin-top: 10px;
+}
+
+.title-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 1.4rem;
+}
+
+.title-save {
+    font-family: var(--font-text);
+    font-size: 0.8rem;
+    opacity: 0.9;
+}
+
+.title-confirm {
+    max-width: 300px;
+    margin: 10px 0 0;
+}
+
+.title-confirm p {
+    margin: 0 0 12px;
+}
+
+.title-confirm-row {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+}
+
+.title-confirm-row .title-btn {
+    font-size: 1.1rem;
+}
+
+.title-toggles {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top));
+    right: 10px;
+    display: flex;
+    gap: 8px;
+}

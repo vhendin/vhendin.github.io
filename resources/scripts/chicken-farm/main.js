@@ -1,7 +1,8 @@
 /*
  * The Egg Finca — entry point.
- * ?sprites opens the sprite gallery; ?nointro skips David's intro dialog.
- * Otherwise the game boots: load the save,
+ * ?sprites opens the sprite gallery; ?nointro skips the title screen and
+ * David's intro dialog. Otherwise the title screen (title.js) comes first,
+ * and once it's left the game boots: load the save,
  * build the UI and scene, then run a fixed-step simulation (TICK_MS) with
  * rendering on every animation frame. Autosaves on a timer and when the tab
  * is hidden or closed; time away is caught up on return (offline.js).
@@ -16,6 +17,7 @@ import { buildSprites } from './sprites.js';
 import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
+import { showTitle } from './title.js';
 import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
@@ -25,6 +27,7 @@ import { boostAt, collectEgg, createWorld, eggAt, henAt, pendingVisits, removeHe
 const root = document.getElementById('app');
 const sprites = buildSprites();
 const params = new URLSearchParams(location.search);
+const FRESH_KEY = 'egg-finca-fresh'; // sessionStorage: set by "Start over" so the reload skips the title screen
 
 // iOS Safari ignores user-scalable=no: cancel its pinch gestures so the game never zooms.
 for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
@@ -33,7 +36,18 @@ if (params.has('sprites')) {
     root.classList.add('gallery');
     renderGallery(root, sprites);
 } else {
-    startGame();
+    // One audio for the title screen and the game: the menu's first tap starts the music.
+    const audio = createAudio();
+    // Right after "Start over" (a reload), the player already chose: straight to the new farm.
+    let fresh = false;
+    try {
+        fresh = sessionStorage.getItem(FRESH_KEY) === '1';
+        sessionStorage.removeItem(FRESH_KEY);
+    } catch {
+        // No storage: the title screen shows.
+    }
+    if (params.has('nointro') || fresh) startGame(audio);
+    else showTitle(sprites, audio, { save: S.hasSave() ? S.load() : null, wipe: S.wipe }, () => startGame(audio));
 }
 
 /** "2 h 13 min", "5 min", "40 s". */
@@ -44,7 +58,7 @@ function formatDuration(seconds) {
     return m ? `${m} min` : `${Math.round(seconds)} s`;
 }
 
-function startGame() {
+function startGame(audio) {
     const state = S.load();
     // Time since the last save (a closed tab) is caught up before the farm is built.
     const away = state.savedAt ? catchUp(state, (Date.now() - state.savedAt) / 1000) : null;
@@ -67,7 +81,6 @@ function startGame() {
     });
     const warned = { renewed: false, trayFull: false, hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
-    const audio = createAudio();
     const sfx = audio.play;
 
     const ui = createUI(root, state, sprites, withSounds({
@@ -215,6 +228,11 @@ function startGame() {
             if (!confirm('Start over? Your farm, hens and pesos will be gone.')) return;
             resetting = true;
             S.wipe();
+            try {
+                sessionStorage.setItem(FRESH_KEY, '1');
+            } catch {
+                // No storage: the title screen shows first.
+            }
             location.reload();
         },
     }));

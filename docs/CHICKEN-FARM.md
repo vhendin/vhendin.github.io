@@ -17,9 +17,11 @@ npx http-serve -p 3002 -c-1
 
 - Game: <http://localhost:3002/chicken-farm.html>
 - Sprite gallery: <http://localhost:3002/chicken-farm.html?sprites>
-- Skip the intro dialog: <http://localhost:3002/chicken-farm.html?nointro> (also marks it as seen in the save)
+- Skip the title screen and the intro dialog: <http://localhost:3002/chicken-farm.html?nointro> (also marks the intro as seen in the save)
 
 ## How it plays
+
+- **The title screen** (`title.js`) comes before the farm: a pixel-art morning in the Andes on a canvas drawn at a whole-pixel scale of the window (snowy peaks, coffee slopes with red cherries, the farmhouse, two waving Colombian flags with bunting between them, drifting clouds, David and his hens pecking about), with the title ("Finca" in the flag's yellow, blue and red) and the menu over it. With a save it offers **Continuar** (under it the save's hens and pesos) and **Nuevo juego**, which asks first and then wipes the save; without one, only Nuevo juego (David's intro follows). The 🔊/🎵 toggles sit in the corner. The audio is created before the title screen, so the first tap there starts the cumbia. Time on the title screen counts as time away (the farm catches it up when it boots). *Start over* in the game skips the title screen on its reload (a `egg-finca-fresh` flag in sessionStorage).
 
 - Hens only lay with a **seat in a coop**. Between eggs a hen forages: she walks to spots up to 90 px from her coop and pecks at each for 1,5–4 s, so the flock spreads over the yard. The laying clock runs 10 s (±40% per egg, so hens don't move in step) at laying ×1 (coop level and add-ons speed it up), then she walks back to the nest (~4,3 s) and sits (1,2 s), so a hen at ×1 lays about one egg every 15,5 s. The eggs/s stat (`henRate`) counts all three. Every hen eats one *ración* of feed every 26 s, laying or not; with no feed they scratch for bugs and lay at a quarter of the speed (so the farm can never get stuck).
 - **Feed** comes in sacks of 50 raciones (5.000 each). One tap on *Bultos de concentrado* buys enough sacks for 3 minutes of the whole flock eating, or as many as the pesos cover. The *Pedido de la agropecuaria* (30.000, bought once, pausable) delivers the same amount (+10% fee) whenever less than a minute of feed is left; a 🛵 floater at the gate shows each delivery. **Doña Fanny's free sack**: the first time the feed runs out on a farm too broke for one sack (under 5.000, e.g. right after buying a coop and a hen), the agropecuaria sends one sack free and David explains in a card (`feedGift`, once per farm, live play only). After that, out of feed and broke, David's warning says to sell eggs until a sack is affordable instead of pointing at the shop.
@@ -90,7 +92,7 @@ npx http-serve -p 3002 -c-1
 |---|---|
 | `chicken-farm.html` | Page shell, loads fonts, CSS and `main.js` |
 | `resources/styles/chicken-farm.css` | Cream UI, thick borders, hard shadows, gallery styles |
-| `resources/scripts/chicken-farm/main.js` | Entry point: `?sprites` → gallery; otherwise boot, fixed-step loop (50 ms), tap handling, autosave, the vacation report card and the short-absence remark |
+| `resources/scripts/chicken-farm/main.js` | Entry point: `?sprites` → gallery; otherwise the title screen, then boot, fixed-step loop (50 ms), tap handling, autosave, the vacation report card and the short-absence remark |
 | `resources/scripts/chicken-farm/data.js` | All balance numbers, shop items, coop levels, add-ons, areas with coop slots, and texts |
 | `resources/scripts/chicken-farm/state.js` | Saved state, save/load, prices (`base × growth^bought`; hens `base × (1 + bought/10)^1.5`), buy/sell actions, sales channels |
 | `resources/scripts/chicken-farm/world.js` | Runtime farm: hen AI (wander, walk to coop, go inside, lay), la incubadora (hatching, chicks, renewing old hens), boosts (drop, countdown, tap hit test), feed use, ground eggs, helper AI (fetch eggs or whole trays, phone breaks), roll-out trays, the conveyor belt, the neighbour's visits, sales channel timers, fiado and the chiva, tap hit tests |
@@ -102,6 +104,7 @@ npx http-serve -p 3002 -c-1
 | `resources/scripts/chicken-farm/escopeta.js` | La escopeta: the shot (spread, everything it hits and what that does), the chiva's fireball and wreck, the police after a shot neighbour or chiva, the sister after a shot nephew |
 | `resources/scripts/chicken-farm/guard.js` | La torre del vigilante: picking a target, the aim, the shot (a hit, or a stray that lands near it), the angry answer to a miss, the vacuna man shooting back (the wage is in `state.js`) |
 | `resources/scripts/chicken-farm/ruleta.js` | La ruleta: where the wheel stops (by weight) and what each slice does to the farm (no DOM; the spins and their price are in `state.js`, the card in `ui.js`) |
+| `resources/scripts/chicken-farm/title.js` | The title screen: the animated Andes scene, the title, Continuar / Nuevo juego (with its confirm card), the sound and music toggles |
 | `resources/scripts/chicken-farm/tips.js` | David's tips: when each one fires (rules in priority order), one at a time, highlight targets |
 | `resources/scripts/chicken-farm/ui.js` | Top bar, David's portrait dock + speech bubble, sell button, shop with tabs, coop panel, questions, goal popup with confetti, intro dialog, number formatting |
 | `resources/scripts/chicken-farm/sprites.js` | Palette and all sprites written as code; outline + pre-render to canvases |

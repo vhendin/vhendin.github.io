@@ -92,6 +92,15 @@ export function wipe() {
     localStorage.removeItem(SAVE_KEY);
 }
 
+/** There is a saved game (the title screen offers "Continuar"). */
+export function hasSave() {
+    try {
+        return localStorage.getItem(SAVE_KEY) !== null;
+    } catch {
+        return false;
+    }
+}
+
 /* ---------- prices ---------- */
 
 /** Classic idle-game price curve, rounded up to a tidy 100 pesos. */

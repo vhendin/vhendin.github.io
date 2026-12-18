@@ -623,6 +623,16 @@ export const AREAS = [
 ];
 
 export const TEXT = {
+    // The title screen (title.js).
+    title: {
+        tagline: 'Huevos frescos. Problemas también.',
+        continue: 'Continuar',
+        saveLine: (hens, pesos) => `🐔 ${hens} · ${pesos}`,
+        newGame: 'Nuevo juego',
+        wipeSure: '¿Empezar de cero? Your farm, hens and pesos will be gone.',
+        wipeYes: 'Sí, de cero',
+        wipeNo: 'No',
+    },
     intro: [
         '¡Quiubo, parce! I\'m David, and this is my finca.',
         'One hen, one box nest, and just enough pesos for a second hen. Let\'s buy her a friend. I\'ll tell you the rest as we go.',
