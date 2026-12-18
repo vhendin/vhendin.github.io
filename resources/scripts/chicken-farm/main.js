@@ -17,7 +17,7 @@ import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
 import { collectGoal, stepGoals } from './goals.js';
 import { answerVacuna, shooThreat, syncPets } from './threats.js';
-import { collectEgg, createWorld, eggAt, henAt, removeHens, stepWorld, syncHens, syncWorkers } from './world.js';
+import { boostAt, collectEgg, createWorld, eggAt, henAt, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
 
 const root = document.getElementById('app');
 const sprites = buildSprites();
@@ -69,9 +69,10 @@ function startGame() {
             const { buyer } = state;
             if (buyer.phase !== 'here') return ui.say(TEXT.nobodyHere, 'worried');
             if (state.eggs === 0) return ui.say(TEXT.soldNothing(buyer.name), 'worried');
-            const { count, pesos } = S.sellToBuyer(state);
+            const { count, pesos, broken } = S.sellToBuyer(state);
             warned.basketFull = false;
-            ui.say(TEXT.sold(formatNumber(count), buyer.name, formatPesos(pesos)));
+            if (broken) scene.float(TEXT.broke(broken), NEIGHBOUR.gateX, 126, 'small');
+            ui.say(TEXT.sold(formatNumber(count - broken), buyer.name, formatPesos(pesos)));
         },
         buyBasket() {
             if (!S.buyBasket(state)) return;
@@ -180,10 +181,17 @@ function startGame() {
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
     const tips = createTips(state, ui, () => state.seenIntro);
 
-    /** Tap on the farm: chase off a threat, pick up an egg, poke a hen, or ask about a locked area. */
+    /** Tap on the farm: chase off a threat, use a boost, pick up an egg, poke a hen, or ask about a locked area. */
     function onTap(x, y, radius) {
         if (frozen()) return;
         if (shooThreat(world, x, y, radius)) return;
+        const boost = boostAt(world, x, y, radius);
+        if (boost) {
+            const id = takeBoost(world);
+            scene.float(`${S.boostDef(id).icon} ×${S.boostDef(id).work || S.boostDef(id).lay || S.boostDef(id).price}`.replace('.', ','), boost.x, boost.y - 14, 'gold');
+            ui.say(pick(TEXT.boostOn[id]), 'happy', 5000);
+            return;
+        }
         const egg = eggAt(world, x, y, radius);
         if (egg) {
             if (!collectEgg(world, egg)) {
@@ -197,6 +205,8 @@ function startGame() {
             }
             const value = egg.gold ? EGG.goldValue : 1;
             scene.float(`+${value}`, egg.x, egg.y - 10, egg.gold ? 'gold' : '');
+            // On a tinto, a tap scoops up the eggs around it too.
+            if (S.boostOn(state, 'tinto')) scoopEggs(world, egg, S.boostDef('tinto').scoop);
             if (state.groundEggs.length < EGG.groundCap) warned.yardFull = false;
             return;
         }
@@ -261,6 +271,14 @@ function startGame() {
                 }
             }
             if (event.type === 'channelSold') onChannelSold(event);
+            if (event.type === 'boostDrop') {
+                // The first of each kind: David explains it. Then a word over it.
+                const first = !state.tips.includes(`boost-${event.id}`);
+                if (first) state.tips.push(`boost-${event.id}`);
+                if (first) ui.say(TEXT.boostFirst[event.id], 'surprised', 9000);
+                scene.float(TEXT.boostSeen[event.id], event.x, event.y - 18, 'small');
+            }
+            if (event.type === 'boostMissed') ui.say(TEXT.boostGone(S.boostDef(event.id).name), 'worried', 4000);
             if (event.type === 'hatched' && event.count) scene.float(`🐣 +${event.count}`, 46, 118, 'small');
             if (event.type === 'hensRenewed') {
                 scene.float(`🌿 ${event.count}`, 40, 110, 'small');
@@ -368,8 +386,9 @@ function startGame() {
     }
 
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
-    function onChannelSold({ id, count, pesos, fine }) {
+    function onChannelSold({ id, count, pesos, fine, broken }) {
         if (count) warned.basketFull = false;
+        if (broken) scene.float(TEXT.broke(broken), NEIGHBOUR.gateX, 126, 'small');
         if (id === 'tienda') {
             if (count) scene.float(`fiado ${formatPesos(pesos)}`, NEIGHBOUR.gateX, 132, 'small');
         } else if (id === 'chiva') {

@@ -12,7 +12,7 @@
 import { AREA_W, AREAS, COOP_LEVELS, EGG, THREATS, YARD } from './data.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { coopSlots, hasArea, housing, oldHens, trayCap } from './state.js';
+import { boostDef, coopSlots, hasArea, housing, oldHens, trayCap } from './state.js';
 import { WORLD_W } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -137,6 +137,7 @@ export function createScene(host, sprites, world, { onTap }) {
         btn.addEventListener('click', () => {
             const t = world.threat;
             if (btn.classList.contains('alarm') && t) return panTo(t.x - viewW / 2);
+            if (btn.dataset.boost) return panTo(world.boost.x - viewW / 2);
             const eggs = state.groundEggs.filter((egg) => (side === 'left' ? egg.x < camX : egg.x > camX + viewW));
             if (!eggs.length) return;
             const nearest = side === 'left' ? Math.max(...eggs.map((e) => e.x)) : Math.min(...eggs.map((e) => e.x));
@@ -152,8 +153,11 @@ export function createScene(host, sprites, world, { onTap }) {
             if (egg.x < camX + 2) left++;
             else if (egg.x > camX + viewW - 2) right++;
         }
-        setEdge(edgeL, left, '◀');
-        setEdge(edgeR, right, '▶');
+        // A boost out of view: its icon on that side's button too.
+        const b = world.boost;
+        const icon = b ? boostDef(b.id).icon : '';
+        setEdge(edgeL, left, '◀', b && b.x < camX ? icon : '');
+        setEdge(edgeR, right, '▶', b && b.x > camX + viewW ? icon : '');
         // A threat out of view: that side's button points at it instead.
         const t = world.threat?.phase === 'flee' ? null : world.threat;
         const side = t && (t.x < camX ? edgeL : t.x > camX + viewW ? edgeR : null);
@@ -170,11 +174,13 @@ export function createScene(host, sprites, world, { onTap }) {
         if (label.textContent !== text) label.textContent = text;
     }
 
-    function setEdge(btn, count, arrow) {
-        btn.hidden = count === 0;
-        const text = `${arrow} 🥚 ${count}`;
+    function setEdge(btn, count, arrow, boost) {
+        btn.hidden = count === 0 && !boost;
+        if (boost) btn.dataset.boost = '1';
+        else delete btn.dataset.boost;
+        const text = [arrow, boost, count ? `🥚 ${count}` : ''].filter(Boolean).join(' ');
         if (btn.textContent !== text) btn.textContent = text;
-        btn.setAttribute('aria-label', `${count} eggs that way`);
+        btn.setAttribute('aria-label', boost ? `A boost${count ? ` and ${count} eggs` : ''} that way` : `${count} eggs that way`);
     }
 
     /* ---------- floating text ---------- */
@@ -271,6 +277,12 @@ export function createScene(host, sprites, world, { onTap }) {
             things.push([ROAD_Y + 1, sprites.chiva[frame], Math.round(world.chiva.x), SCENE_H, false]);
         }
         drawThreats(time, cam, things);
+        // A boost in the yard: it bobs, and blinks in its last seconds.
+        const b = world.boost;
+        if (b && !(b.life < 5 && Math.floor(time / 150) % 2)) {
+            const img = sprites[b.id][Math.floor(time / 300) % 2 ? 'b' : 'idle'];
+            things.push([b.y, img, b.x, b.y - (Math.floor(time / 400) % 2), false]);
+        }
         const now = performance.now();
         for (const egg of state.groundEggs) {
             if (egg.x < cam - 8 || egg.x > cam + viewW + 8) continue;

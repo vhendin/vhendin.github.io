@@ -4,10 +4,10 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BELT, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
-    addonCost, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    addonCost, boostDef, boostOn, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     fiadoOwed, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -113,7 +113,7 @@ export function createUI(root, state, sprites, actions) {
     const sellSub = el('span', 'sell-sub');
     sellBtn.append(sellMain, sellSub);
     sellBtn.addEventListener('click', actions.sell);
-    // Next pickups: every active channel's countdown, soonest first.
+    // Running boosts, then the next pickups: every active channel's countdown, soonest first.
     const pickups = el('ul', 'pickups');
     pickups.setAttribute('aria-label', 'Next pickups');
     // David's current goal (goals.js): tap it and he says it again.
@@ -538,7 +538,7 @@ export function createUI(root, state, sprites, actions) {
         if (here) {
             const count = Math.min(state.eggs, buyer.want);
             main = count > 0
-                ? `Vender ${formatNumber(count)} huevos · ${formatPesos(count * EGG.price)} COP`
+                ? `Vender ${formatNumber(count)} huevos · ${formatPesos(Math.round(count * EGG.price * (boostOn(state, 'aguardiente') ? boostDef('aguardiente').price : 1)))} COP`
                 : `${buyer.name} wants eggs · basket empty`;
             sub = `${buyer.name} wants ${formatNumber(buyer.want)} · leaves in ${clock(buyer.timer, state.speed)}`;
         } else if (buyer.phase === 'coming') {
@@ -568,7 +568,8 @@ export function createUI(root, state, sprites, actions) {
             if (def.id === 'chiva') seconds = Math.max(0, seconds) + (def.stopX + 40) / def.speed + def.stopFor; // drive in, load
             return { def, seconds };
         }).sort((a, b) => a.seconds - b.seconds);
-        pickups.hidden = due.length === 0;
+        updateBoostRows();
+        pickups.hidden = due.length === 0 && boostRows.size === 0;
         for (const [id, row] of pickupRows) if (!due.some((d) => d.def.id === id)) { row.li.remove(); pickupRows.delete(id); }
         for (const { def, seconds } of due) {
             let row = pickupRows.get(def.id);
@@ -585,6 +586,24 @@ export function createUI(root, state, sprites, actions) {
             // The chiva's timer stops at zero while the bus is on the road.
             setText(row.time, def.id === 'chiva' && state.channels.chiva.timer <= 0 ? 'on the road' : clock(seconds, state.speed));
             row.li.classList.toggle('short', short > 0);
+        }
+    }
+
+    /** One yellow line per running boost, above the pickups: what it does and how long it has left. */
+    const boostRows = new Map();
+    const BOOST_WHAT = { tinto: 'helpers ×2', vallenato: 'laying ×2', aguardiente: 'prices ×1,5' };
+    function updateBoostRows() {
+        for (const [id, row] of boostRows) if (!boostOn(state, id)) { row.li.remove(); boostRows.delete(id); }
+        for (const def of BOOSTS.kinds) {
+            if (!boostOn(state, def.id)) continue;
+            let row = boostRows.get(def.id);
+            if (!row) {
+                row = { li: el('li', 'pickup boost'), time: el('span', 'pickup-time') };
+                row.li.append(el('span', 'pickup-name', `${def.icon} ${def.name}`), el('span', 'pickup-what', BOOST_WHAT[def.id]), row.time);
+                boostRows.set(def.id, row);
+                pickups.prepend(row.li);
+            }
+            setText(row.time, clock(state.boosts.on[def.id], state.speed));
         }
     }
 

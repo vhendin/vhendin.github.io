@@ -278,7 +278,8 @@ docs/CHICKEN-FARM.md
 - [x] Goal popup: a met goal pauses the farm under a card with confetti (goal, reward, next goal); the reward is paid on *¡Cobrar!*
 - [x] Vacation report you can't miss: a card over the paused farm (David's opening line, one row per thing that happened, bad ones in red, the pesos gained or lost since you left), open until *¡Hágale!*; short absences keep their one-line remark
 - [ ] Dialogue/notification texts, slang, jokes
-- [ ] Boosts (tinto, vallenato, aguardiente)
+- [x] Boosts (tinto, vallenato, aguardiente): pop up in the yard every 2–4 min of play, tap within 20 s, 60 s each: helpers ×2 (and scooping taps), laying ×2, prices ×1,5 with 15% of the eggs broken. Only while playing. Sim: ≈ +4% income, goals 1–3 active min sooner, all targets met
+- [ ] La ruleta: a spin-the-wheel with good and bad outcomes (extra pesos, free hens, half the flock dies, …); spins bought and/or one free a day
 - [ ] Sound effects (Web Audio)
 - [ ] Music sequencer + cumbia loop, attack music-cut
 - [ ] Achievements
@@ -294,7 +295,7 @@ docs/CHICKEN-FARM.md
 - [x] Hens only age while the farm is played (with ageing away, every session started with an all-old flock: Recogetrón at ≈ 86 active min instead of ≈ 74)
 - [x] Planta de huevo líquido: an industrial surplus buyer (3 M, needs the super and the Cuarto frío): 1.000 eggs every 3 min at 500, only what the other channels leave; its own goal (600.000). Lifts the ≈ 238 eggs/min cap: 200 hens at ≈ 171 min in one sitting
 - [x] Old hens pile up → la incubadora. Sim: old hens at the end ≈ 89% → ≈ 14% of the flock (Sessions), earned 183 → 208 M, Recogetrón ≈ 74 → ≈ 71 active min; one sitting 19,9 → 20,7 M
-- [ ] Sessions: ≈ 26% of eggs go bad (mostly away, where only helpers pick up at 70%)
+- [x] Sessions: ≈ 26% of eggs go bad, mostly away, where only helpers pick up at 70%. Accepted: away breaks even by design (the surplus goes on the trip anyway), so the spoilage only trims money the player never sees
 - [x] Slow down early progression (first pass): lay every 12 s, egg 300 COP, cheaper early hens/coops; first coop upgrade ≈ 13 min, Gallinero ≈ 29 min in the pacing sim
 - [x] Speed the start back up after phone testing (it felt like watching paint dry): lay every 4 s, neighbour every 20–40 s, Canasta 50 / Huacal 150, sobrino 6.000. Pacing sim: sobrino ≈ 3,5 min, Gallinero ≈ 13 min, chiva ≈ 23 min
 - [x] Tips instead of a long intro: a short welcome, then one tip at a time when it becomes useful (once per farm), with a highlight on what it's about

@@ -9,7 +9,8 @@
  * emptied by the conveyor belt or by helpers, and only the automated sales happen
  * (the sales channels, and the sobrino at the gate if he has the perk).
  * Eggs nobody picks up go bad, and so do basket eggs left past their shelf life. Hens don't age while away (they only get old while the farm is played), but the old ones lay slower. Feed, the feed order, fiado and the
- * supermarket's fines follow the same rules as in the live game.
+ * supermarket's fines follow the same rules as in the live game. Boosts
+ * stand still: they neither turn up nor run out, and none of them helps.
  *
  * Threats come as live (the same timer and defences), but mildly: nobody
  * taps them, the fox takes at most THREATS.offlineHens hens per absence, and
@@ -60,6 +61,9 @@ export function catchUp(state, seconds) {
     const vacation = seconds >= OFFLINE.reportAfter;
     const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, net: 0 };
     if (total < 1) return report;
+    // Boosts stand still while you're away: set aside, so no sale runs on aguardiente.
+    const boosts = state.boosts.on;
+    state.boosts.on = {};
     const pesosBefore = state.pesos;
     const earnedBefore = state.stats.earned;
     const soldBefore = state.stats.sold;
@@ -152,6 +156,7 @@ export function catchUp(state, seconds) {
         state.pesos -= report.spent;
     }
     report.net = state.pesos - pesosBefore;
+    state.boosts.on = boosts;
     return report;
 }
 

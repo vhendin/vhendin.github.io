@@ -415,6 +415,11 @@ a {
     color: var(--cream);
 }
 
+/* A running boost (tinto, vallenato, aguardiente): on top of the pickups, in yellow. */
+.pickup.boost {
+    background: var(--yellow);
+}
+
 /* Shop tabs: Granja, Ventas, Ayudantes, Defensa. A dot marks a tab with a row not seen yet. */
 .shop-tabs {
     display: flex;

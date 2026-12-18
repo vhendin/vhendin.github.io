@@ -29,14 +29,15 @@ const GAME = '../resources/scripts/chicken-farm/';
  * `taps`: eggs picked by hand per real second while there are eggs.
  * `react`: real seconds before the player acts on something (a threat, the neighbour, la vacuna).
  * `shoo`: share of threats the player notices and taps in time.
+ * `boosts`: share of the boosts that turn up the player taps in time.
  * `vacuna`: 'pay' or 'refuse'.
  * `speed`: game speed (1, 2 or 4).
  * `session`/`away`: minutes on the farm, then minutes away (offline catch-up), repeated. 0 = always there.
  * Attentive plays in one sitting; Sessions plays 10 minutes, then leaves for 2 hours (the offline cap).
  */
 const PROFILES = {
-    attentive: { name: 'Attentive', taps: 1.5, react: 2, shoo: 0.8, vacuna: 'pay', speed: 1, session: 0, away: 0 },
-    sessions: { name: 'Sessions', taps: 1.5, react: 2, shoo: 0.8, vacuna: 'pay', speed: 1, session: 10, away: 120 },
+    attentive: { name: 'Attentive', taps: 1.5, react: 2, shoo: 0.8, boosts: 0.8, vacuna: 'pay', speed: 1, session: 0, away: 0 },
+    sessions: { name: 'Sessions', taps: 1.5, react: 2, shoo: 0.8, boosts: 0.8, vacuna: 'pay', speed: 1, session: 10, away: 120 },
 };
 
 /* ---------- targets (from CHICKEN_FARM_PLAN.md, section 5) ---------- */
@@ -155,6 +156,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         vacunaPaid: 0,
         vacunaRefused: 0,
         hensTaken: 0,
+        boostsSeen: 0,
+        boostsUsed: 0,
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
         live: { seconds: 0, earned: 0 },
@@ -398,7 +401,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         if (i >= 0 && S.emptyTray(state, i)) return;
         let oldest = null;
         for (const egg of state.groundEggs) if (!oldest || egg.age > oldest.age) oldest = egg;
-        if (oldest) W.collectEgg(world, oldest);
+        if (oldest && W.collectEgg(world, oldest) && S.boostOn(state, 'tinto')) W.scoopEggs(world, oldest, D.BOOSTS.kinds.find((b) => b.id === 'tinto').scoop);
     }
 
     function handleEvents() {
@@ -435,6 +438,15 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                     else m.vacunaRefused += 1;
                     note(`vacuna: ${paid ? `paid ${paid}` : 'refused'}`);
                 });
+            } else if (e.type === 'boostDrop') {
+                m.boostsSeen += 1;
+                if (Math.random() < P.boosts) {
+                    later(P.react * (1 + Math.random()), () => {
+                        if (world.boost?.id !== e.id) return;
+                        W.takeBoost(world);
+                        m.boostsUsed += 1;
+                    });
+                }
             } else if (e.type === 'hensTaken') {
                 m.hensTaken += e.spots.length;
             }
@@ -563,6 +575,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         stopped: m.stoppedByDefence,
         killed: s.killed,
         hensTaken: m.hensTaken,
+        boostsSeen: m.boostsSeen,
+        boostsUsed: m.boostsUsed,
+        brokenShare: state.stats.broken / Math.max(1, state.stats.sold + state.stats.broken),
         buys: m.buys,
     };
 }
@@ -641,6 +656,8 @@ function report(profileId, runs, opts, GOALS) {
     if (P.session) line('Away net pesos per s / live income per s', 'awayRatio', (x) => x.toFixed(2));
     if (P.session) line('Old hens / flock at the end', 'oldShare');
     const avg = (key) => runs.reduce((sum, r) => sum + r[key], 0) / n;
+    line('Eggs broken on aguardiente / handed over', 'brokenShare');
+    out.push(`  ${'Boosts per run'.padEnd(36)} ${avg('boostsSeen').toFixed(1)} ${DIM(`(used ${avg('boostsUsed').toFixed(1)})`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
     out.push('\nAt the end (medians)');

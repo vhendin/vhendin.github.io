@@ -102,6 +102,31 @@ export const INCUBATOR = {
     ],
 };
 
+/**
+ * Boosts: now and then, while the farm is played, one turns up in the yard
+ * for `lies` real seconds; tap it to use it. The first comes `first` game
+ * seconds into the game (from `minHens` hens), then one every `every` game
+ * seconds. Each runs for `lasts` game seconds; different boosts run side by
+ * side, and picking up one that's running starts its clock again. They stand
+ * still while you're away: only being there pays.
+ * - tinto: helpers walk and pick up `work`× faster, and a tap scoops up the
+ *   eggs within `scoop` px.
+ * - vallenato: hens lay `lay`× faster.
+ * - aguardiente: every buyer pays `price`× per egg, but David is drunk:
+ *   `breaks` of the eggs he hands over break on the way (taken, not paid).
+ */
+export const BOOSTS = {
+    first: 150,
+    minHens: 4,
+    every: [120, 240],
+    lies: 20,
+    kinds: [
+        { id: 'tinto', name: 'Tinto', icon: '☕', lasts: 60, work: 2, scoop: 14 },
+        { id: 'vallenato', name: 'Vallenato', icon: '🪗', lasts: 60, lay: 2 },
+        { id: 'aguardiente', name: 'Aguardiente', icon: '🍶', lasts: 60, price: 1.5, breaks: 0.15 },
+    ],
+};
+
 /** Shop items. Scaling items cost `base × growth^bought` (hens: a gentler polynomial), rounded up to 100 pesos. */
 export const SHOP = {
     hen: {
@@ -524,6 +549,24 @@ export const TEXT = {
         'The cabinet incubator hums like a fridge. Twelve at a time now, and the pollitos come out angry.',
         'A whole planta incubadora! The house smells like a hatchery and nobody sleeps. Progress, parce.',
     ],
+    // Boosts: the first time one turns up David explains it; then a word when it's picked up.
+    boostFirst: {
+        tinto: '¡Un tinto! Tap it before it goes cold, parce: the helpers work twice as fast for a minute, and your taps scoop up the eggs around.',
+        vallenato: 'Somebody left an acordeón in the yard. Tap it: a little vallenato and the hens lay twice as fast for a minute. They love Diomedes.',
+        aguardiente: 'A bottle of aguardiente in the yard! Tap it: for a minute I sell everything at 1,5× the price. Some eggs might break. I\'ll be fine.',
+    },
+    boostSeen: {
+        tinto: 'Tinto! In the yard!',
+        vallenato: '¡Un acordeón! Tap it.',
+        aguardiente: '¿Un aguardientico? Tap it.',
+    },
+    boostOn: {
+        tinto: ['¡Tinto para todos! Everybody move.', 'Coffee in the veins. ¡A recoger!', 'Black, sweet and hot. Like my abuela\'s.'],
+        vallenato: ['¡Ay, hombe! The hens are dancing.', 'Diomedes would be proud: the hens remember who they are.', 'Una parranda vallenata. Lay, mis amores, lay!'],
+        aguardiente: ['¡Salud! Prices up, coordination down.', 'One little shot. For the business. ¡Salud!', 'Ay, guaro. Now I can sell anything to anyone.'],
+    },
+    boostGone: (name) => `The ${name.toLowerCase()} is gone. Next time, parce.`,
+    broke: (n) => `-${n} 🥚 ¡ups!`,
     hatched: (n) => `🐣 ${n === 1 ? 'A pollito hatched' : `${n} pollitos hatched`}. Pío pío.`,
     renewed: (n) => `${n === 1 ? 'A pollita grew up and took an old hen\'s seat' : `${n} pollitas grew up and took old hens' seats`}. The old ones are off to the pasture. Dignified.`,
     defenceBought: {

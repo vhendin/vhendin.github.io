@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -20,6 +20,7 @@ export function createState() {
         hens: START.hens,
         henAges: [{ n: START.hens, age: 0 }], // the same hens in batches [{ n, age }], oldest first (hen order): `age` in game seconds
         retired: 0, // hens retired to the pasture, ever
+        boosts: { next: BOOSTS.first, on: {} }, // `next`: game seconds until a boost turns up (counting from BOOSTS.minHens hens); `on`: game seconds left of each running boost, by id
         incubator: null, // { level, eggs, timer, chicks: [{ n, timer }] } once la incubadora is bought: eggs hatching (`timer` game seconds left), chicks growing
         coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i; `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
@@ -41,7 +42,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0, vacuna: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0 },
     };
 }
 
@@ -74,7 +75,7 @@ export function load() {
         // Saves from before hen ages: the whole flock starts young.
         const flock = (saved.henAges || []).reduce((sum, b) => sum + b.n, 0);
         if (saved.hens !== undefined && flock !== saved.hens) saved.henAges = saved.hens ? [{ n: saved.hens, age: 0 }] : [];
-        return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, stats: { ...fresh.stats, ...saved.stats } };
+        return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
     }
@@ -288,9 +289,8 @@ export const fiadoOwed = (state) => (state.channels.tienda?.owed || []).reduce((
 export function sellToChannel(state, id) {
     const def = channelDef(id);
     const count = Math.max(0, Math.min(state.eggs - surplusReserve(state, def), def.take));
-    const pesos = count * def.price;
     takeEggs(state, count);
-    state.stats.sold += count;
+    const { broken, pesos } = handOver(state, count, def.price);
     let fine = 0;
     if (def.after) {
         const [a, b] = def.after;
@@ -303,7 +303,61 @@ export function sellToChannel(state, id) {
         fine = Math.min(state.pesos, (def.take - count) * def.penalty);
         state.pesos -= fine;
     }
-    return { count, pesos, fine };
+    return { count, pesos, fine, broken };
+}
+
+/**
+ * `count` eggs, already out of the basket, go to a buyer at `price` each.
+ * With aguardiente running the price goes up, and some break on the way:
+ * they're gone, but not paid. Returns { broken, pesos } (pesos not yet paid out).
+ */
+function handOver(state, count, price) {
+    const drunk = boostOn(state, 'aguardiente') ? boostDef('aguardiente') : null;
+    const broken = drunk ? Math.round(count * drunk.breaks) : 0;
+    state.stats.sold += count - broken;
+    state.stats.broken += broken;
+    return { broken, pesos: Math.round((count - broken) * price * (drunk ? drunk.price : 1)) };
+}
+
+/* ---------- boosts ---------- */
+
+export const boostDef = (id) => BOOSTS.kinds.find((b) => b.id === id);
+export const boostOn = (state, id) => (state.boosts.on[id] || 0) > 0;
+
+/** The running boosts' multiplier for `key` (work, lay, …): 1 with none running. */
+export function boostFactor(state, key) {
+    let factor = 1;
+    for (const def of BOOSTS.kinds) if (def[key] && boostOn(state, def.id)) factor *= def[key];
+    return factor;
+}
+
+/** Start a boost (or start its clock again). */
+export function useBoost(state, id) {
+    state.boosts.on[id] = boostDef(id).lasts;
+    state.stats.boosts += 1;
+}
+
+/** Running boosts count down by `dt` game seconds. Returns the ids that just ran out. */
+export function tickBoosts(state, dt) {
+    const ended = [];
+    for (const [id, left] of Object.entries(state.boosts.on)) {
+        if (left - dt > 0) state.boosts.on[id] = left - dt;
+        else {
+            delete state.boosts.on[id];
+            ended.push(id);
+        }
+    }
+    return ended;
+}
+
+/** Counts down to the next boost (from BOOSTS.minHens hens); true when one is due. */
+export function boostDue(state, dt) {
+    if (state.hens < BOOSTS.minHens) return false;
+    state.boosts.next -= dt;
+    if (state.boosts.next > 0) return false;
+    const [a, b] = BOOSTS.every;
+    state.boosts.next = a + Math.random() * (b - a);
+    return true;
 }
 
 export const workerDef = (id) => WORKERS.find((w) => w.id === id);
@@ -725,13 +779,12 @@ export function sellToBuyer(state) {
     const { buyer } = state;
     if (buyer.phase !== 'here') return { count: 0, pesos: 0 };
     const count = Math.min(state.eggs, buyer.want);
-    const pesos = count * EGG.price;
     takeEggs(state, count);
+    const { broken, pesos } = handOver(state, count, EGG.price);
     buyer.want -= count;
     buyer.bought += count;
-    state.stats.sold += count;
     state.stats.earned += pesos;
     state.pesos += pesos;
     if (buyer.want <= 0) buyer.phase = 'leaving';
-    return { count, pesos };
+    return { count, pesos, broken };
 }

@@ -767,6 +767,30 @@ function cross(flame) {
     ];
 }
 
+/* ---------- boosts lying in the yard ---------- */
+
+/** A tinto: a little white cup of black coffee, steaming (8×9). */
+const tintoCup = [
+    'cnnnnc..',
+    'ccccccc.',
+    'cccccc.c',
+    'ccccccc.',
+    '.cccc...',
+    'eeeeee..',
+];
+const tinto = (steam) => [...steam, ...tintoCup];
+const tintoA = tinto(['.W..W...', '..W..W..', '.W..W...']);
+const tintoB = tinto(['..W..W..', '.W..W...', '..W..W..']);
+
+/** An acordeón left in the yard, its bellows breathing (10×7): red end boards, keys on the left. */
+const accordion = (fold) => Array.from({ length: 7 }, (_, i) => `r${i % 2 ? 'W' : 'r'}${fold}rr`);
+const accordionA = accordion('wewewe');
+const accordionB = accordion('.wewe.');
+
+/** A bottle of aguardiente: blue cap, white-and-blue label (4×10). */
+const bottle = ['.bb.', '.ss.', '.ss.', 'ssss', 'ssss', 'WWWW', 'WbbW', 'WWWW', 'ssss', 'ssss'];
+const bottleShine = bottle.map((r, i) => (i === 3 || i === 4 ? 'sWss' : r));
+
 /** A red "!" over a threat behind the fence (3×8). */
 const alert = ['.r.', 'rrr', 'rrr', 'rrr', '.r.', '.r.', '...', '.r.'];
 
@@ -805,6 +829,9 @@ export const SPRITES = {
     blood: { outline: false, frames: { idle: blood } },
     cross: { outline: true, frames: { a: cross('oO'), b: cross('.y') } },
     alert: { outline: true, frames: { idle: alert } },
+    tinto: { outline: true, frames: { idle: tintoA, b: tintoB } },
+    vallenato: { outline: true, frames: { idle: accordionA, b: accordionB } },
+    aguardiente: { outline: true, frames: { idle: bottle, b: bottleShine } },
     vecina: { outline: true, frames: { idle: vecina, walk: vecinaWalk } },
     sobrino: boy({}),
     primoRed: boy({ cap: 'y', shirt: 'r' }),

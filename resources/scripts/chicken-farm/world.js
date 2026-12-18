@@ -1,15 +1,15 @@
 /*
  * The Egg Finca — the living farm: hens walking, sitting and laying, eggs
  * lying in the yard, workers picking them up and the neighbour coming to the
- * gate, and the sales channels collecting. Runs on the fixed simulation tick from main.js.
+ * gate, the sales channels collecting, and boosts turning up in the yard. Runs on the fixed simulation tick from main.js.
  *
  * Hens and workers are runtime-only (rebuilt from state on load); ground eggs
  * and the neighbour's visit live in state so they survive a reload.
  */
 
-import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, INCUBATOR, NEIGHBOUR, YARD } from './data.js';
+import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, HEN, INCUBATOR, NEIGHBOUR, YARD } from './data.js';
 import {
-    addToBasket, ageBasket, ageFlock, basketCap, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 import { facesBody, stepThreats, syncPets } from './threats.js';
 
@@ -22,8 +22,9 @@ export const roamWidth = (state) => state.areas.length * AREA_W;
 
 export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
+    // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
     // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js.
-    const world = { hens: [], workers: [], chicks: [], chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, state, events: [] };
+    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -114,6 +115,7 @@ export function stepWorld(world, dt) {
     const home = homes(state);
     ageFlock(state, dt);
     const old = oldHens(state);
+    const lay = boostFactor(state, 'lay');
 
     state.feed = Math.max(0, state.feed - (state.hens * dt) / HEN.eatEvery);
     const delivered = deliverFeed(state);
@@ -135,7 +137,7 @@ export function stepWorld(world, dt) {
         // Laying clock: runs at the coop's speed, and not at all without a seat.
         // With no feed, hens scratch for bugs and lay slowly, so the farm can always recover.
         if (nest && (hen.mode === 'idle' || hen.mode === 'walk')) {
-            hen.layTimer -= dt * nest.rest * henFactor(state, i, old) * (state.feed > 0 ? 1 : HEN.forageRate);
+            hen.layTimer -= dt * nest.rest * henFactor(state, i, old) * lay * (state.feed > 0 ? 1 : HEN.forageRate);
             if (hen.layTimer <= 0) {
                 if (state.groundEggs.length >= EGG.groundCap) {
                     full = true;
@@ -205,7 +207,46 @@ export function stepWorld(world, dt) {
     stepBuyer(world, dt);
     stepChannels(world, dt);
     stepIncubator(world, dt);
+    stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
+}
+
+/* ---------- boosts: one turns up in the yard now and then; a tap uses it ---------- */
+
+/**
+ * Running boosts count down (game time); a boost lying in the yard waits
+ * BOOSTS.lies real seconds, like a threat's warning. Pushes 'boostDrop',
+ * 'boostMissed' and 'boostEnded' events.
+ */
+function stepBoosts(world, dt, realDt) {
+    const { state } = world;
+    for (const id of tickBoosts(state, dt)) world.events.push({ type: 'boostEnded', id });
+    if (world.boost) {
+        world.boost.life -= realDt;
+        if (world.boost.life <= 0) {
+            world.events.push({ type: 'boostMissed', id: world.boost.id });
+            world.boost = null;
+        }
+        return;
+    }
+    if (!boostDue(state, dt)) return;
+    const def = BOOSTS.kinds[Math.floor(Math.random() * BOOSTS.kinds.length)];
+    world.boost = { id: def.id, x: Math.round(rand(24, roamWidth(state) - 24)), y: Math.round(rand(YARD.top + 12, YARD.bottom - 4)), life: BOOSTS.lies };
+    world.events.push({ type: 'boostDrop', id: def.id, x: world.boost.x, y: world.boost.y });
+}
+
+/** The boost lying under a tap (world px) within `radius`, or null. */
+export function boostAt(world, x, y, radius) {
+    const b = world.boost;
+    return b && Math.hypot(b.x - x, b.y - 5 - y) <= radius + 4 ? b : null;
+}
+
+/** Use the boost lying in the yard. Returns its id. */
+export function takeBoost(world) {
+    const { id } = world.boost;
+    useBoost(world.state, id);
+    world.boost = null;
+    return id;
 }
 
 /* ---------- workers: walk to the nearest egg and put it in the basket ---------- */
@@ -214,6 +255,7 @@ const eggValue = (egg) => (egg.gold ? EGG.goldValue : 1);
 
 function stepWorkers(world, dt, maxX) {
     const { state } = world;
+    const work = boostFactor(state, 'work'); // a tinto: they walk and pick up faster
     for (const w of world.workers) {
         const def = workerDef(w.id);
         const stats = workerStats(state, w.id);
@@ -250,18 +292,18 @@ function stepWorkers(world, dt, maxX) {
 
         if (w.target) {
             const egg = w.target;
-            if (moveTo(w, egg.x - (egg.x < w.x ? -3 : 3), egg.y + 1, stats.speed * dt)) {
+            if (moveTo(w, egg.x - (egg.x < w.x ? -3 : 3), egg.y + 1, stats.speed * work * dt)) {
                 if (egg.tray !== undefined) {
                     // A roll-out tray: the whole tray in one trip.
                     const value = emptyTray(state, egg.tray);
                     if (value) world.events.push({ type: 'collected', egg, value });
                 } else if (collectEgg(world, egg)) {
                     world.events.push({ type: 'collected', egg, value: eggValue(egg) });
-                    if (stats.scoop) scoopAround(world, egg, stats.scoop);
+                    if (stats.scoop) scoopEggs(world, egg, stats.scoop);
                 }
                 w.target = null;
                 w.mode = 'pick';
-                w.timer = PICK_SECONDS * stats.pick;
+                w.timer = (PICK_SECONDS * stats.pick) / work;
             } else {
                 w.mode = 'walk';
             }
@@ -288,8 +330,8 @@ function stepWorkers(world, dt, maxX) {
 const TRAY_TRIP = 5; // a helper walks to a roll-out tray once it has this many eggs
 const PICK_SECONDS = 0.35; // a helper's stop to pick something up
 
-/** The balde: pick up every other yard egg within `radius` px of `at` (while the basket has room). */
-function scoopAround(world, at, radius) {
+/** The balde (and a tap on tinto): pick up every other yard egg within `radius` px of `at` (while the basket has room). */
+export function scoopEggs(world, at, radius) {
     for (const egg of [...world.state.groundEggs]) {
         if (Math.hypot(egg.x - at.x, egg.y - at.y) > radius) continue;
         if (collectEgg(world, egg)) world.events.push({ type: 'collected', egg, value: eggValue(egg) });
