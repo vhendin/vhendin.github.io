@@ -262,12 +262,18 @@ export const channelActive = (state, id) => !!state.channels[id]?.on;
 /** Why a channel can't be bought yet (empty string if it can). */
 export function channelBlock(state, def) {
     if (def.needsArea && !hasArea(state, def.needsArea)) return `Needs ${areaDef(def.needsArea).name}`;
+    if (def.needsChannel && !state.channels[def.needsChannel]) return `Needs ${channelDef(def.needsChannel).name}`;
     if (def.needsBasket && state.basket < def.needsBasket) return `Needs a ${BASKETS[def.needsBasket].name}`;
     return '';
 }
 
-/** Eggs per second all active channels take, at most. */
-export const channelRate = (state) => CHANNELS.reduce((sum, c) => sum + (channelActive(state, c.id) ? c.take / c.every : 0), 0);
+/** Eggs per second all active channels take, at most. A surplus buyer (the plant) only takes leftovers, so the neighbour still gets her share. */
+export const channelRate = (state) => CHANNELS.reduce((sum, c) => sum + (channelActive(state, c.id) && !c.surplus ? c.take / c.every : 0), 0);
+
+/** Eggs a surplus buyer leaves in the basket: the other active channels' next pickups. */
+const surplusReserve = (state, def) => (def.surplus
+    ? CHANNELS.reduce((sum, c) => sum + (c !== def && channelActive(state, c.id) ? c.take : 0), 0)
+    : 0);
 
 /** Pesos the tienda owes on fiado (including the ones it will never pay). */
 export const fiadoOwed = (state) => (state.channels.tienda?.owed || []).reduce((sum, o) => sum + o.pesos, 0);
@@ -275,11 +281,12 @@ export const fiadoOwed = (state) => (state.channels.tienda?.owed || []).reduce((
 /**
  * A channel collects: takes up to `take` eggs from the basket and pays for
  * them (the tienda only promises to). The supermarket fines missing eggs.
+ * The plant (a surplus buyer) leaves the other channels' pickups in the basket.
  * Returns { count, pesos, fine }.
  */
 export function sellToChannel(state, id) {
     const def = channelDef(id);
-    const count = Math.min(state.eggs, def.take);
+    const count = Math.max(0, Math.min(state.eggs - surplusReserve(state, def), def.take));
     const pesos = count * def.price;
     takeEggs(state, count);
     state.stats.sold += count;

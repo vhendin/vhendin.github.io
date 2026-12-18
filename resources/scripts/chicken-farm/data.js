@@ -147,6 +147,8 @@ export const NEIGHBOUR = {
  * - tienda: pays on fiado, `after` seconds later; with chance `never` it doesn't pay at all.
  * - chiva: drives past on the road and stops at the gate to load.
  * - super: wants exactly `take` eggs; every missing egg costs `penalty` pesos.
+ * - liquido: `surplus` buyer: it only takes what the other active channels'
+ *   next pickups leave in the basket, at the lowest price. `needsChannel`: bought first.
  */
 export const CHANNELS = [
     {
@@ -186,6 +188,19 @@ export const CHANNELS = [
         price: 1_300,
         penalty: 800,
         needsBasket: 2,
+    },
+    {
+        id: 'liquido',
+        name: 'Planta de huevo líquido',
+        short: '🛢️ Planta',
+        desc: 'A tanker truck from the industrial park. They crack, pasteurize and sell your eggs by the litre: up to 1.000 every 3 minutes. Pays the least of anyone, and only takes what your other buyers leave.',
+        cost: 3_000_000,
+        every: 180,
+        take: 1_000,
+        price: 500,
+        surplus: true,
+        needsChannel: 'super',
+        needsBasket: 3,
     },
 ];
 
@@ -358,6 +373,7 @@ export const GOALS = [
     { kind: 'belt', text: 'Install the banda transportadora', reward: 400_000 },
     { kind: 'hens', n: 100, text: 'Get 100 hens', reward: 500_000 },
     { kind: 'basket', n: 3, text: 'Build the Cuarto frío', reward: 300_000 },
+    { kind: 'channel', id: 'liquido', text: 'Sign with the huevo líquido plant', reward: 600_000 },
     { kind: 'coop', n: 4, text: 'Build a Galpón moderno', reward: 1_500_000 },
     { kind: 'hens', n: 200, text: 'Get 200 hens', reward: 2_000_000 },
 ];
@@ -564,6 +580,7 @@ export const TEXT = {
         tienda: 'Don Chepe will take eggs for the tienda. "¿Fiado? Claro, vecino, I pay you next week." Hmm.',
         chiva: 'The chiva will stop at our gate! Eggs to the plaza, between the plantains and somebody\'s goat.',
         super: 'A contract with the supermercado! 300 eggs every 3 minutes, sharp. They have lawyers, parce.',
+        liquido: 'We sell to the huevo líquido plant now. A steel tanker, a hose, and our eggs come out the other end as "producto". Don\'t ask what else goes in.',
     },
     tiendaTook: (n, pesos) => `Don Chepe took ${n} eggs. ${pesos} on fiado.`,
     fiadoPaid: (pesos) => `Don Chepe paid his fiado: ${pesos}. ¡Milagro!`,
@@ -577,6 +594,7 @@ export const TEXT = {
     chivaEmpty: 'The chiva stopped, honked, and left without eggs. The goat on the roof looked disappointed.',
     superSold: (n, pesos) => `The supermercado truck took ${n} eggs: ${pesos}. Very professional. Very cold.`,
     superFined: (missing, pesos) => `The supermercado was ${missing} eggs short. Fine: ${pesos}. "Es el contrato, señor."`,
+    liquidoSold: (n, pesos) => `The tanker sucked up ${n} eggs: ${pesos}. Somewhere, a mayonnaise is born.`,
     superSoon: (have, need) => `The supermercado truck comes in 30 seconds and the basket has ${have}/${need} eggs. ¡Juemadre!`,
     phone: ['📱 ahorita…', '📱 un momentico', '📱 jajaja', '📱 *scrolling*'],
     areaLocked: (area, price) => `${area} is for sale: ${price}. Buy it in the shop.`,

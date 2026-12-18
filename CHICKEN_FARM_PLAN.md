@@ -292,7 +292,7 @@ docs/CHICKEN-FARM.md
 - [x] Pacing in sessions, not sittings (nobody plays an hour in one go): the sim counts active minutes over sessions, the *Sessions* profile (10 min on, 2 h away) replaces the idler, and the tier 3 target is the Recogetrón within ≈ 60–75 active minutes (about six sessions)
 - [x] Idle keeps the farm afloat, it doesn't pay: on a vacation David spends the whole surplus on the trip (`OFFLINE.keep` = 0; was 30% of the earnings), so away breaks even. Before, a 10-min/2-h player finished every goal in ≈ 50 active minutes with ≈ 30 M in cash
 - [x] Hens only age while the farm is played (with ageing away, every session started with an all-old flock: Recogetrón at ≈ 86 active min instead of ≈ 74)
-- [ ] From ~90 min sales are capped again at ≈ 238 eggs/min: every channel is bought, so the late game needs a new buyer (the plan's Rapidito, export) or bigger channel upgrades
+- [x] Planta de huevo líquido: an industrial surplus buyer (3 M, needs the super and the Cuarto frío): 1.000 eggs every 3 min at 500, only what the other channels leave; its own goal (600.000). Lifts the ≈ 238 eggs/min cap: 200 hens at ≈ 171 min in one sitting
 - [ ] Old hens pile up: hens are old after 20 played minutes and can only be retired or cooked all at once, so buying back the flock never pays (the sim's bot never does it; ≈ 89% of the flock is old at the end). Retire in parts, a longer life, or cheaper replacements
 - [ ] Sessions: ≈ 26% of eggs go bad (mostly away, where only helpers pick up at 70%)
 - [x] Slow down early progression (first pass): lay every 12 s, egg 300 COP, cheaper early hens/coops; first coop upgrade ≈ 13 min, Gallinero ≈ 29 min in the pacing sim

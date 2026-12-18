@@ -367,6 +367,8 @@ function startGame() {
         } else if (id === 'super') {
             if (fine) ui.say(TEXT.superFined(formatNumber(S.channelDef('super').take - count), formatPesos(fine)), 'worried', 7000);
             else ui.say(TEXT.superSold(formatNumber(count), formatPesos(pesos)));
+        } else if (id === 'liquido' && count) {
+            ui.say(TEXT.liquidoSold(formatNumber(count), formatPesos(pesos)));
         }
     }
 

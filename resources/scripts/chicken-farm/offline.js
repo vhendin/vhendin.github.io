@@ -233,7 +233,8 @@ function stepChannels(state, report) {
         if (channel.timer <= 0) {
             channel.timer += def.every;
             const sell = () => sellToChannel(state, def.id);
-            report.fines += (def.penalty ? sell() : holdBack(state, sell)).fine;
+            // The plant keeps the other pickups aside on its own; everyone else leaves the contract's eggs.
+            report.fines += (def.penalty || def.surplus ? sell() : holdBack(state, sell)).fine;
         }
     }
 }
