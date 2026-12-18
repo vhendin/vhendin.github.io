@@ -309,6 +309,7 @@ docs/CHICKEN-FARM.md
 - [x] No-feed deadlock: hens forage at 25% speed with no feed, so a broke farm can always recover
 - [x] Hens die of old age: from 30 game min of age, a random chance per step (≈5 min more on average), never the last hen; a body for the flock, no cross; one-time tip 2 min before. The sim reports deaths per run (0 for the scripted player, who renews the flock first)
 - [x] Broke and out of feed: the first time, Doña Fanny at the agropecuaria gives one sack free (a card from David, once per farm); after that David says to sell eggs until a sack is affordable
+- [ ] Export the game state for tuning: a way to copy the save from the game (a button in the menu, or a `?debug` link, that copies it to the clipboard as JSON) so real play can feed the sim and balancing. Besides the save itself it needs what the save doesn't keep yet: time played (active and away), income per minute over time (a small sampled history), and when each goal was reached. Then a sim option to start from a pasted save
 - [x] Pickup countdowns under the sell button (playtest: hard to plan without knowing what's coming): every active channel, soonest first; the super's line goes red with the fine when the basket is short
 
 ### Bugs
