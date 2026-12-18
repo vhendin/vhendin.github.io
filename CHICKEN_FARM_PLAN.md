@@ -285,6 +285,7 @@ docs/CHICKEN-FARM.md
 - [x] La ruleta: a prize wheel from the first threat on, one free spin a day and more bought (3 min of income, doubling per spin that day). 75% good (pesos, hens, a boost, golden eggs, another spin), 25% bad (la DIAN takes 20% of the cash, la vacuna now, gripe aviar kills half the flock at 5%). Sim: one free spin a run, pacing unchanged, all targets met
 - [x] Sound effects (Web Audio): `audio.js`, synthesised, on from the first tap with a 🔊 mute toggle (remembered); every event and purchase has a sound, throttled per effect
 - [x] Music sequencer + cumbia loop, attack music-cut: a 16-bar chiptune cumbia (96 BPM, A minor) on a look-ahead step sequencer in `audio.js`, quieter than the effects, its own 🎵 toggle (remembered); attacks cut it with a record scratch to a tense 2-bar loop, and it resumes at the bar where it stopped
+- [x] ⏸ Pause stops the music too; ▶ picks it up at the bar where it stopped
 - [ ] Achievements
 
 ### Phase 5 — Long game

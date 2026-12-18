@@ -717,6 +717,7 @@ function startGame() {
         // La escopeta's button: up while there's something to shoot; aiming ends when the target is gone.
         const shootable = canShoot(world);
         audio.setMood(underAttack() ? 'tense' : 'calm');
+        audio.hold(paused);
         if (aiming && (!shootable || frozen())) setAiming(false);
         ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused, shoot: !shootable ? 'off' : aiming ? 'aiming' : 'ready', muted: audio.muted, music: audio.musicOn });
         requestAnimationFrame(frame);

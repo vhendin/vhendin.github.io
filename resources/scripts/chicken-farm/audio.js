@@ -75,6 +75,7 @@ export function createAudio() {
     }
     let musicOut = null;
     let musicOn = true;
+    let held = false; // the game is paused: the music waits with it
     try {
         musicOn = localStorage.getItem(MUSIC_KEY) !== '1';
     } catch {
@@ -92,7 +93,7 @@ export function createAudio() {
         out.gain.value = muted ? 0 : VOLUME;
         out.connect(ctx.destination);
         musicOut = ctx.createGain();
-        musicOut.gain.value = musicOn ? MUSIC_VOLUME : 0;
+        musicOut.gain.value = musicOn && !held ? MUSIC_VOLUME : 0;
         musicOut.connect(ctx.destination);
         noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = noiseBuf.getChannelData(0);
@@ -256,7 +257,7 @@ export function createAudio() {
 
     /** Starts the current loop (the cumbia at its bar, or the attack loop from the top), after `delay` seconds. */
     function startMusic(delay = 0.1) {
-        if (timer || !ctx || !musicOn) return;
+        if (timer || !ctx || !musicOn || held) return;
         step = mood === 'calm' ? calmBar * 16 : 0;
         nextAt = ctx.currentTime + delay;
         timer = setInterval(schedule, 25);
@@ -358,10 +359,22 @@ export function createAudio() {
                 // Not remembered.
             }
             if (!ctx) return musicOn;
-            musicOut.gain.setTargetAtTime(musicOn ? MUSIC_VOLUME : 0, ctx.currentTime, 0.02);
+            musicOut.gain.setTargetAtTime(musicOn && !held ? MUSIC_VOLUME : 0, ctx.currentTime, 0.02);
             if (musicOn) startMusic();
             else stopMusic();
             return musicOn;
+        },
+        /**
+         * Pauses the music with the game (call it every frame; only a change
+         * does anything). On resume it picks up at the bar where it stopped.
+         */
+        hold(on) {
+            if (on === held) return;
+            held = on;
+            if (!ctx) return;
+            musicOut.gain.setTargetAtTime(musicOn && !held ? MUSIC_VOLUME : 0, ctx.currentTime, 0.02);
+            if (held) stopMusic();
+            else startMusic();
         },
         /**
          * 'tense' while something attacks the farm, 'calm' otherwise (call it
