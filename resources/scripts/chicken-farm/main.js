@@ -386,12 +386,7 @@ function startGame() {
                 sfx('sparkle');
                 ui.say(TEXT.golden, 'surprised');
             }
-            if (event.type === 'hungry' && !warned.hungry) {
-                warned.hungry = true;
-                sfx('nope');
-                ui.say(TEXT.hungry, 'worried', 7000);
-                ui.highlight('feed');
-            }
+            if (event.type === 'hungry' && !warned.hungry) feedOut();
             if (event.type === 'collected') {
                 scene.float(`+${event.value}`, event.egg.x, event.egg.y - 10, event.egg.gold ? 'gold' : 'small');
             }
@@ -522,6 +517,29 @@ function startGame() {
         else if (vacuna) ui.say(t.vacuna, 'surprised', 8000);
         else if (kill) ui.say(pick(t.killed[kill]), 'happy', 6000);
         else ui.say(pick(t.miss), 'worried', 5000);
+    }
+
+    /**
+     * The feed ran out. Too broke for a sack, the first time, the agropecuaria
+     * sends one free (David explains in a card). Otherwise David warns, and
+     * when a sack is out of reach he says how to earn one.
+     */
+    function feedOut() {
+        if (S.giftFeed(state)) {
+            sfx('moto');
+            scene.float(pick(TEXT.feedDelivered), NEIGHBOUR.gateX, 132, 'small');
+            ui.ask(TEXT.feedGift(formatPesos(S.feedCost(state))), [{ label: TEXT.feedGiftOk, primary: true }], 'surprised');
+            warned.hungry = false;
+            return;
+        }
+        warned.hungry = true;
+        sfx('nope');
+        if (S.feedBroke(state)) {
+            ui.say(TEXT.hungryBroke(formatPesos(S.SACK_COST)), 'worried', 9000);
+        } else {
+            ui.say(TEXT.hungry, 'worried', 7000);
+            ui.highlight('feed');
+        }
     }
 
     /** Closes the open police question, if any. */
@@ -679,7 +697,8 @@ function startGame() {
             reporting = false;
             goalsFrom = Math.max(goalsFrom, performance.now() + 3000); // a goal popup doesn't follow right on top of it
             // The report already says the feed ran out: no separate warning on top of it.
-            if (report.hungry) {
+            if (report.hungry && state.feed <= 0 && S.feedBroke(state)) feedOut();
+            else if (report.hungry) {
                 warned.hungry = true;
                 ui.highlight('feed');
             }

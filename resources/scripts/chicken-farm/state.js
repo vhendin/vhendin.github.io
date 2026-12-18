@@ -17,6 +17,7 @@ export function createState() {
         basketAges: START.eggs ? [{ n: START.eggs, age: 0 }] : [], // the same eggs in batches [{ n, age }], oldest first; `age` in game seconds
         feed: START.feed,
         feedOrder: null, // { on } once the agropecuaria's standing order is bought
+        feedGift: false, // the agropecuaria's one free sack, for a farm out of feed and too broke to buy any, is used
         hens: START.hens,
         henAges: [{ n: START.hens, age: 0 }], // the same hens in batches [{ n, age }], oldest first (hen order): `age` in game seconds
         retired: 0, // hens retired to the pasture, ever
@@ -774,6 +775,21 @@ function buySacks(state, perSack) {
 }
 
 export const buyFeed = (state) => buySacks(state, SHOP.feed.cost) > 0;
+
+/** Not even one sack's worth of pesos. */
+export const SACK_COST = SHOP.feed.cost;
+export const feedBroke = (state) => state.pesos < SACK_COST;
+
+/**
+ * Out of feed and too broke for a sack: the agropecuaria gives one sack, once
+ * per farm, so a new farm that spent everything isn't stuck. Returns true if it did.
+ */
+export function giftFeed(state) {
+    if (state.feedGift || state.feed > 0 || !feedBroke(state)) return false;
+    state.feedGift = true;
+    state.feed += SHOP.feed.amount;
+    return true;
+}
 
 /** Why the conveyor belt can't be bought yet (empty string if it can). */
 export const beltBlock = (state) => (hasArea(state, BELT.needsArea) ? '' : `Needs ${areaDef(BELT.needsArea).name}`);
