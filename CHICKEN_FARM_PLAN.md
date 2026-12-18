@@ -321,7 +321,7 @@ docs/CHICKEN-FARM.md
 
 ### Bugs
 
-- [ ] Refreshing during la vacuna makes the extortionist vanish: the page reloads and he's gone, unpaid. Likely cause: the visit (`world.vacuna`) lives only in the runtime world, not in the save, and `vacunaTimer` was already reset when he came. The same probably goes for the police at the gate and a threat in the yard. Fix: save the visit (or bring him back at the gate on load)
+- [x] Refreshing during la vacuna made the extortionist vanish, unpaid (the visit lived only in the runtime world). Fixed: the save keeps `pending` (`pendingVisits` in world.js): la vacuna, the police and the sister on the road or at the gate walk up again after a reload, a refused vacuna's revenge and police or a sister still to come keep their timers, and a threat at the fence or in the yard comes back to the fence
 
 ---
 

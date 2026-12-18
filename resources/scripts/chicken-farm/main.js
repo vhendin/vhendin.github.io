@@ -20,7 +20,7 @@ import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, shooThreat, syncPets } from './threats.js';
-import { boostAt, collectEgg, createWorld, eggAt, henAt, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
+import { boostAt, collectEgg, createWorld, eggAt, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
 
 const root = document.getElementById('app');
 const sprites = buildSprites();
@@ -774,7 +774,11 @@ function startGame() {
 
     /* ---------- saving ---------- */
 
-    const persist = () => { if (!resetting) S.save(state); };
+    const persist = () => {
+        if (resetting) return;
+        state.pending = pendingVisits(world); // who's at the gate (or in the yard) comes back after a reload
+        S.save(state);
+    };
     setInterval(persist, AUTOSAVE_MS);
     window.addEventListener('pagehide', persist);
 

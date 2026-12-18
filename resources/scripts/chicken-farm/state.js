@@ -44,6 +44,7 @@ export function createState() {
         guard: null, // { pay, asleep } once la torre is bought: `pay` = game seconds to his next wage; `asleep` = unpaid, he sleeps until there's money
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
         vacunaTimer: null, // game seconds until la vacuna comes; null until the cash first reaches VACUNA.minPesos
+        pending: null, // visitors and a threat a reload must bring back: see pendingVisits in world.js
         goal: 0, // index in GOALS of David's current goal
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,

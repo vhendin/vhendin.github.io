@@ -4,7 +4,10 @@
  * gate, the sales channels collecting, and boosts turning up in the yard. Runs on the fixed simulation tick from main.js.
  *
  * Hens and workers are runtime-only (rebuilt from state on load); ground eggs
- * and the neighbour's visit live in state so they survive a reload.
+ * and the neighbour's visit live in state so they survive a reload. Visitors
+ * who want an answer (la vacuna, the police, the sister), what's still coming
+ * after a refusal or a shot, and a threat in the yard are saved as
+ * `state.pending` and come back on load (`pendingVisits`, `restoreVisits`).
  */
 
 import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, THREATS, YARD } from './data.js';
@@ -13,7 +16,7 @@ import { stepGuard } from './guard.js';
 import {
     addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
-import { facesBody, stepThreats, syncPets } from './threats.js';
+import { facesBody, spawn, stepThreats, syncPets } from './threats.js';
 
 export const WORLD_W = AREAS.length * AREA_W;
 
@@ -30,7 +33,40 @@ export function createWorld(state) {
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
+    restoreVisits(world, state.pending);
+    state.pending = null;
     return world;
+}
+
+/**
+ * What a reload must not lose, as plain data for the save: anyone walking up
+ * to the gate or waiting there (they come back from the road), what's still
+ * coming (la vacuna's revenge, the police, the sister), and a threat at the
+ * fence or in the yard (it comes back to the fence). Paid visitors walking
+ * off, the chiva and the wreck are left out. Returns null if there's nothing.
+ */
+export function pendingVisits(world) {
+    const { vacuna, revenge, police, policeLater, family, familyLater, threat } = world;
+    const waiting = (v) => v && (v.phase === 'coming' || v.phase === 'here');
+    const pending = {};
+    if (waiting(vacuna)) pending.vacuna = true;
+    if (revenge) pending.revenge = revenge.timer;
+    if (waiting(police)) pending.police = { timer: 0, captain: police.captain, chiva: police.chiva };
+    else if (policeLater) pending.police = { ...policeLater };
+    if (waiting(family)) pending.family = { timer: 0, names: [...family.names, ...(familyLater?.names || [])] };
+    else if (familyLater) pending.family = { timer: familyLater.timer, names: [...familyLater.names] };
+    if (threat && threat.phase !== 'flee') pending.threat = threat.kind;
+    return Object.keys(pending).length ? pending : null;
+}
+
+/** Puts back what `pendingVisits` saved: visitors set off from the road again, the threat starts over at the fence. */
+function restoreVisits(world, pending) {
+    if (!pending) return;
+    if (pending.vacuna) world.vacuna = { x: -12, phase: 'coming', demand: 0 };
+    if (pending.revenge !== undefined) world.revenge = { timer: pending.revenge };
+    if (pending.police) world.policeLater = { ...pending.police };
+    if (pending.family?.names?.length) world.familyLater = { timer: pending.family.timer, names: [...pending.family.names] };
+    if (pending.threat && world.hens.length) spawn(world, pending.threat); // its threatWarn goes out with the first frame's events
 }
 
 /**

@@ -102,11 +102,11 @@ function stepCorpses(world, dt) {
 /** Which way an eater faces: towards the body, from her spot. */
 export const facesBody = (hen) => EAT_SPOTS[hen.spot].dx > 0;
 
-/** Something comes to the fence: the fox near a hen, the chucha near the eggs. */
-function spawn(world) {
+/** Something comes to the fence: the fox near a hen, the chucha near the eggs (or `kind`, when a reload brings one back). */
+export function spawn(world, kind = null) {
     const { state } = world;
     const eggs = state.groundEggs.length + state.eggs + state.coops.reduce((sum, c) => sum + (c.tray || 0), 0);
-    const kind = eggs > 0 && Math.random() < 0.5 ? 'chucha' : 'fox';
+    kind ||= eggs > 0 && Math.random() < 0.5 ? 'chucha' : 'fox';
     const near = kind === 'fox'
         ? world.hens[Math.floor(Math.random() * world.hens.length)]
         : state.groundEggs[Math.floor(Math.random() * state.groundEggs.length)] || BASKET_SPOT;
