@@ -293,6 +293,7 @@ docs/CHICKEN-FARM.md
 - [x] Don Efraín's bullets never hit vehicles (after playtest: losing the chiva is too big a consequence unless the player did it with la escopeta)
 - [ ] The rest of what's bought shows on the farm too: basket levels, the feed order, the coop add-ons (cama de viruta, Virgen sticker, perches, bombillo, radio), the helpers' perks
 - [ ] Achievements
+- [ ] Title screen / main menu (playtest: the game just drops you in): a stylised pixel-art title "The Egg Finca" over a background of Colombian mountains (the Andes, coffee slopes), Colombian flags, chickens and David. "Continuar" when a save exists (with a line like the farm's day count or the pesos), "Nuevo juego" (asks before wiping a save), and the 🔊/🎵 toggles. The first tap there also unlocks audio, so the music can start with the menu
 
 ### Phase 5 — Long game
 - [ ] Prestige (Bendiciones de la Abuela)
