@@ -475,23 +475,28 @@ export const DEFENCES = [
 
 /** Internal pixel width of one farm area; the world is AREA_W × AREAS.length wide. */
 /**
- * La escopeta: David's old shotgun, bought once under Defensa (`cost`);
- * shells come `shells` to a pack for `packMinutes` of income (as la ruleta
- * counts it, at least `minPack`). It's only out while there is something to
- * shoot: el zorro or la chucha (lurking or in the yard), or a refused vacuna
- * man walking off. One shot per visit, aimed with a tap. The pellets land up
+ * La escopeta: David's old shotgun, bought once under Defensa (`cost`), with
+ * one pack of shells; more come `shells` to a pack for `packMinutes` of
+ * income (as la ruleta counts it, at least `minPack`). It's out whenever it's
+ * owned: aim with a tap, as often as there are shells. The pellets land up
  * to `spread` px off the tap and hit everything within `radius` px: the
- * target, but also hens and the neighbour next to it.
+ * target, but also hens, helpers and the neighbour next to it.
  * - A shot zorro or chucha dies (a body for the hens), and the next threat
  *   waits `peace` × as long.
- * - A refused vacuna man shot before he's off the road: nobody comes back
- *   for the hens.
+ * - A vacuna man shot on the road (coming, or walking off): he never gets
+ *   paid, and nobody comes back for the hens.
  * - A hit hen dies, with a cross by the fence.
  * - A hit neighbour runs off and stays away `scared` game seconds; then the
  *   police come (`police.after` game seconds later) and want `share` of the
  *   cash (at least `min`) as a fine, or `bribe` × that as a mordida. A mordida
  *   comes back as a double fine with chance `comeback` (`back` seconds later).
  *   He waits `wait` real seconds at the gate; silence is the fine.
+ * - A hit nephew (the sobrino or a primo) dies (a body for the hens, and he
+ *   can be hired again). `family.after` game seconds later his mother comes
+ *   to the gate for the funeral: `share` of the cash (at least `min`) per dead
+ *   nephew. Refused, or ignored for `wait` real seconds, she takes `refuse` ×.
+ * - A hit Recogetrón breaks: it stands still until repaired, for `repair` ×
+ *   its price.
  */
 export const ESCOPETA = {
     cost: 300_000,
@@ -503,6 +508,8 @@ export const ESCOPETA = {
     peace: 2,
     scared: 240,
     police: { after: [40, 90], share: 0.1, min: 50_000, bribe: 0.5, comeback: 0.3, back: [120, 240], wait: 20 },
+    family: { after: [8, 15], share: 0.15, min: 30_000, refuse: 1.5, wait: 20 },
+    repair: 0.3,
 };
 
 export const AREA_W = 240;
@@ -693,11 +700,10 @@ export const TEXT = {
     // La escopeta (main.js).
     escopeta: {
         name: 'La escopeta del abuelo',
-        desc: 'My abuelo\'s old shotgun, from the wardrobe. When something comes for the farm, a button shows up: aim and shoot. One shot per visit. Shotguns spread, parce: mind the hens.',
+        desc: 'My abuelo\'s old shotgun, from the wardrobe, with a box of 5 cartuchos. Aim and shoot, any time. Shotguns spread, parce: mind the hens. And the family.',
         shells: (n) => `Cartuchos ×${n}`,
         shellsDesc: (have) => `Shells for la escopeta, a box at a time. ${have ? `${have} in the drawer.` : 'The drawer is empty.'}`,
         bought: 'My abuelo\'s escopeta. It smells of oil and old arguments. I\'ll buy shells.',
-        button: 'Disparar',
         aim: '¡Apunte… y dispare! Tap where to shoot.',
         noShells: 'No shells, parce. A box of cartuchos is in the shop, under Defensa.',
         bang: '¡PUM!',
@@ -709,6 +715,19 @@ export const TEXT = {
         vacuna: 'Down on the road, sunglasses and all. Nobody\'s coming for the hens. Nobody saw anything, parce. Right?',
         hen: (n) => (n === 1 ? '¡No, no, no! I hit a hen. Perdóname, mija.' : `¡Juemadre! ${n} hens caught the pellets. I'll light the candles.`),
         neighbour: (name) => `¡AY! I hit ${name}! Birdshot, in the… she'll live. She ran off screaming. This won't end well.`,
+        nephew: (names) => `¡NO! ${names.join(' and ')}… dead. In the yard. With the hens looking. My sister is going to kill me.`,
+        robot: 'Pellets in the Recogetrón. Sparks, smoke, a sad beep. It\'s not picking anything up until it\'s fixed: in the shop, under Ayudantes.',
+        repaired: 'The cousin welded the holes shut. The Recogetrón beeps again. Mostly happily.',
+        broken: 'Shot. Not working.',
+        repair: 'Arreglar',
+        family: {
+            // The sobrino has no name of his own: to his mother he's "Mijito".
+            here: (names, pesos) => `My sister at the gate, all in black. "¡${names.map((n) => (n === 'El sobrino' ? 'Mijito' : n)).join(' y ')}! My boy${names.length > 1 ? 's' : ''}!" She wants ${pesos} for the funeral, the flowers and the mariachis.`,
+            pay: (pesos) => `Pay the funeral: ${pesos}`,
+            refuse: 'No pago',
+            paid: (pesos) => `${pesos} for the funeral. She took it without looking at me. Christmas is going to be awkward.`,
+            took: (pesos) => `She went straight to the coffee tin and took ${pesos}. "Y la corona, desgraciado." Fair.`,
+        },
         police: {
             here: (pesos) => `A policeman at the gate. "Buenas. A neighbour says she was shot from this finca." The fine: ${pesos}.`,
             captain: (pesos) => `The policeman is back, with his captain. "We heard about the mordida." The fine is now ${pesos}, and nobody's smiling.`,

@@ -8,7 +8,7 @@ import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, F
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    fiadoOwed, freeSpins, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
+    fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -254,22 +254,26 @@ export function createUI(root, state, sprites, actions) {
     // The primos can be hired up to `max` times; the sobrino's perks count for them too.
     const helpers = tabPanel('ayudantes');
     const workerRows = {};
+    // A shot Recogetrón: its row offers the repair instead.
+    const broken = (worker) => worker.id === 'robot' && state.robotBroken && state.workers.includes('robot');
     const helperRows = WORKERS.flatMap((worker) => [
         (workerRows[worker.id] = shopRow(helpers, {
             ...worker,
             meta: () => {
+                if (broken(worker)) return `${TEXT.escopeta.broken} ${TEXT.escopeta.repair}: ${formatPesos(repairCost())}`;
                 const block = workerBlock(state, worker.id);
                 if (block && block !== 'hired') return block;
                 const count = workerCount(state, worker.id);
                 if (!worker.max || !count) return '';
                 return count < worker.max ? `${count}/${worker.max} hired · next: ${worker.names[count]}` : `${count}/${worker.max} hired`;
             },
-            price: () => workerCost(state, worker.id),
+            price: () => (broken(worker) ? repairCost() : workerCost(state, worker.id)),
             blocked: () => {
+                if (broken(worker)) return '';
                 const block = workerBlock(state, worker.id);
                 return block === 'hired' ? '✓ Contratado' : block ? 'Bloqueado' : '';
             },
-            buy: () => actions.hire(worker.id),
+            buy: () => (broken(worker) ? actions.repairRobot() : actions.hire(worker.id)),
         })),
         ...PERKS.filter((perk) => perk.worker === worker.id).map((perk) => shopRow(helpers, {
             ...perk,
@@ -441,15 +445,7 @@ export function createUI(root, state, sprites, actions) {
     ruletaBtn.setAttribute('aria-label', 'La ruleta');
     ruletaBtn.hidden = true;
     ruletaBtn.addEventListener('click', actions.openRuleta);
-    const timeBtns = el('div', 'time-btns');
-    timeBtns.append(ruletaBtn, pauseBtn, speedBtn);
-    // While paused a cover lies over the farm; tap it to play on.
-    const pauseCover = el('button', 'pause-cover');
-    pauseCover.type = 'button';
-    pauseCover.hidden = true;
-    pauseCover.append(el('span', 'pause-title', '⏸ Pausa'), el('span', 'pause-hint', 'Tap to continue'));
-    pauseCover.addEventListener('click', actions.togglePause);
-    // La escopeta: up while there's something to shoot; tap it, then tap the target.
+    // La escopeta, once bought: the gun and how many shells are left. Tap it, then tap where to shoot.
     const shootBtn = el('button', 'shoot-btn');
     shootBtn.type = 'button';
     shootBtn.hidden = true;
@@ -457,10 +453,18 @@ export function createUI(root, state, sprites, actions) {
     gun.width = sprites.shotgun.idle.width;
     gun.height = sprites.shotgun.idle.height;
     gun.getContext('2d').drawImage(sprites.shotgun.idle, 0, 0);
-    const shootText = el('span', 'shoot-text');
+    const shootText = el('span', 'shoot-count');
     shootBtn.append(gun, shootText);
     shootBtn.addEventListener('click', actions.shoot);
-    sceneHost.append(pauseCover, timeBtns, shootBtn);
+    const timeBtns = el('div', 'time-btns');
+    timeBtns.append(shootBtn, ruletaBtn, pauseBtn, speedBtn);
+    // While paused a cover lies over the farm; tap it to play on.
+    const pauseCover = el('button', 'pause-cover');
+    pauseCover.type = 'button';
+    pauseCover.hidden = true;
+    pauseCover.append(el('span', 'pause-title', '⏸ Pausa'), el('span', 'pause-hint', 'Tap to continue'));
+    pauseCover.addEventListener('click', actions.togglePause);
+    sceneHost.append(pauseCover, timeBtns);
 
     let message = null; // { mood, until }
     let baseMood = 'happy';
@@ -537,7 +541,8 @@ export function createUI(root, state, sprites, actions) {
         musicBtn.classList.toggle('off', !music);
         shootBtn.hidden = shoot === 'off' || paused;
         shootBtn.classList.toggle('aiming', shoot === 'aiming');
-        setText(shootText, shoot === 'aiming' ? '¡Apunte!' : `${TEXT.escopeta.button} ×${state.shells}`);
+        setText(shootText, String(state.shells));
+        shootBtn.setAttribute('aria-label', shoot === 'aiming' ? 'Aiming: tap the farm to shoot, or here to put the gun away' : `La escopeta, ${state.shells} shells`);
         ruletaBtn.hidden = !ruletaOpen(state);
         if (!ruletaBtn.hidden) ruletaBtn.classList.toggle('free', freeSpins(state) > 0);
         for (const row of items) row.update();

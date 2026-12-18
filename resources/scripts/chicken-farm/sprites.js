@@ -578,6 +578,8 @@ const vecinaTop = [
 ];
 const vecina = [...vecinaTop, '....pp..pp....', '....pp..pp....', '...kkk..kkk...'];
 const vecinaWalk = [...vecinaTop, '.....pp.pp....', '....pp...pp...', '...kk.....kk..'];
+/** The sister, come for a shot nephew: the neighbour's shape in mourning (black veil, grey dress). */
+const mourning = (rows) => rows.map((row) => row.replaceAll('d', 'k').replaceAll('r', 'A').replaceAll('W', 'a'));
 
 /**
  * El sobrino (12×17): backwards cap, yellow jersey, jeans; `phone` = head down, phone up.
@@ -608,14 +610,14 @@ const boy = (colours) => ({
     frames: { idle: sobrino(colours), walk: sobrino({ ...colours, walk: true }), phone: sobrino({ ...colours, phone: true }) },
 });
 
-/** Recogetrón 3000 (14×16): a rusty box on treads with a warning light. */
-function robot({ walk = false } = {}) {
+/** Recogetrón 3000 (14×16): a rusty box on treads with a warning light; `broken` (shot): light out, eyes crossed. */
+function robot({ walk = false, broken = false } = {}) {
     return [
         '......k.......',
-        '......o.......',
+        broken ? '......k.......' : '......o.......',
         '...uuuuuuuu...',
         '...uUUUUUUu...',
-        '...uUbbUbbu...',
+        broken ? '...uUkAUAku...' : '...uUbbUbbu...',
         '...uUUUUUUu...',
         '...uUkkkkUu...',
         '...uuuuuuuu...',
@@ -880,7 +882,13 @@ export const SPRITES = {
     primoRed: boy({ cap: 'y', shirt: 'r' }),
     primoGreen: boy({ cap: 'B', shirt: 'h' }),
     primoWhite: boy({ cap: 'r', shirt: 'W' }),
-    robot: { outline: true, frames: { idle: robot(), walk: robot({ walk: true }) } },
+    robot: { outline: true, frames: { idle: robot(), walk: robot({ walk: true }), broken: robot({ broken: true }) } },
+    hermana: { outline: true, frames: { idle: mourning(vecina), walk: mourning(vecinaWalk) } },
+    // Shot nephews, lying where they fell.
+    sobrinoDead: { outline: true, frames: { idle: lyingDown(sobrino()) } },
+    primoRedDead: { outline: true, frames: { idle: lyingDown(sobrino({ cap: 'y', shirt: 'r' })) } },
+    primoGreenDead: { outline: true, frames: { idle: lyingDown(sobrino({ cap: 'B', shirt: 'h' })) } },
+    primoWhiteDead: { outline: true, frames: { idle: lyingDown(sobrino({ cap: 'r', shirt: 'W' })) } },
     house: { outline: true, frames: { idle: house } },
     signForSale: { outline: true, frames: { idle: signForSale } },
     signSoon: { outline: true, frames: { idle: signSoon } },

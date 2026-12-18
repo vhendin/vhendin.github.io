@@ -8,7 +8,7 @@
  */
 
 import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, THREATS, YARD } from './data.js';
-import { stepPolice } from './escopeta.js';
+import { stepFamily, stepPolice } from './escopeta.js';
 import {
     addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
@@ -25,7 +25,7 @@ export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
     // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js.
-    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, state, events: [] };
+    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -34,27 +34,32 @@ export function createWorld(state) {
 
 /**
  * Add a worker entity for every hired worker; new ones walk out of the house door.
- * A worker hired more than once (the primos) gets the nth name and sprite.
+ * A worker hired more than once (the primos) gets the first name and sprite not in the yard.
  */
 export function syncWorkers(world) {
     for (const id of new Set(world.state.workers)) {
         const def = workerDef(id);
         const hired = workerCount(world.state, id);
-        for (let n = world.workers.filter((w) => w.id === id).length; n < hired; n++) world.workers.push({
-            id,
-            name: def.names?.[n] ?? def.name,
-            sprite: def.sprites?.[n] ?? def.sprite,
-            x: 40,
-            y: YARD.top + 4,
-            flip: false,
-            mode: 'idle', // idle | walk | pick | phone
-            timer: 0.5,
-            work: def.work ? rand(...def.work) : Infinity, // seconds until the next phone break
-            target: null, // the egg he's walking to
-            tx: 0,
-            ty: 0,
-            anim: Math.random() * 3000,
-        });
+        for (let n = world.workers.filter((w) => w.id === id).length; n < hired; n++) {
+            // The first name not walking about (a shot primo's place goes to the next one hired).
+            const free = def.names ? def.names.findIndex((name) => !world.workers.some((w) => w.name === name)) : -1;
+            const k = free < 0 ? n : free;
+            world.workers.push({
+                id,
+                name: def.names?.[k] ?? def.name,
+                sprite: def.sprites?.[k] ?? def.sprite,
+                x: 40,
+                y: YARD.top + 4,
+                flip: false,
+                mode: 'idle', // idle | walk | pick | phone
+                timer: 0.5,
+                work: def.work ? rand(...def.work) : Infinity, // seconds until the next phone break
+                target: null, // the egg he's walking to
+                tx: 0,
+                ty: 0,
+                anim: Math.random() * 3000,
+            });
+        }
     }
 }
 
@@ -233,6 +238,7 @@ export function stepWorld(world, dt) {
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
     stepPolice(world, dt, dt / state.speed);
+    stepFamily(world, dt, dt / state.speed);
 }
 
 /* ---------- boosts: one turns up in the yard now and then; a tap uses it ---------- */
@@ -281,6 +287,7 @@ function stepWorkers(world, dt, maxX) {
     const { state } = world;
     const work = boostFactor(state, 'work'); // a tinto: they walk and pick up faster
     for (const w of world.workers) {
+        if (w.id === 'robot' && state.robotBroken) continue; // shot: it stands where it was hit
         const def = workerDef(w.id);
         const stats = workerStats(state, w.id);
 

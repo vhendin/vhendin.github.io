@@ -271,6 +271,7 @@ docs/CHICKEN-FARM.md
 - [x] Defences re-priced after playtest (they were bought within minutes and the threats felt harmless): Michi 120k, púas 150k, Firulais 250k, electric fence 2M (≈ 10 min of income at 8 hens for the first pet); the "Buy a defence" goal moved to after 25 hens (40k)
 - [ ] More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)
 - [x] Bodies as hen food: a killed hen's body lies 30 s; once the yard is clear, up to 5 nearby hens flock round and peck at it; it shrinks (whole, ribs, bones) and counts as feed while they eat
+- [x] La escopeta, any time: comes with a box of 5 shells, its button (the gun and the shell count, no blinking) sits beside 🎡 whenever it's owned (shells are the only limit), the vacuna man can be shot on the road coming or going. A shot nephew dies (re-hireable) and his mother comes for funeral money (refused or ignored: 1,5×); a shot robot breaks until repaired (30% of its price). A big blast on every shot: flash, fire burst, pellet holes, smoke, shake, big ¡PUM!
 - [x] La escopeta: bought under Defensa, shells in boxes of 5; a button while a threat or a refused vacuna man is on screen, one aimed shot per visit with spread; it hits everything near the impact. A shot threat dies (next one waits ×2), a shot vacuna man means no revenge, hit hens die, a hit neighbour stays away and sends the police (fine, or a mordida that may come back as a double fine). Shot bodies become hen food. Live only; the sim bot doesn't shoot
 
 ### Phase 4 — Flavour & polish

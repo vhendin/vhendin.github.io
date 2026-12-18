@@ -31,6 +31,7 @@ import {
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
 export function pickRate(state) {
     return state.workers.reduce((sum, id) => {
+        if (id === 'robot' && state.robotBroken) return sum; // shot, waiting for repair
         const def = workerDef(id);
         const stats = workerStats(state, id);
         // Faster walking helps less than it sounds: picking an egg up takes as long as ever.

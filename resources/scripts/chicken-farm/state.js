@@ -39,6 +39,7 @@ export function createState() {
         threatTimer: null, // game seconds until the next threat; null until the flock first reaches THREATS.minHens
         defences: [], // bought defence ids
         escopeta: false, // la escopeta is bought
+        robotBroken: false, // a shot hit the Recogetrón: it stands still until repaired
         shells: 0, // shells for it
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
         vacunaTimer: null, // game seconds until la vacuna comes; null until the cash first reaches VACUNA.minPesos
@@ -679,7 +680,29 @@ export const shellCost = (state) => Math.max(ESCOPETA.minPack, Math.ceil((ruleta
 export function buyEscopeta(state) {
     if (state.escopeta || !spend(state, ESCOPETA.cost)) return false;
     state.escopeta = true;
+    state.shells += ESCOPETA.shells; // it comes with a box
     return true;
+}
+
+/** A shot worker (a nephew) is gone: one fewer of his kind hired. */
+export function loseWorker(state, id) {
+    const i = state.workers.lastIndexOf(id);
+    if (i >= 0) state.workers.splice(i, 1);
+}
+
+/** What fixing the shot Recogetrón costs: a share of its price. */
+export const repairCost = () => Math.ceil((workerDef('robot').cost * ESCOPETA.repair) / 100) * 100;
+
+export function repairRobot(state) {
+    if (!state.robotBroken || !spend(state, repairCost())) return false;
+    state.robotBroken = false;
+    return true;
+}
+
+/** What the sister wants for the funeral of `n` shot nephews; refused (or ignored), she takes `refuse` × that. */
+export function familyDemand(state, n) {
+    const f = ESCOPETA.family;
+    return Math.ceil((Math.max(f.min, state.pesos * f.share) * n) / 1_000) * 1_000;
 }
 
 export function buyShells(state) {

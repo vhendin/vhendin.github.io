@@ -194,6 +194,88 @@ export function createScene(host, sprites, world, { onTap }) {
         overlay.append(node);
     }
 
+    /* ---------- la escopeta's blast ---------- */
+
+    const BLAST_MS = 900;
+    const SHAKE_MS = 260;
+    let blasts = []; // { x, y, at, pellets: [[dx, dy]], puffs: [[dx, vx, size]] }
+    let shakeAt = -Infinity;
+
+    /**
+     * A shot landing at world (x, y): a white flash over the farm, a burst of
+     * fire at the impact, the pellet holes around it, smoke rising, and the
+     * scene shakes (unless the player prefers reduced motion).
+     */
+    function blast(x, y) {
+        const at = performance.now();
+        const pellets = Array.from({ length: 9 }, () => [Math.round((Math.random() - 0.5) * 14), Math.round((Math.random() - 0.5) * 8)]);
+        const puffs = Array.from({ length: 4 }, (_, i) => [(i - 1.5) * 4, (Math.random() - 0.5) * 6, 3 + Math.floor(Math.random() * 3)]);
+        blasts.push({ x, y, at, pellets, puffs });
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) shakeAt = at;
+    }
+
+    /** Burst rays: 8 directions, `len` long from radius `r`, in `color`. */
+    function rays(x, y, r, len, color) {
+        ctx.fillStyle = color;
+        for (let k = 0; k < 8; k++) {
+            const a = (k * Math.PI) / 4;
+            for (let d = r; d < r + len; d++) ctx.fillRect(Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d * 0.7), 2, 2);
+        }
+    }
+
+    /** A pixel blob: a square with its corners cut, `size` across. */
+    function blob(x, y, size, color) {
+        ctx.fillStyle = color;
+        if (size <= 2) return ctx.fillRect(Math.round(x), Math.round(y), size, size);
+        ctx.fillRect(Math.round(x - size / 2) + 1, Math.round(y - size / 2), size - 2, size);
+        ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2) + 1, size, size - 2);
+    }
+
+    /** A shot robot smokes, and now and then sparks. */
+    function drawBrokenRobot(now) {
+        const robot = state.robotBroken && world.workers.find((w) => w.id === 'robot');
+        if (!robot) return;
+        for (let k = 0; k < 3; k++) {
+            const p = ((now / 1400 + k / 3) % 1);
+            ctx.globalAlpha = 0.7 * (1 - p);
+            blob(robot.x + Math.sin(p * 6 + k) * 3, robot.y - 16 - p * 14, 3 + Math.round(p * 3), PALETTE.A);
+        }
+        ctx.globalAlpha = 1;
+        if (Math.floor(now / 90) % 13 === 0) {
+            ctx.fillStyle = PALETTE.o;
+            ctx.fillRect(Math.round(robot.x) + 3, Math.round(robot.y) - 11, 1, 1);
+            ctx.fillRect(Math.round(robot.x) + 5, Math.round(robot.y) - 13, 1, 1);
+        }
+    }
+
+    /** The blasts in world space (inside the camera transform). */
+    function drawBlasts(now) {
+        blasts = blasts.filter((b) => now - b.at < BLAST_MS);
+        for (const b of blasts) {
+            const ms = now - b.at;
+            // Pellet holes and dirt kicked up, for most of it.
+            if (ms < 700) for (const [dx, dy] of b.pellets) blob(b.x + dx, b.y + dy, 2, PALETTE.k);
+            if (ms < 90) {
+                blob(b.x, b.y, 12, PALETTE.W);
+                rays(b.x, b.y, 6, 6, PALETTE.y);
+            } else if (ms < 180) {
+                blob(b.x, b.y, 10, PALETTE.y);
+                blob(b.x, b.y, 5, PALETTE.W);
+                rays(b.x, b.y, 7, 9, PALETTE.Y);
+            } else if (ms < 280) {
+                blob(b.x, b.y, 8, PALETTE.Y);
+                rays(b.x, b.y, 11, 5, PALETTE.r);
+            }
+            // Smoke, rising and thinning out.
+            if (ms > 120) {
+                const p = (ms - 120) / (BLAST_MS - 120);
+                ctx.globalAlpha = 0.85 * (1 - p);
+                for (const [dx, vx, size] of b.puffs) blob(b.x + dx + vx * p * 3, b.y - 2 - p * 18, size + Math.round(p * 4), '#D8D0C0');
+                ctx.globalAlpha = 1;
+            }
+        }
+    }
+
     /* ---------- drawing ---------- */
 
     function draw(time, dt) {
@@ -257,7 +339,8 @@ export function createScene(host, sprites, world, { onTap }) {
         for (const w of world.workers) {
             if (w.x < cam - 16 || w.x > cam + viewW + 16) continue;
             const frames = sprites[w.sprite];
-            const frame = w.mode === 'phone' ? 'phone' : w.mode === 'walk' && Math.floor(time / 160 + w.anim) % 2 ? 'walk' : 'idle';
+            const broken = w.id === 'robot' && state.robotBroken;
+            const frame = broken ? 'broken' : w.mode === 'phone' ? 'phone' : w.mode === 'walk' && Math.floor(time / 160 + w.anim) % 2 ? 'walk' : 'idle';
             things.push([w.y, frames[frame], w.x, w.y, w.flip]);
         }
         const buyer = state.buyer;
@@ -269,6 +352,10 @@ export function createScene(host, sprites, world, { onTap }) {
         if (world.vacuna) {
             const frame = world.vacuna.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
             things.push([ROAD_Y, sprites.vacuna[frame], Math.round(world.vacuna.x), ROAD_Y, world.vacuna.phase === 'leaving']);
+        }
+        if (world.family) {
+            const frame = world.family.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
+            things.push([ROAD_Y, sprites.hermana[frame], Math.round(world.family.x), ROAD_Y, world.family.flip]);
         }
         if (world.police) {
             const frame = world.police.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
@@ -297,7 +384,19 @@ export function createScene(host, sprites, world, { onTap }) {
         }
         things.sort((a, b) => a[0] - b[0]);
         for (const [, img, x, y, flip] of things) drawSprite(ctx, img, x, y, flip);
+        drawBrokenRobot(now);
+        drawBlasts(now);
         ctx.restore();
+        // The blast's flash over the whole farm, and the shake.
+        const since = now - (blasts.at(-1)?.at ?? -Infinity);
+        if (since < 120) {
+            ctx.globalAlpha = 0.55 * (1 - since / 120);
+            ctx.fillStyle = PALETTE.W;
+            ctx.fillRect(0, 0, viewW, SCENE_H);
+            ctx.globalAlpha = 1;
+        }
+        const shaking = now - shakeAt < SHAKE_MS;
+        canvas.style.transform = shaking ? `translate(${Math.round((Math.random() - 0.5) * 6)}px, ${Math.round((Math.random() - 0.5) * 6)}px)` : '';
 
         updateOverlay();
     }
@@ -374,7 +473,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
+    return { draw, rebuild, float, blast, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
 }
 
 /* ---------- static layers ---------- */

@@ -1,23 +1,25 @@
 /*
- * The Egg Finca — la escopeta: one aimed shot per visit at whatever comes for
- * the farm, and the police when a shot goes into the neighbour. No DOM: main.js
- * puts the button up and turns a tap into fire().
+ * The Egg Finca — la escopeta: an aimed shot at anything on the farm, the
+ * police when a shot goes into the neighbour, and the sister when it goes
+ * into a nephew. No DOM: main.js puts the button up and turns a tap into fire().
  *
  * A shot lands up to ESCOPETA.spread px off the tap and hits every body within
  * ESCOPETA.radius px of where it lands (a body is a box over its feet): the
- * threat dies and the next one waits longer, a refused vacuna man stops being
- * a problem, hens die, and the neighbour runs off and sends the police.
+ * threat dies and the next one waits longer, a vacuna man on the road stops
+ * being a problem, hens and nephews die, the robot breaks, and the neighbour
+ * runs off and sends the police.
  */
 
 import { ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
-import { loseHen, payPolice, policeDemand, threatWait } from './state.js';
+import { familyDemand, loseHen, loseWorker, payPolice, policeDemand, threatWait } from './state.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
 // Half-width and height of a body, over its feet.
-const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16] };
-// Where the police stand: next to la vacuna's spot at the gate.
+const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15] };
+// Where the police stand: next to la vacuna's spot at the gate. The sister stands on its other side.
 const POLICE_X = VACUNA.gateX + 12;
+const FAMILY_X = VACUNA.gateX - 12;
 
 /** True if a shot landing at (ix, iy) hits a body with its feet at (x, y). */
 function hits(ix, iy, x, y, [halfW, h]) {
@@ -26,44 +28,35 @@ function hits(ix, iy, x, y, [halfW, h]) {
     return Math.hypot(dx, dy) <= ESCOPETA.radius;
 }
 
-/** What can be shot at right now, not shot at yet this visit: the threat, a refused vacuna man walking off. */
-export function shotTargets(world) {
-    const list = [];
-    const t = world.threat;
-    if (t && t.phase !== 'flee' && !t.shot) list.push(t);
-    const v = world.vacuna;
-    if (v && v.phase === 'leaving' && v.refused && !v.shot) list.push(v);
-    return list;
-}
-
-/** The shotgun button is up: the gun is bought and there's something to shoot. */
-export const canShoot = (world) => world.state.escopeta && shotTargets(world).length > 0;
+/** The shotgun button is up: whenever the gun is bought. */
+export const canShoot = (world) => world.state.escopeta;
 
 /**
- * Fire at (x, y) in world px (the caller checks there are shells). Uses a shell,
- * spends this visit's shot, and does what the pellets hit. Returns
- * { x, y, kill (the threat's kind, or null), vacuna, hens, neighbour (her name, or null) }.
+ * Fire at (x, y) in world px (the caller checks there are shells). Uses a
+ * shell and does what the pellets hit. Returns { x, y, kill (the threat's
+ * kind, or null), vacuna, hens, neighbour (her name, or null), nephews (their
+ * names), robot }.
  */
 export function fire(world, x, y) {
     const { state } = world;
     state.shells -= 1;
     state.stats.shots += 1;
-    for (const target of shotTargets(world)) target.shot = true;
     const angle = Math.random() * Math.PI * 2;
     const off = Math.sqrt(Math.random()) * ESCOPETA.spread;
     const ix = x + Math.cos(angle) * off;
     const iy = y + Math.sin(angle) * off;
-    const result = { x: ix, y: iy, kill: null, vacuna: false, hens: 0, neighbour: null };
+    const result = { x: ix, y: iy, kill: null, vacuna: false, hens: 0, neighbour: null, nephews: [], robot: false };
 
     const t = world.threat;
-    if (t && t.phase !== 'flee' && hits(ix, iy, t.x, t.y, BOX[t.kind])) {
+    if (t && hits(ix, iy, t.x, t.y, BOX[t.kind])) {
         world.corpses.push({ x: t.x, y: t.y, flip: t.flip, time: THREATS.corpse, kind: t.kind });
         world.threat = null;
         state.threatTimer = threatWait(state) * ESCOPETA.peace;
         result.kill = t.kind;
     }
     const v = world.vacuna;
-    if (v && v.phase === 'leaving' && v.refused && hits(ix, iy, v.x, ROAD_Y, BOX.person)) {
+    // Not while he's at the gate (David is busy answering him then).
+    if (v && v.phase !== 'here' && hits(ix, iy, v.x, ROAD_Y, BOX.person)) {
         world.corpses.push({ x: v.x, y: ROAD_Y, flip: true, time: THREATS.corpse, kind: 'vacuna' });
         world.vacuna = null;
         world.revenge = null; // nobody left to send anyone back
@@ -85,8 +78,74 @@ export function fire(world, x, y) {
         result.neighbour = buyer.name;
         if (!world.police && !world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
     }
+    // Helpers: a nephew dies (and his mother will come), the robot breaks.
+    for (let i = world.workers.length - 1; i >= 0; i--) {
+        const w = world.workers[i];
+        const robot = w.id === 'robot';
+        if ((robot && state.robotBroken) || !hits(ix, iy, w.x, w.y, BOX[robot ? 'robot' : 'person'])) continue;
+        if (robot) {
+            state.robotBroken = true;
+            w.mode = 'idle';
+            w.target = null;
+            result.robot = true;
+            continue;
+        }
+        world.workers.splice(i, 1);
+        loseWorker(state, w.id);
+        world.corpses.push({ x: w.x, y: w.y, flip: w.flip, time: THREATS.corpse, kind: w.sprite });
+        result.nephews.push(w.name);
+    }
+    if (result.nephews.length) {
+        if (world.family?.phase === 'coming') world.family.names.push(...result.nephews);
+        else if (world.familyLater) world.familyLater.names.push(...result.nephews);
+        else world.familyLater = { timer: rand(...ESCOPETA.family.after), names: [...result.nephews] };
+    }
     world.events.push({ type: 'shot', ...result });
     return result;
+}
+
+/**
+ * The sister, after a shot nephew: she walks up to the gate, wants money for
+ * the funeral (main.js asks), and after ESCOPETA.family.wait real seconds
+ * without an answer takes more herself. `dt` is game seconds, `real` real seconds.
+ */
+export function stepFamily(world, dt, real) {
+    const later = world.familyLater;
+    if (later && !world.family && (later.timer -= dt) <= 0) {
+        world.familyLater = null;
+        world.family = { x: -12, phase: 'coming', names: later.names, flip: false };
+    }
+    const f = world.family;
+    if (!f) return;
+    const step = VACUNA.walkSpeed * dt;
+    if (f.phase === 'coming') {
+        f.x += step;
+        if (f.x < FAMILY_X) return;
+        f.x = FAMILY_X;
+        f.phase = 'here';
+        f.demand = familyDemand(world.state, f.names.length);
+        f.wait = f.waitFull = ESCOPETA.family.wait;
+        world.events.push({ type: 'familyHere', names: f.names, demand: f.demand });
+    } else if (f.phase === 'here') {
+        if ((f.wait -= real) > 0) return;
+        const took = answerFamily(world, false);
+        if (took !== null) world.events.push({ type: 'familyTook', pesos: took });
+    } else {
+        f.flip = true;
+        f.x -= step;
+        if (f.x <= -12) world.family = null;
+    }
+}
+
+/** Pay the funeral (true) or not (false: she takes `refuse` × as much). Returns the pesos gone, or null if she isn't waiting. */
+export function answerFamily(world, pay) {
+    const f = world.family;
+    if (f?.phase !== 'here') return null;
+    f.phase = 'leaving';
+    const { state } = world;
+    const paid = Math.min(state.pesos, pay ? f.demand : Math.round((f.demand * ESCOPETA.family.refuse) / 1_000) * 1_000);
+    state.pesos -= paid;
+    return paid;
 }
 
 /**

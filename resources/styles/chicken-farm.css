@@ -254,6 +254,25 @@ a {
 .floater.gold { color: var(--yellow); font-size: 1.5rem; }
 .floater.small { font-size: 0.85rem; }
 
+/* La escopeta's ¡PUM!: big, yellow on red, popping out of the blast. */
+.floater.bang {
+    font-size: 2.2rem;
+    color: var(--yellow);
+    text-shadow: 3px 0 #C8323A, -3px 0 #C8323A, 0 3px #C8323A, 0 -3px #C8323A, 4px 4px var(--roast);
+    animation: bang-pop 1.1s ease-out forwards;
+}
+
+@keyframes bang-pop {
+    0% { transform: translate(-50%, -100%) scale(0.4) rotate(-8deg); }
+    15% { transform: translate(-50%, -100%) scale(1.25) rotate(-4deg); }
+    30% { transform: translate(-50%, -100%) scale(1) rotate(-6deg); opacity: 1; }
+    100% { transform: translate(-50%, -100%) translateY(-24px) scale(1) rotate(-6deg); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .floater.bang { animation: float-up 1.1s ease-out forwards; }
+}
+
 @keyframes float-up {
     to { transform: translate(-50%, -100%) translateY(-28px); opacity: 0; }
 }
@@ -950,25 +969,19 @@ a {
 }
 
 /* La escopeta: a big red button above ⏸/⏩ while there's something to shoot (on the right: la vacuna walks off to the left). */
+/* La escopeta, beside la ruleta: the gun and its shells left; red while aiming. */
 .shoot-btn {
-    position: absolute;
-    right: 6px;
-    bottom: 48px;
-    z-index: 3;
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 5px 10px;
+    gap: 4px;
+    padding: 4px 6px;
     font-family: var(--font-pixel);
-    font-size: 1rem;
-    color: var(--cream);
-    background: var(--red);
+    font-size: 0.8rem;
+    color: var(--roast);
+    background: rgba(243, 236, 221, 0.9);
     border: var(--border);
     box-shadow: 3px 3px 0 var(--roast);
     cursor: pointer;
-    animation: tip-blink 0.6s steps(2) infinite;
-    outline: 3px dashed transparent;
-    outline-offset: 2px;
 }
 
 .shoot-btn[hidden] {
@@ -976,13 +989,13 @@ a {
 }
 
 .shoot-btn.aiming {
-    background: var(--roast);
-    outline-color: var(--red);
+    color: var(--cream);
+    background: var(--red);
 }
 
 .shoot-gun {
-    width: 48px;
-    height: 18px;
+    width: 36px;
+    height: 12px;
     image-rendering: pixelated;
 }
 

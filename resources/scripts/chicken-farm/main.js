@@ -17,7 +17,7 @@ import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
 import { collectGoal, stepGoals } from './goals.js';
-import { answerPolice, canShoot, fire } from './escopeta.js';
+import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, shooThreat, syncPets } from './threats.js';
 import { boostAt, collectEgg, createWorld, eggAt, henAt, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
@@ -96,6 +96,10 @@ function startGame() {
             syncWorkers(world);
             const text = TEXT.hired[id];
             ui.say(typeof text === 'function' ? text(world.workers.at(-1).name) : text, 'surprised', 6000);
+        },
+        repairRobot() {
+            if (!S.repairRobot(state)) return;
+            ui.say(TEXT.escopeta.repaired, 'happy', 6000);
         },
         buyPerk(id) {
             if (S.buyPerk(state, id)) ui.say(TEXT.perk[id]);
@@ -414,6 +418,14 @@ function startGame() {
                 sfx('whistle');
                 askPolice(event);
             }
+            if (event.type === 'familyHere') {
+                sfx('sad');
+                askFamily(event);
+            }
+            if (event.type === 'familyTook') {
+                closeFamily?.();
+                ui.say(TEXT.escopeta.family.took(formatPesos(event.pesos)), 'worried', 7000);
+            }
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -507,15 +519,21 @@ function startGame() {
     }
 
     /** La escopeta went off: a bang where it landed, feathers, and David on what it hit (the worst first). */
-    function onShot({ x, y, kill, vacuna, hens, neighbour }) {
+    function onShot({ x, y, kill, vacuna, hens, neighbour, nephews, robot }) {
         const t = TEXT.escopeta;
-        scene.float(t.bang, x, y - 6, '');
+        scene.blast(x, y);
+        scene.float(t.bang, x, y - 10, 'bang');
         sfx('bang');
-        if (neighbour) setTimeout(() => sfx('yelp'), 150);
+        if (neighbour || nephews.length) setTimeout(() => sfx('yelp'), 150);
+        else if (robot) setTimeout(() => sfx('zap'), 120);
         else if (hens) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
-        if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
+        if (nephews.length) {
+            setTimeout(() => sfx('sad'), 700);
+            ui.say(t.nephew(nephews), 'sad', 9000);
+        } else if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
         else if (hens) ui.say(t.hen(hens), 'sad', 8000);
+        else if (robot) ui.say(t.robot, 'worried', 8000);
         else if (vacuna) ui.say(t.vacuna, 'surprised', 8000);
         else if (kill) ui.say(pick(t.killed[kill]), 'happy', 6000);
         else ui.say(pick(t.miss), 'worried', 5000);
@@ -556,12 +574,31 @@ function startGame() {
 
     /**
      * Something is after the farm: a threat at the fence or in the yard (not
-     * running off), la vacuna or the police on their way or at the gate, or a
-     * refused vacuna man walking off. The music goes tense.
+     * running off), la vacuna, the police or the sister on their way or at the
+     * gate, or a refused vacuna man walking off. The music goes tense.
      */
     function underAttack() {
-        const { threat: t, vacuna: v, police: p } = world;
-        return (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving');
+        const { threat: t, vacuna: v, police: p, family: f } = world;
+        return (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving') || (f && f.phase !== 'leaving');
+    }
+
+    /** Closes the open funeral question, if any. */
+    let closeFamily = null;
+
+    /** The sister at the gate after a shot nephew: pay the funeral, or she takes more. The bar is her patience. */
+    function askFamily({ names, demand }) {
+        const t = TEXT.escopeta.family;
+        const pesos = formatPesos(demand);
+        closeFamily = ui.ask(t.here(names, pesos), [
+            { label: t.pay(pesos), primary: true, run: () => {
+                const paid = answerFamily(world, true);
+                if (paid !== null) ui.say(t.paid(formatPesos(paid)), 'sad', 7000);
+            } },
+            { label: t.refuse, run: () => {
+                const took = answerFamily(world, false);
+                if (took !== null) ui.say(t.took(formatPesos(took)), 'worried', 7000);
+            } },
+        ], 'sad', () => (world.family?.phase === 'here' ? world.family.wait / world.family.waitFull : 0));
     }
 
     /** Closes the open police question, if any. */
