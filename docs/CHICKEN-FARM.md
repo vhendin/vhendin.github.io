@@ -111,6 +111,10 @@ npx http-serve -p 3002 -c-1
 | `resources/scripts/chicken-farm/sprites.js` | Palette and all sprites written as code; outline + pre-render to canvases |
 | `resources/scripts/chicken-farm/render.js` | Canvas helpers (`makeCanvas`, `drawSprite`, `frameAt`), animation loops, gallery + preview scene |
 
+## Home-screen icon
+
+`resources/images/egg-finca-icon.png` is David's face, used as the page's `apple-touch-icon` (an iPhone home screen) and favicon. It's rendered from his sprite data, so after changing David in `sprites.js` run `node tools/egg-finca-icon.mjs` to redraw it: 180×180, his head and shoulders at 6× over the andean sky (iOS fills transparency with black). iOS keeps the icon it got when the page was added; to pick up a new one, remove the home-screen bookmark and add it again.
+
 ## Tuning with the sim
 
 `tools/egg-finca-sim.mjs` plays the game headless in Node (no browser, no server): it imports the real `data.js`, `state.js`, `world.js`, `threats.js`, `goals.js`, `offline.js` and `ruleta.js` and runs them in the game's own 50 ms steps, so a balance change shows up exactly as the game would play it. 40 two-hour runs take a few seconds (one worker thread per run).
