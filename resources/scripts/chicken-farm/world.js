@@ -7,10 +7,10 @@
  * and the neighbour's visit live in state so they survive a reload.
  */
 
-import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, YARD } from './data.js';
+import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, THREATS, YARD } from './data.js';
 import { stepPolice } from './escopeta.js';
 import {
-    addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 import { facesBody, stepThreats, syncPets } from './threats.js';
 
@@ -101,8 +101,29 @@ function walkTo(hen, x, y, mode = 'walk') {
 }
 
 /**
+ * Very old hens die: each hen past HEN.dieAfter has a dt / HEN.dieMean chance
+ * per step, so hens of the same age go one by one over minutes. Never the
+ * last hen, and not one inside a coop (her turn comes when she's out). She
+ * leaves a body for the flock to peck at, but no cross. Pushes 'henDied'.
+ */
+function dieOfOldAge(world, dt) {
+    const { state } = world;
+    // The dying hens are the first in hen order; from the back, so removing one doesn't shift the rest.
+    for (let i = dyingHens(state) - 1; i >= 0; i--) {
+        if (state.hens <= 1) return;
+        if (Math.random() >= dt / HEN.dieMean) continue;
+        const hen = world.hens[i];
+        if (!hen || hen.mode === 'inside') continue;
+        world.hens.splice(i, 1);
+        henDied(state, i);
+        world.corpses.push({ x: hen.x, y: hen.y, flip: hen.flip, time: THREATS.corpse });
+        world.events.push({ type: 'henDied', x: hen.x, y: hen.y });
+    }
+}
+
+/**
  * Advance every hen by dt seconds. Pushes 'egg', 'golden', 'hungry',
- * and 'yardFull' events.
+ * 'henDied' and 'yardFull' events.
  * Every hen eats all the time; only hens with a seat in a coop lay. Hens
  * without one wander until a seat opens (housing() fills seats in hen order).
  * Hens age as they go; old ones (the first in hen order) lay slower.
@@ -115,6 +136,7 @@ export function stepWorld(world, dt) {
     let full = false;
     const home = homes(state);
     ageFlock(state, dt);
+    dieOfOldAge(world, dt);
     const old = oldHens(state);
     const lay = boostFactor(state, 'lay');
 

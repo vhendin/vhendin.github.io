@@ -65,6 +65,9 @@ export const HEN = {
     pause: [1.5, 4], // seconds pecking at each spot before she walks on
     oldAfter: 1_200, // game seconds a hen lays at full speed; then she's old
     oldRate: 0.3, // an old hen's laying clock (with the walk and the sit, about 40% of the eggs); she eats as much as ever
+    dieAfter: 1_800, // game seconds of age from which a hen can die of old age (never the last hen)
+    dieMean: 300, // then she lives this long more on average (a dt / dieMean chance per step), so a batch dies over minutes
+    dieWarn: 120, // David's one-time tip comes this long before the oldest hen reaches dieAfter
 };
 
 /**
@@ -75,7 +78,7 @@ export const HEN = {
  */
 export const OLD_HENS = {
     name: 'Gallinas viejas',
-    desc: 'After 20 minutes a hen lays less than half as much, and still eats and keeps her seat. Retire her to the pasture (every retired hen: +0,5% laying for the flock, up to +15%) or make sancocho.',
+    desc: 'After 20 minutes a hen lays less than half as much, and still eats and keeps her seat. After 30 she can drop dead any minute, worth nothing. Retire her to the pasture (every retired hen: +0,5% laying for the flock, up to +15%) or make sancocho.',
     bonus: 0.005,
     maxBonus: 0.15,
     sancocho: 0.35,
@@ -585,6 +588,7 @@ export const TEXT = {
         rollout: 'A Gallinero de teja can get Nidos de rodillo: the eggs roll into a tray instead of the mud, and one tap on the coop empties it. Tap the coop to see.',
         belt: 'Parce, a conveyor belt is for sale: the Banda transportadora carries the roll-out trays to the basket by itself. Under Ayudantes.',
         feedOrder: 'Buying feed by hand all day? The agropecuaria delivers when we run low. "Pedido de la agropecuaria", in the shop.',
+        oldAge: 'The oldest hens are ancient now, parce. Hens don\'t live forever: in a couple of minutes they start dropping dead in the yard, worth nothing. Retire them, make sancocho, or let la incubadora replace them.',
         oldHens: 'Some hens are getting old, parce: they lay less than half, but eat just as much and keep their seat. Look under "Gallinas viejas" in the shop: the pasture or the pot.',
         basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket: eggs keep longer in it.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
@@ -745,6 +749,13 @@ export const TEXT = {
     hungryBroke: (pesos) => `¡Juemadre! The concentrado ran out, and we can't even pay for a sack. The hens scratch for bugs and lay slowly: pick up every egg and sell it until we have ${pesos} for a bulto.`,
     feedGift: (pesos) => `The concentrado ran out and the cash box is empty, so I called Doña Fanny at the agropecuaria. "Ay, mijo, those poor hens. Here, one bulto. Pay me never." One sack, free. She won't do it twice, so keep ${pesos} aside for the next one.`,
     feedGiftOk: '¡Dios se lo pague, doña!',
+    oldAge: [
+        'One of the old girls just keeled over. Old age, parce. Nothing left for the sancocho now.',
+        'Another old hen dropped dead in the yard. The others are already pecking at her. Así es el campo.',
+        'Se nos fue una viejita. We should have retired her while she was still worth something.',
+        'An old hen lay down and didn\'t get up. The flock didn\'t even wait for the body to cool.',
+    ],
+    oldAgeFloat: ['q.e.p.d.', 'RIP', '✝'],
     spoiled: 'An egg went bad in the sun, parce. Eggs on the ground last a minute, and when time runs faster they go bad faster. Pick them up!',
     speedUp: '¡Hágale, más rápido! Hens lay faster, buyers come faster… and eggs on the ground go bad faster too.',
     yardFull: 'The yard is full of eggs, parce. Pick them up before something else does.',

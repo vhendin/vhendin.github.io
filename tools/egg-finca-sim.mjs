@@ -597,6 +597,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         boostsSeen: m.boostsSeen,
         boostsUsed: m.boostsUsed,
         spins: m.spins,
+        died: state.stats.died,
         gripe: m.gripe,
         ruletaShare: s.earned ? m.ruletaPesos / s.earned : 0,
         brokenShare: state.stats.broken / Math.max(1, state.stats.sold + state.stats.broken),
@@ -680,6 +681,7 @@ function report(profileId, runs, opts, GOALS) {
     const avg = (key) => runs.reduce((sum, r) => sum + r[key], 0) / n;
     line('Eggs broken on aguardiente / handed over', 'brokenShare');
     out.push(`  ${'Boosts per run'.padEnd(36)} ${avg('boostsSeen').toFixed(1)} ${DIM(`(used ${avg('boostsUsed').toFixed(1)})`)}`);
+    out.push(`  ${'Hens dead of old age per run'.padEnd(36)} ${avg('died').toFixed(1)}`);
     out.push(`  ${'Ruleta spins per run'.padEnd(36)} ${avg('spins').toFixed(1)} ${DIM(`(net pesos ${fmtPct(avg('ruletaShare'))} of income; gripe killed ${avg('gripe').toFixed(1)} hens a run)`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 

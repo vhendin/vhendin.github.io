@@ -390,6 +390,7 @@ function startGame() {
             if (event.type === 'collected') {
                 scene.float(`+${event.value}`, event.egg.x, event.egg.y - 10, event.egg.gold ? 'gold' : 'small');
             }
+            if (event.type === 'henDied') henDied(event);
             if (event.type === 'phone') scene.float(pick(TEXT.phone), event.worker.x, event.worker.y - 22, 'small');
             if (event.type === 'buyerHere') scene.float(pick(TEXT.buyerHere), NEIGHBOUR.gateX, 138, 'small');
             if (event.type === 'buyerLeft') ui.say(TEXT.buyerLeft(event.name), 'worried', 5000);
@@ -540,6 +541,16 @@ function startGame() {
             ui.say(TEXT.hungry, 'worried', 7000);
             ui.highlight('feed');
         }
+    }
+
+    /** An old hen died: a sad sting and a floater; David says so, at most every 30 s (they tend to go in a row). */
+    let mournedAt = -Infinity;
+    function henDied({ x, y }) {
+        sfx('sad');
+        scene.float(pick(TEXT.oldAgeFloat), x, y - 10, 'small');
+        if (performance.now() - mournedAt < 30_000) return;
+        mournedAt = performance.now();
+        ui.say(pick(TEXT.oldAge), 'sad', 7000);
     }
 
     /** Closes the open police question, if any. */

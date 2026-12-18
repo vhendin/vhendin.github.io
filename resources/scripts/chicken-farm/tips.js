@@ -6,7 +6,7 @@
  */
 
 import { BELT, FEED_ORDER, INCUBATOR, TEXT } from './data.js';
-import { addonCost, addonDef, channelDef, freeSpins, hasArea, hasRollout, henCost, nextArea, oldHens, ruletaOpen, totalCapacity, upgradeBlock, upgradeCost, workerCost, workerDef } from './state.js';
+import { addonCost, addonDef, channelDef, freeSpins, hasArea, hasRollout, henCost, nearDeath, nextArea, oldHens, ruletaOpen, totalCapacity, upgradeBlock, upgradeCost, workerCost, workerDef } from './state.js';
 
 const GAP = 8; // seconds of quiet between two tips
 const SPEED_AFTER = 180; // seconds of play before the speed button is suggested
@@ -21,6 +21,7 @@ const RULES = [
     { id: 'tapEgg', when: (s) => s.groundEggs.length > 0 && s.stats.collected === 0 },
     { id: 'homeless', when: (s) => s.hens > totalCapacity(s), target: 'coop', mood: 'worried' },
     { id: 'oldHens', when: (s) => oldHens(s) > 0 && s.hens > 1, target: 'oldHens' },
+    { id: 'oldAge', when: (s) => nearDeath(s) && oldHens(s) > 0, target: 'oldHens', mood: 'worried' },
     { id: 'incubator', when: (s) => oldHens(s) > 0 && !s.incubator && s.pesos >= INCUBATOR.levels[0].cost, target: 'incubator' },
     { id: 'basketRot', when: (s) => s.stats.rotted > 0, target: 'basket', mood: 'worried' },
     { id: 'feedLow', when: (s) => s.feed > 0 && s.feed < 15, target: 'feed', mood: 'worried' },

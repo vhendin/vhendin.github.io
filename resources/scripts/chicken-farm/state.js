@@ -46,7 +46,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0 },
     };
 }
 
@@ -431,6 +431,18 @@ export function ageFlock(state, dt) {
 /** How many hens are old (past HEN.oldAfter). */
 export const oldHens = (state) => state.henAges.reduce((sum, b) => sum + (b.age >= HEN.oldAfter ? b.n : 0), 0);
 
+/** How many hens are old enough to die of old age (past HEN.dieAfter): the first ones in hen order. */
+export const dyingHens = (state) => state.henAges.reduce((sum, b) => sum + (b.age >= HEN.dieAfter ? b.n : 0), 0);
+
+/** The oldest hen is close to the age hens start dying at (and isn't the only hen, who never dies). */
+export const nearDeath = (state) => state.hens > 1 && (state.henAges[0]?.age ?? 0) >= HEN.dieAfter - HEN.dieWarn;
+
+/** Hen i (in hen order) dies of old age: no cross, no fox to blame. */
+export function henDied(state, i) {
+    removeHen(state, i);
+    state.stats.died += 1;
+}
+
 /** Old hens that can leave: all of them, but David keeps at least one hen. */
 export const leavingHens = (state) => Math.min(oldHens(state), state.hens - 1);
 
@@ -691,8 +703,8 @@ export function payPolice(state, pesos) {
     return paid;
 }
 
-/** Hen i (in hen order) is killed: she leaves the flock, and gets a cross by the fence at `x` (unless `cross` is false). */
-export function loseHen(state, i, x, cross = true) {
+/** Hen i (in hen order) leaves the flock. */
+function removeHen(state, i) {
     let k = i;
     for (let b = 0; b < state.henAges.length; b++) {
         const batch = state.henAges[b];
@@ -704,6 +716,11 @@ export function loseHen(state, i, x, cross = true) {
         k -= batch.n;
     }
     state.hens -= 1;
+}
+
+/** Hen i (in hen order) is killed: she leaves the flock, and gets a cross by the fence at `x` (unless `cross` is false). */
+export function loseHen(state, i, x, cross = true) {
+    removeHen(state, i);
     state.stats.killed += 1;
     if (cross) state.memorials.push({ x: Math.round(x), age: 0 });
 }
