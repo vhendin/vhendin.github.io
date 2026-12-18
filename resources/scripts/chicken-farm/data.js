@@ -12,14 +12,17 @@ export const AUTOSAVE_MS = 10_000;
  * Offline progress: time away (closed tab or a tab in the background) is
  * caught up when you come back, up to `maxHours`. An absence longer than
  * `reportAfter` seconds is David's vacation: without him the helpers pick up
- * only `work` × the eggs they would, he spends `vacation` × what the farm earned on the
- * trip, and he tells you about it when he's back. Shorter absences run as live.
+ * only `work` × the eggs they would, and he spends what the farm made beyond
+ * its costs on the trip (all but `keep` of it), so a vacation about breaks
+ * even: idle keeps the farm afloat, it doesn't make it rich. A farm whose
+ * costs (feed, fines, la vacuna) beat its sales still loses pesos. He tells
+ * you about it when he's back. Shorter absences run as live.
  */
 export const OFFLINE = {
     maxHours: 2,
     reportAfter: 600,
     work: 0.7,
-    vacation: 0.3,
+    keep: 0, // share of a vacation's surplus left in the cash
     trips: [
         'Melgar, the whole family in one car',
         'Cartagena, and all I got was a sunburn',

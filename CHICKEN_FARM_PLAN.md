@@ -155,7 +155,7 @@ Prestige idea: **"Vender la finca y empezar de nuevo"**. You keep **Bendiciones 
 - **Simulation helper**: `tools/egg-finca-sim.mjs` plays the real game code headless with a scripted player over many seeds and checks the targets below (see the docs, *Tuning with the sim*). An in-game `?debug` time-skip panel is left for later, if ever needed.
 - **Threat budget**: an expected loss of ≤15% of income if unprotected, ~2% if protected. Countermeasures should pay for themselves within ~3–5 threat events.
 - **Slaughter value**: 30–40% of current hen price, so it's an emergency lever and never a profit loop.
-- **Offline progress**: capped at 2 h (upgradable later), at about half the live rate (David's vacation). Threats happen offline too, mildly (the fox takes at most 3 hens per absence), so coming back isn't always good news.
+- **Offline progress**: capped at 2 h (upgradable later). It keeps the farm afloat, no more: David spends the surplus on his vacation, so the cash comes back about where it was. Only being there makes the farm grow. Threats happen offline too, mildly (the fox takes at most 3 hens per absence), so coming back isn't always good news.
 - **Big numbers**: format as *mil, millones, mil millones, billones* (Spanish long scale — another small joke for English speakers).
 
 ---
@@ -264,7 +264,7 @@ docs/CHICKEN-FARM.md
 - [x] La Vacuna (extortion): from 50.000 in cash, every 5–8 min, wants 15% of the cash; a dialog: pay or refuse; refused → 10% of the flock disappears (1–8, never the last). Offline the family pays, once per absence. Choices use a new `ui.ask` dialog
 - [x] La Vacuna waits 15 s for an answer (30 s the first time; a draining bar), then takes silence as a refusal
 - [ ] La Vacuna's countermeasures: celador, cameras, palanca with the mayor
-- [ ] Leakier automation (on the back burner, from the playtest): automation keeps the farm alive but being there and deciding pays noticeably more
+- [x] Leakier automation (from the playtest): automation keeps the farm alive but being there and deciding pays noticeably more → done with the break-even vacation (Phase 2, balancing)
 - [ ] Disease (with the gallinazo omen), sicarios, apagón, and the rest of the threat table
 - [x] First countermeasures + memorials: shop section *Defensa* (from the first threat): Cerca de púas (40% of foxes), Cerca eléctrica (75%, needs púas), Firulais (60% of foxes, runs at it), Michi (60% of chuchas); a pet and a fence stack. Killed hens: body in blood for 6 s, a cross with a candle by the fence for 10 min, David sad (sad messages aren't cut short). First loss without defences: David's advice + highlight
 - [x] Defences re-priced after playtest (they were bought within minutes and the threats felt harmless): Michi 120k, púas 150k, Firulais 250k, electric fence 2M (≈ 10 min of income at 8 hens for the first pet); the "Buy a defence" goal moved to after 25 hens (40k)
@@ -289,8 +289,12 @@ docs/CHICKEN-FARM.md
 - [ ] Seasonal events
 - [x] Pacing simulator (`tools/egg-finca-sim.mjs`): real game modules headless, a goal-following bot, Attentive and Check-in idler profiles, 20 seeds, milestones, income, losses and the section 5 targets; `--set` tries a balance change before it's made
 - [x] Balancing pass 1 with the sim: the mid-game stall (hens ≈ 84 and income flat at ≈ 114.000/min from 50 to 100 min) was the buyers, not the seats: sales sat at 148 eggs/min (neighbour + tienda + chiva) while the hens laid more and the basket was full 70% of the time. The supermarket goal moved up to right after "Get 50 hens" (it came after the belt): super ≈ 56 min (was ≈ 93), belt ≈ 78 (≈ 100), 140 hens and 18,7 M earned at 2 h (108, 12,6 M). Defended threat losses (4%) were the bot only buying Michi: buying a fox defence after losses gives 1,8%. Tried and dropped: capping the fox away at 10% of the flock (the idler kept ≈ 29 hens, away income went over half)
-- [ ] From ~90 min sales are capped again at ≈ 238 eggs/min: every channel is bought, so the late game needs a new buyer (the plan's Rapidito, export) or bigger channel upgrades
 - [x] Pacing in sessions, not sittings (nobody plays an hour in one go): the sim counts active minutes over sessions, the *Sessions* profile (10 min on, 2 h away) replaces the idler, and the tier 3 target is the Recogetrón within ≈ 60–75 active minutes (about six sessions)
+- [x] Idle keeps the farm afloat, it doesn't pay: on a vacation David spends the whole surplus on the trip (`OFFLINE.keep` = 0; was 30% of the earnings), so away breaks even. Before, a 10-min/2-h player finished every goal in ≈ 50 active minutes with ≈ 30 M in cash
+- [x] Hens only age while the farm is played (with ageing away, every session started with an all-old flock: Recogetrón at ≈ 86 active min instead of ≈ 74)
+- [ ] From ~90 min sales are capped again at ≈ 238 eggs/min: every channel is bought, so the late game needs a new buyer (the plan's Rapidito, export) or bigger channel upgrades
+- [ ] Old hens pile up: hens are old after 20 played minutes and can only be retired or cooked all at once, so buying back the flock never pays (the sim's bot never does it; ≈ 89% of the flock is old at the end). Retire in parts, a longer life, or cheaper replacements
+- [ ] Sessions: ≈ 26% of eggs go bad (mostly away, where only helpers pick up at 70%)
 - [x] Slow down early progression (first pass): lay every 12 s, egg 300 COP, cheaper early hens/coops; first coop upgrade ≈ 13 min, Gallinero ≈ 29 min in the pacing sim
 - [x] Speed the start back up after phone testing (it felt like watching paint dry): lay every 4 s, neighbour every 20–40 s, Canasta 50 / Huacal 150, sobrino 6.000. Pacing sim: sobrino ≈ 3,5 min, Gallinero ≈ 13 min, chiva ≈ 23 min
 - [x] Tips instead of a long intro: a short welcome, then one tip at a time when it becomes useful (once per farm), with a highlight on what it's about

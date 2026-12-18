@@ -8,7 +8,7 @@
  * eggs from the yard (at their measured pick rate), roll-out trays are
  * emptied by the conveyor belt or by helpers, and only the automated sales happen
  * (the sales channels, and the sobrino at the gate if he has the perk).
- * Eggs nobody picks up go bad, and so do basket eggs left past their shelf life. Hens age, and old ones lay slower. Feed, the feed order, fiado and the
+ * Eggs nobody picks up go bad, and so do basket eggs left past their shelf life. Hens don't age while away (they only get old while the farm is played), but the old ones lay slower. Feed, the feed order, fiado and the
  * supermarket's fines follow the same rules as in the live game.
  *
  * Threats come as live (the same timer and defences), but mildly: nobody
@@ -17,13 +17,14 @@
  * its timer too, and the family pays him, once per absence at most.
  *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
- * helpers slack (OFFLINE.work) and he spends part of the earnings on the
- * trip (OFFLINE.vacation), so being there always pays better than being away.
+ * helpers slack (OFFLINE.work) and he spends whatever the farm made beyond
+ * its costs on the trip (all but OFFLINE.keep), so a vacation about breaks
+ * even: automation keeps the farm afloat, and only being there makes it grow.
  */
 
 import { AREA_W, CHANNELS, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
 import {
-    ageBasket, ageFlock, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
+    ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -68,7 +69,7 @@ export function catchUp(state, seconds) {
     report.spoiled += state.groundEggs.filter((egg) => egg.age >= EGG.spoilAfter).length;
     state.groundEggs = state.groundEggs.filter((egg) => egg.age < EGG.spoilAfter);
 
-    // Eggs per second into the yard, and into roll-out trays (worked out again when more hens get old).
+    // Eggs per second into the yard, and into roll-out trays (worked out again when the fox changes the flock).
     let laying = 0;
     let rolling = 0;
     let old = -1;
@@ -95,9 +96,8 @@ export function catchUp(state, seconds) {
     let visit = VISIT;
 
     for (let t = 0; t < total; t++) {
-        // Basket eggs past their shelf life are thrown out; hens get older.
+        // Basket eggs past their shelf life are thrown out.
         report.spoiled += ageBasket(state, 1);
-        ageFlock(state, 1);
         ageMemorials(state, 1);
         if (threatDue(state, 1) && awayThreat(state, report)) old = -1;
         if (vacunaDue(state, 1) && !report.vacuna) report.vacuna = payVacuna(state, vacunaDemand(state));
@@ -147,7 +147,8 @@ export function catchUp(state, seconds) {
     report.sold = state.stats.sold - soldBefore;
     report.earned = state.stats.earned - earnedBefore;
     if (vacation) {
-        report.spent = Math.min(state.pesos, Math.round((report.earned * OFFLINE.vacation) / 100) * 100);
+        // The surplus after feed, fines and la vacuna (nothing if the farm lost pesos), rounded down to 100.
+        report.spent = Math.max(0, Math.floor(((state.pesos - pesosBefore) * (1 - OFFLINE.keep)) / 100) * 100);
         state.pesos -= report.spent;
     }
     report.net = state.pesos - pesosBefore;
