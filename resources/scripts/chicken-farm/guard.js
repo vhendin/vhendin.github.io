@@ -4,8 +4,9 @@
  * his events.
  *
  * He's paid every GUARD.shift game seconds (state.js), and sleeps unpaid.
- * Awake, he puts the laser on one target at a time, for GUARD.aim real
- * seconds, and fires once at it:
+ * Awake, he puts the laser on one target at a time, for GUARD.aim game
+ * seconds (game time, like the targets' walking, so ⏩ doesn't outrun
+ * him), and fires once at it:
  *   - a zorro or a chucha, at the fence or in the yard;
  *   - a vacuna man walking off after a no (not while he's at the gate).
  * A hit kills it as la escopeta would. A miss (GUARD.miss) lands
@@ -51,8 +52,8 @@ function stillThere(world, target) {
     return false;
 }
 
-/** Advance la torre: payday, the aim, the shot, and a missed vacuna man's revenge. `dt` game seconds, `real` real seconds. */
-export function stepGuard(world, dt, real) {
+/** Advance la torre: payday, the aim, the shot, and a missed vacuna man's revenge. `dt` game seconds. */
+export function stepGuard(world, dt) {
     const { state } = world;
     stepShootBack(world, dt);
     const pay = guardPayday(state, dt);
@@ -69,7 +70,7 @@ export function stepGuard(world, dt, real) {
         world.events.push({ type: 'guardAim' });
         return;
     }
-    if ((world.aim.timer -= real) > 0) return;
+    if ((world.aim.timer -= dt) > 0) return;
     const { target } = world.aim;
     world.aim = null;
     fireAt(world, target);

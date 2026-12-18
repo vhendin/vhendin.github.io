@@ -533,8 +533,8 @@ export const ESCOPETA = {
  * Without the money he sleeps in the tower, and wakes up (paid) as soon as
  * there is enough. He goes home while David is away: no wage, no shots.
  * Awake, he puts his laser sight on a zorro or a chucha (at the fence or in
- * the yard), or on a vacuna man walking off after a no, for `aim` real
- * seconds, then fires once at it. With chance `miss` the bullet lands
+ * the yard), or on a vacuna man walking off after a no, for `aim` game
+ * seconds (so the game speed doesn't outrun him), then fires once at it. With chance `miss` the bullet lands
  * `missBy` px off and hits whatever is there (as la escopeta's shot would,
  * within `radius` px), and the target gets angry:
  * - the zorro jumps in and kills the nearest hen on the spot;

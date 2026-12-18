@@ -274,7 +274,7 @@ export function stepWorld(world, dt) {
     stepIncubator(world, dt);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
-    stepGuard(world, dt, dt / state.speed);
+    stepGuard(world, dt);
     stepPolice(world, dt, dt / state.speed);
     stepFamily(world, dt, dt / state.speed);
     stepWreck(world, dt);
