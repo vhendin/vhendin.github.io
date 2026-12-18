@@ -4,11 +4,11 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BELT, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    fiadoOwed, leavingHens, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
+    fiadoOwed, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -337,6 +337,30 @@ export function createUI(root, state, sprites, actions) {
     flockBtns.append(retireBtn, potBtn);
     flockRow.append(flockText, flockBtns);
     items[0].row.after(flockRow);
+
+    // La incubadora, under the old hens (shown once there are old hens): the next level, or the top one when it's bought.
+    const incubatorRow = shopRow(tabPanel('granja'), {
+        name: '',
+        desc: '',
+        visible: () => !!(oldHens(state) || state.incubator || state.retired),
+        dynamic: () => nextIncubator(state) || incubatorDef(state),
+        meta: () => {
+            const inc = state.incubator;
+            if (!inc) return 'Pollitos from basket eggs, for the old hens\' seats';
+            const old = oldHens(state);
+            const chicks = pendingChicks(state);
+            return [
+                `${incubatorDef(state).name}: ${inc.eggs ? `${inc.eggs} eggs hatching (${clock(inc.timer, state.speed)})` : old > chicks ? 'waiting for basket eggs' : 'resting: no old hens to replace'}`,
+                chicks ? `${chicks} ${chicks === 1 ? 'pollito' : 'pollitos'} growing` : '',
+                old ? `${old} old ${old === 1 ? 'hen' : 'hens'}` : '',
+            ].filter(Boolean).join(' · ');
+        },
+        price: () => nextIncubator(state)?.cost ?? 0,
+        blocked: () => (nextIncubator(state) ? '' : '✓ Tiene'),
+        buy: actions.buyIncubator,
+    });
+    items.push(incubatorRow);
+    flockRow.after(incubatorRow.row);
     function updateFlock() {
         const old = oldHens(state);
         const hidden = !old && !state.retired;
@@ -716,6 +740,7 @@ export function createUI(root, state, sprites, actions) {
         area: areaRow.row,
         coops: coopList,
         oldHens: flockRow,
+        incubator: incubatorRow.row,
         defence: defenceRows[0].row,
         sobrino: workerRows.sobrino.row,
         primo: workerRows.primo.row,

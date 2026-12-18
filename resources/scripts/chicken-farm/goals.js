@@ -22,6 +22,7 @@ export function goalMet(state, g) {
         case 'defence': return state.defences.length > 0;
         case 'belt': return state.belt;
         case 'basket': return state.basket >= g.n;
+        case 'incubator': return !!state.incubator;
         default: return false;
     }
 }

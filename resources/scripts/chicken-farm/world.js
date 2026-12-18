@@ -7,9 +7,9 @@
  * and the neighbour's visit live in state so they survive a reload.
  */
 
-import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, NEIGHBOUR, YARD } from './data.js';
+import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, HEN, INCUBATOR, NEIGHBOUR, YARD } from './data.js';
 import {
-    addToBasket, ageBasket, ageFlock, basketCap, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, ageFlock, basketCap, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 import { facesBody, stepThreats, syncPets } from './threats.js';
 
@@ -23,7 +23,7 @@ export const roamWidth = (state) => state.areas.length * AREA_W;
 export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js.
-    const world = { hens: [], workers: [], chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, state, events: [] };
+    const world = { hens: [], workers: [], chicks: [], chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -204,6 +204,7 @@ export function stepWorld(world, dt) {
     stepWorkers(world, dt, maxX);
     stepBuyer(world, dt);
     stepChannels(world, dt);
+    stepIncubator(world, dt);
     stepThreats(world, dt, dt / state.speed);
 }
 
@@ -440,6 +441,72 @@ function layEgg(world, hen, nest) {
     state.groundEggs.push(egg);
     state.stats.laid += 1;
     world.events.push({ type: gold ? 'golden' : 'egg', egg });
+}
+
+/* ---------- la incubadora: eggs hatch, chicks grow, young hens take old hens' seats ---------- */
+
+/**
+ * One batch at a time: while there are old hens no chick is on its way for,
+ * the incubator takes basket eggs, hatches them, and the chicks grow. A grown
+ * chick takes the oldest hen's seat (she retires to the pasture); chicks wait
+ * if no old hen is left. Pushes 'hatched' and 'hensRenewed' events.
+ */
+function stepIncubator(world, dt) {
+    const { state } = world;
+    const inc = state.incubator;
+    if (!inc) return;
+    for (const group of inc.chicks) group.timer -= dt;
+    for (const group of inc.chicks) {
+        if (group.timer > 0) continue;
+        const k = renewHens(state, group.n);
+        if (!k) continue;
+        group.n -= k;
+        // The old hens are the first in hen order; the young ones walk out of the house.
+        removeHens(world, k);
+        syncHens(world, true);
+        world.events.push({ type: 'hensRenewed', count: k });
+    }
+    inc.chicks = inc.chicks.filter((group) => group.n > 0);
+    stepChicks(world, dt);
+
+    if (inc.eggs > 0) {
+        inc.timer -= dt;
+        if (inc.timer > 0) return;
+        let hatched = 0;
+        for (let i = 0; i < inc.eggs; i++) if (Math.random() < INCUBATOR.chance) hatched += 1;
+        inc.eggs = 0;
+        if (hatched) inc.chicks.push({ n: hatched, timer: INCUBATOR.grow });
+        world.events.push({ type: 'hatched', count: hatched });
+        return;
+    }
+    const need = oldHens(state) - pendingChicks(state);
+    if (need <= 0 || state.eggs <= 0) return;
+    inc.eggs = Math.min(incubatorDef(state).cap, Math.ceil(need / INCUBATOR.chance), state.eggs);
+    takeEggs(state, inc.eggs);
+    inc.timer = INCUBATOR.hatch;
+}
+
+const CHICK_AREA = { x: [14, 76], y: [YARD.top + 14, YARD.top + 32] }; // in front of the house
+
+/** The growing chicks peep about in front of the house (runtime only, one entity per chick). */
+function stepChicks(world, dt) {
+    const count = pendingChicks(world.state);
+    while (world.chicks.length < count) {
+        world.chicks.push({ x: rand(...CHICK_AREA.x), y: rand(...CHICK_AREA.y), tx: 0, ty: 0, moving: false, timer: rand(0.5, 2), flip: false, anim: Math.random() * 3000 });
+    }
+    world.chicks.length = count;
+    for (const chick of world.chicks) {
+        if (chick.moving) {
+            if (moveTo(chick, chick.tx, chick.ty, 10 * dt)) {
+                chick.moving = false;
+                chick.timer = rand(0.8, 3);
+            }
+        } else if ((chick.timer -= dt) <= 0) {
+            chick.moving = true;
+            chick.tx = clamp(chick.x + rand(-12, 12), ...CHICK_AREA.x);
+            chick.ty = clamp(chick.y + rand(-6, 6), ...CHICK_AREA.y);
+        }
+    }
 }
 
 /** The egg nearest to a tap (world px) within `radius`, or null. */

@@ -244,6 +244,11 @@ export function createScene(host, sprites, world, { onTap }) {
             // No seat in a coop: a bobbing "?" over her head.
             if (homes[i] < 0) things.push([hen.y + 0.01, sprites.question.idle, hen.x, hen.y - 16 - (Math.floor(time / 400) % 2), false]);
         });
+        // Pollitos growing up in front of the house (la incubadora).
+        for (const chick of world.chicks || []) {
+            const hop = chick.moving && Math.floor(time / 120 + chick.anim) % 2;
+            things.push([chick.y, sprites.chick[hop ? 'hop' : 'idle'], chick.x, chick.y, chick.flip]);
+        }
         for (const w of world.workers) {
             if (w.x < cam - 16 || w.x > cam + viewW + 16) continue;
             const frames = sprites[w.sprite];

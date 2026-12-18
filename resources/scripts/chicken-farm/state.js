@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -20,6 +20,7 @@ export function createState() {
         hens: START.hens,
         henAges: [{ n: START.hens, age: 0 }], // the same hens in batches [{ n, age }], oldest first (hen order): `age` in game seconds
         retired: 0, // hens retired to the pasture, ever
+        incubator: null, // { level, eggs, timer, chicks: [{ n, timer }] } once la incubadora is bought: eggs hatching (`timer` game seconds left), chicks growing
         coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i; `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
         areas: ['casa'],
@@ -408,6 +409,43 @@ export function retireHens(state) {
     const count = removeOldHens(state);
     state.retired += count;
     return count;
+}
+
+/* ---------- la incubadora ---------- */
+
+export const incubatorDef = (state) => (state.incubator ? INCUBATOR.levels[state.incubator.level] : null);
+export const nextIncubator = (state) => INCUBATOR.levels[state.incubator ? state.incubator.level + 1 : 0] || null;
+/** Chicks growing up, waiting to take an old hen's seat. */
+export const pendingChicks = (state) => (state.incubator ? state.incubator.chicks.reduce((sum, c) => sum + c.n, 0) : 0);
+
+/** Buy la incubadora, or its next level. */
+export function buyIncubator(state) {
+    const next = nextIncubator(state);
+    if (!next || !spend(state, next.cost)) return false;
+    if (state.incubator) state.incubator.level += 1;
+    else state.incubator = { level: 0, eggs: 0, timer: 0, chicks: [] };
+    return true;
+}
+
+/**
+ * `k` grown chicks take the seats of the `k` oldest hens (old ones only),
+ * who retire to the pasture. The flock stays the same size. Returns how many.
+ */
+export function renewHens(state, k) {
+    k = Math.min(k, oldHens(state));
+    if (k <= 0) return 0;
+    for (let left = k; left > 0;) {
+        const oldest = state.henAges[0];
+        const n = Math.min(oldest.n, left);
+        oldest.n -= n;
+        left -= n;
+        if (!oldest.n) state.henAges.shift();
+    }
+    const newest = state.henAges[state.henAges.length - 1];
+    if (newest && newest.age < HEN_BATCH) newest.n += k;
+    else state.henAges.push({ n: k, age: 0 });
+    state.retired += k;
+    return k;
 }
 
 /** Old hens go in the pot. Returns { count, pesos }. */

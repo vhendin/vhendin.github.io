@@ -249,6 +249,11 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         return { label: `addon ${id}`, cost: S.addonCost(c, addon), run: () => S.buyAddon(state, i, id) };
     }
 
+    function incubatorOption() {
+        const next = S.nextIncubator(state);
+        return next ? { label: `incubator ${next.name}`, cost: next.cost, run: () => S.buyIncubator(state) } : null;
+    }
+
     function defenceOption(threat) {
         const open = D.DEFENCES.filter((d) => !S.defenceBlock(state, d) && (!threat || d.threat === threat));
         if (!open.length) return null;
@@ -268,6 +273,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             case 'defence': return defenceOption();
             case 'belt': return S.hasArea(state, D.BELT.needsArea) ? { label: 'belt', cost: D.BELT.cost, run: () => S.buyBelt(state) } : areaOption();
             case 'basket': return basketOption();
+            case 'incubator': return incubatorOption();
             default: return null;
         }
     }
@@ -327,6 +333,12 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     /** Things a player buys between goals: fixes for what's going wrong (bought when affordable), then the best laying buy. */
     function fillers() {
         const list = [renewOption()];
+        // Old hens piling up faster than the incubator renews them: its next level (at any price once a third is old).
+        const oldShare = S.oldHens(state) / state.hens;
+        if (oldShare > 0.15 && S.oldHens(state) - S.pendingChicks(state) > (S.incubatorDef(state)?.cap || 0) * 2) {
+            const inc = incubatorOption();
+            if (inc) list.push({ ...inc, anyPrice: oldShare > 1 / 3 });
+        }
         if (!state.feedOrder && state.hens >= 12) list.push({ label: 'feed order', cost: D.FEED_ORDER.cost, run: () => S.buyFeedOrder(state) });
         if (t - lastFull < 60) list.push(basketOption());
         // A basket that keeps filling up needs more buyers: the first sales channel that can be bought.

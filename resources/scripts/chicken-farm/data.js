@@ -81,6 +81,27 @@ export const OLD_HENS = {
     sancocho: 0.35,
 };
 
+/**
+ * La incubadora renews the flock: it hatches basket eggs into pollitos that
+ * grow into young hens, and each one takes the seat of the oldest hen, who
+ * retires to the pasture (and counts towards its bonus). It only hatches
+ * while there are old hens to replace, so it never grows the flock, and the
+ * old hens bring in no pesos (no sancocho loop). One batch at a time: up to
+ * `cap` eggs for `hatch` game seconds, each egg hatching with chance
+ * `chance`; the chicks grow for `grow` game seconds. It runs only while the
+ * farm is played, like ageing. Levels are bought in order.
+ */
+export const INCUBATOR = {
+    hatch: 60,
+    grow: 120,
+    chance: 0.8,
+    levels: [
+        { name: 'Incubadora casera', desc: 'A styrofoam box with a light bulb. Hatches 4 basket eggs at a time; the pollitos grow up and take the old hens\' seats, and the old hens retire to the pasture. Only works while there are old hens.', cap: 4, cost: 25_000 },
+        { name: 'Incubadora de gabinete', desc: 'A proper cabinet with a thermostat and a little fan. 12 eggs at a time.', cap: 12, cost: 250_000 },
+        { name: 'Planta incubadora', desc: 'A whole hatchery behind the house. 40 eggs at a time, and the peeping never stops.', cap: 40, cost: 2_000_000 },
+    ],
+};
+
 /** Shop items. Scaling items cost `base × growth^bought` (hens: a gentler polynomial), rounded up to 100 pesos. */
 export const SHOP = {
     hen: {
@@ -349,7 +370,7 @@ export const VACUNA = {
  * David's goals, one at a time, in order: reach a mark, get `reward` pesos.
  * `kind` says what's measured (goals.js): hens (flock size), sold (eggs ever
  * sold), coop (a coop at level `n`, 0-based), worker / channel / area /
- * addon (`id` bought), defence (any), belt, basket (level `n`).
+ * addon (`id` bought), defence (any), belt, basket (level `n`), incubator (any).
  * A goal already met when it comes up is skipped without a reward.
  */
 export const GOALS = [
@@ -362,6 +383,7 @@ export const GOALS = [
     { kind: 'area', id: 'gallinero', text: 'Buy El Gallinero', reward: 30_000 },
     { kind: 'hens', n: 25, text: 'Get 25 hens', reward: 40_000 },
     { kind: 'defence', text: 'Buy a defence (Defensa)', reward: 40_000 },
+    { kind: 'incubator', text: 'Build an incubadora', reward: 15_000 },
     { kind: 'coop', n: 2, text: 'Build a Gallinero de teja', reward: 50_000 },
     { kind: 'channel', id: 'chiva', text: 'Send eggs on the chiva', reward: 60_000 },
     { kind: 'addon', id: 'rollout', text: 'Put Nidos de rodillo in a coop', reward: 60_000 },
@@ -475,6 +497,7 @@ export const TEXT = {
         oldHens: 'Some hens are getting old, parce: they lay less than half, but eat just as much and keep their seat. Look under "Gallinas viejas" in the shop: the pasture or the pot.',
         basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket: eggs keep longer in it.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
+        incubator: 'Old hens and no money to replace them? Hatch our own, parce. An "Incubadora casera" turns basket eggs into pollitos, and each one takes an old hen\'s seat when it grows up. In the shop, under the old hens.',
         defence: 'We can\'t watch the fence all day, parce. Look under Defensa in the shop: barbed wire, Firulais, Michi. They stop most of them before they get in.',
     },
     // Threats (threats.js): the first warning of each kind explains what to do.
@@ -496,6 +519,13 @@ export const TEXT = {
         fox: ['¡Fuera, zorro! ¡Fuera!', 'The zorro ran back into the monte. ¡Bien!', '¡Juemadre, that was close!'],
         chucha: ['¡Fuera, cochina! And take your smell with you.', 'The chucha waddled off. Slowly. Insultingly slowly.'],
     },
+    incubatorBought: [
+        'A styrofoam box, a light bulb and four eggs. In a few minutes: pollitos. My grandmother did it in a shoebox.',
+        'The cabinet incubator hums like a fridge. Twelve at a time now, and the pollitos come out angry.',
+        'A whole planta incubadora! The house smells like a hatchery and nobody sleeps. Progress, parce.',
+    ],
+    hatched: (n) => `🐣 ${n === 1 ? 'A pollito hatched' : `${n} pollitos hatched`}. Pío pío.`,
+    renewed: (n) => `${n === 1 ? 'A pollita grew up and took an old hen\'s seat' : `${n} pollitas grew up and took old hens' seats`}. The old ones are off to the pasture. Dignified.`,
     defenceBought: {
         puas: 'Barbed wire all along the back fence. I scratched myself 14 times. Worth it.',
         electrica: 'A car battery on the fence. Don\'t touch it, parce. I mean it. Ask the sobrino.',

@@ -61,7 +61,7 @@ function startGame() {
             paused = !paused;
         }
     });
-    const warned = { trayFull: false, hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
+    const warned = { renewed: false, trayFull: false, hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
 
     const ui = createUI(root, state, sprites, {
@@ -104,6 +104,9 @@ function startGame() {
         },
         buyHen() {
             if (S.buyHen(state)) syncHens(world, true);
+        },
+        buyIncubator() {
+            if (S.buyIncubator(state)) ui.say(TEXT.incubatorBought[state.incubator.level], 'surprised', 7000);
         },
         retireHens() {
             const leaving = removeHens(world, S.leavingHens(state));
@@ -258,6 +261,14 @@ function startGame() {
                 }
             }
             if (event.type === 'channelSold') onChannelSold(event);
+            if (event.type === 'hatched' && event.count) scene.float(`🐣 +${event.count}`, 46, 118, 'small');
+            if (event.type === 'hensRenewed') {
+                scene.float(`🌿 ${event.count}`, 40, 110, 'small');
+                if (!warned.renewed) {
+                    warned.renewed = true;
+                    ui.say(TEXT.renewed(event.count), 'happy', 6000);
+                }
+            }
             if (event.type === 'channelSoon') ui.say(TEXT.superSoon(formatNumber(event.have), formatNumber(event.need)), 'worried', 6000);
             if (event.type === 'fiadoPaid') ui.say(TEXT.fiadoPaid(formatPesos(event.pesos)), 'surprised');
             if (event.type === 'fiadoLost') ui.say(pick(TEXT.fiadoLost)(formatPesos(event.pesos)), 'worried', 6000);
