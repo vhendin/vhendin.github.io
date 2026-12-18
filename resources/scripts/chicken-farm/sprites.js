@@ -737,6 +737,67 @@ const shotgun = [
     '..n...k.........',
 ];
 
+/**
+ * La torre del vigilante (22×44): a tin roof on four posts, a railing around
+ * the platform, splayed stilts with cross braces and a ladder. Don Efraín is
+ * drawn on it separately, standing behind the railing.
+ */
+const tower = (() => {
+    const p = paint(22, 44);
+    p.rect(3, 0, 16, 1, 'A').rect(2, 1, 18, 1, 'a').rect(1, 2, 20, 1, 'a').rect(0, 3, 22, 1, 'A');
+    p.rect(2, 4, 1, 15, 'n').rect(19, 4, 1, 15, 'n');
+    p.rect(2, 15, 18, 1, 'n').rect(2, 16, 18, 3, 'l');
+    for (let x = 5; x < 19; x += 4) p.rect(x, 16, 1, 3, 'n');
+    p.rect(0, 19, 22, 1, 'n').rect(1, 20, 20, 1, 'l');
+    for (let y = 21; y < 44; y++) {
+        const k = Math.floor((y - 21) / 8);
+        p.px(4 - k, y, 'n').px(3 - k, y, 'n').px(17 + k, y, 'n').px(18 + k, y, 'n');
+    }
+    // Cross braces between the stilts, and the ladder up the middle.
+    for (let i = 0; i < 10; i++) {
+        p.px(5 + i, 22 + i, 'l').px(16 - i, 22 + i, 'l');
+        p.px(4 + i, 33 + i, 'l').px(17 - i, 33 + i, 'l');
+    }
+    p.rect(9, 21, 1, 23, 'L').rect(12, 21, 1, 23, 'L');
+    for (let y = 22; y < 44; y += 3) p.rect(10, y, 2, 1, 'L');
+    return p.rows();
+})();
+
+/** Don Efraín (16×9, from the waist up, facing right): blue cap and shirt, a badge, his rifle up, aimed (laser pointer taped under the barrel), or asleep. */
+const guardIdle = [
+    '...BBB......A...',
+    '..BBBBBB...A....',
+    '...ppkp...A.....',
+    '...pppp..A......',
+    '...PPP..A.......',
+    '..BBBBBpn.......',
+    '.BBBBBBnn.......',
+    '.BBByBBB........',
+    '.BBBBBBB........',
+];
+const guardAim = [
+    '...BBB..........',
+    '..BBBBBB........',
+    '...ppkp.........',
+    '...pppp.........',
+    '...PPPPnnkkkkkkk',
+    '..BBBBpp..rr....',
+    '.BBBBBBB........',
+    '.BBByBBB........',
+    '.BBBBBBB........',
+];
+const guardSleep = [
+    '................',
+    '...BBB.......A..',
+    '..BBBBBB....A...',
+    '...BBBBp...A....',
+    '...pppP...A.....',
+    '..BBBBBBnn......',
+    '.BBBBBBBn.......',
+    '.BBByBBB........',
+    '.BBBBBBB........',
+];
+
 /** A dead animal: the live sprite upside down, legs in the air. */
 const upsideDown = (rows) => [...rows].reverse();
 
@@ -881,6 +942,8 @@ export const SPRITES = {
     vacuna: { outline: true, frames: { idle: vacunaMan, walk: vacunaWalk } },
     police: { outline: true, frames: { idle: policeMan, walk: policeWalk } },
     shotgun: { outline: true, frames: { idle: shotgun } },
+    tower: { outline: true, frames: { idle: tower } },
+    guard: { outline: true, frames: { idle: guardIdle, aim: guardAim, sleep: guardSleep } },
     // Shot bodies (la escopeta): whole until they're half eaten, then the same bones as a hen.
     foxDead: { outline: true, frames: { idle: upsideDown(fox()) } },
     chuchaDead: { outline: true, frames: { idle: upsideDown(chucha()) } },

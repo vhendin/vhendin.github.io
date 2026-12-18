@@ -9,6 +9,7 @@
 
 import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, THREATS, YARD } from './data.js';
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
+import { stepGuard } from './guard.js';
 import {
     addToBasket, ageBasket, ageFlock, basketCap, boostDue, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
@@ -237,6 +238,7 @@ export function stepWorld(world, dt) {
     stepIncubator(world, dt);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
+    stepGuard(world, dt, dt / state.speed);
     stepPolice(world, dt, dt / state.speed);
     stepFamily(world, dt, dt / state.speed);
     stepWreck(world, dt);

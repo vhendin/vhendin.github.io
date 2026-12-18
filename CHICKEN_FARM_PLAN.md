@@ -264,13 +264,14 @@ docs/CHICKEN-FARM.md
 - [x] David's goals (`goals.js`): 22 goals in order (hens, buildings, helpers, channels, defences), one at a time under the pickups, pesos rewards; goals met before they come up are skipped without reward
 - [x] La Vacuna (extortion): from 50.000 in cash, every 5–8 min, wants 15% of the cash; a dialog: pay or refuse; refused → 10% of the flock disappears (1–8, never the last). Offline the family pays, once per absence. Choices use a new `ui.ask` dialog
 - [x] La Vacuna waits 15 s for an answer (30 s the first time; a draining bar), then takes silence as a refusal
-- [ ] La Vacuna's countermeasures: celador, cameras, palanca with the mayor
+- [ ] La Vacuna's countermeasures: cameras, palanca with the mayor (the celador is la torre)
 - [x] Leakier automation (from the playtest): automation keeps the farm alive but being there and deciding pays noticeably more → done with the break-even vacation (Phase 2, balancing)
 - [ ] Disease (with the gallinazo omen), sicarios, apagón, and the rest of the threat table
 - [x] First countermeasures + memorials: shop section *Defensa* (from the first threat): Cerca de púas (40% of foxes), Cerca eléctrica (75%, needs púas), Firulais (60% of foxes, runs at it), Michi (60% of chuchas); a pet and a fence stack. Killed hens: body in blood for 6 s, a cross with a candle by the fence for 10 min, David sad (sad messages aren't cut short). First loss without defences: David's advice + highlight
 - [x] Defences re-priced after playtest (they were bought within minutes and the threats felt harmless): Michi 120k, púas 150k, Firulais 250k, electric fence 2M (≈ 10 min of income at 8 hens for the first pet); the "Buy a defence" goal moved to after 25 hens (40k)
 - [ ] More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)
 - [x] Bodies as hen food: a killed hen's body lies 30 s; once the yard is clear, up to 5 nearby hens flock round and peck at it; it shrinks (whole, ribs, bones) and counts as feed while they eat
+- [x] La torre del vigilante (a fun, questionable upgrade): Don Efraín in a watchtower by the fence, 450k plus a wage every 5 min (half a minute of income; unpaid he sleeps until there's money). Laser sight on a zorro, a chucha or a refused vacuna man walking off, one shot each; 1 in 4 misses: the stray hits whatever it lands on, the zorro jumps in and kills a hen on the spot, the chucha grabs all her eggs and runs, the vacuna man shoots his hens himself and runs. Live only
 - [x] La escopeta shoots anything: pollitos die (one fewer young hen coming), Firulais and Michi die (the defence has to be bought again), and the chiva blows up: a big round fireball, flying debris, smoke column, long shake and a boom; the blast hits everything within 30 px; the channel has to be bought again, the wreck burns on the road for a minute, and the police come for a double fine
 - [x] La escopeta, any time: comes with a box of 5 shells, its button (the gun and the shell count, no blinking) sits beside 🎡 whenever it's owned (shells are the only limit), the vacuna man can be shot on the road coming or going. A shot nephew dies (re-hireable) and his mother comes for funeral money (refused or ignored: 1,5×); a shot robot breaks until repaired (30% of its price). A big blast on every shot: flash, fire burst, pellet holes, smoke, shake, big ¡PUM!
 - [x] La escopeta: bought under Defensa, shells in boxes of 5; a button while a threat or a refused vacuna man is on screen, one aimed shot per visit with spread; it hits everything near the impact. A shot threat dies (next one waits ×2), a shot vacuna man means no revenge, hit hens die, a hit neighbour stays away and sends the police (fine, or a mordida that may come back as a double fine). Shot bodies become hen food. Live only; the sim bot doesn't shoot
@@ -287,6 +288,7 @@ docs/CHICKEN-FARM.md
 - [x] Music sequencer + cumbia loop, attack music-cut: a 16-bar chiptune cumbia (96 BPM, A minor) on a look-ahead step sequencer in `audio.js`, quieter than the effects, its own 🎵 toggle (remembered); attacks cut it with a record scratch to a tense 2-bar loop, and it resumes at the bar where it stopped
 - [x] ⏸ Pause stops the music too; ▶ picks it up at the bar where it stopped
 - [x] Wider shotgun spread: a shot hits everything within 9 px of where it lands (was 3), and the pellet holes cover that whole circle
+- [ ] Everything bought shows on the farm: the cerca de púas and the cerca eléctrica on the fence, la incubadora by the house, and whatever else can be bought but isn't visible yet
 - [ ] Achievements
 
 ### Phase 5 — Long game

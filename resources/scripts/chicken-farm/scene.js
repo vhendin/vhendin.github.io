@@ -9,7 +9,8 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, COOP_LEVELS, EGG, ESCOPETA, ROAD_Y, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THREATS, YARD } from './data.js';
+import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
 import { boostDef, coopSlots, hasArea, housing, oldHens, trayCap } from './state.js';
@@ -358,6 +359,72 @@ export function createScene(host, sprites, world, { onTap }) {
     }
 
     /** The blasts in world space (inside the camera transform). */
+    /* ---------- la torre: the laser sight, rifle shots, and Zzz ---------- */
+
+    const TRACER_MS = 500;
+    let tracers = []; // { from: { x, y }, x, y, at }
+
+    /** A rifle shot from `from` to world (x, y): a muzzle flash, a streak, and dust where it lands. */
+    function tracer(from, x, y) {
+        const at = performance.now();
+        tracers.push({ from, x, y, at });
+        shake(at, 120, 2);
+    }
+
+    /** One pixel every step along the line from (x0, y0) to (x1, y1). */
+    function line(x0, y0, x1, y1, color) {
+        const n = Math.max(1, Math.round(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+        ctx.fillStyle = color;
+        for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 1, 1);
+    }
+
+    /**
+     * The laser while Don Efraín aims: a faint red line from his rifle to a
+     * dot that wobbles around the target and steadies as he's about to fire.
+     * Asleep, a "z" drifts up from the tower. Then the shots' streaks.
+     */
+    function drawGuard(time, now) {
+        if (state.guard?.asleep) {
+            const p = (time / 1600) % 1;
+            ctx.globalAlpha = 1 - p;
+            ctx.fillStyle = PALETTE.W;
+            const zx = Math.round(GUARD.x + 6 + p * 6);
+            const zy = Math.round(GUARD.y - 52 - p * 10);
+            ctx.fillRect(zx, zy, 3, 1);
+            ctx.fillRect(zx + 1, zy + 1, 1, 1);
+            ctx.fillRect(zx, zy + 2, 3, 1);
+            ctx.globalAlpha = 1;
+        }
+        const aim = world.aim;
+        if (aim) {
+            const at = aimPoint(world, aim.target);
+            const shaky = 1 + 5 * (aim.timer / aim.timerFull);
+            const x = at.x + Math.sin(time / 70) * shaky;
+            const y = at.y + Math.cos(time / 110) * shaky * 0.7;
+            const from = muzzle(at.x);
+            ctx.globalAlpha = 0.75;
+            line(from.x, from.y, x, y, PALETTE.r);
+            ctx.globalAlpha = 1;
+            ctx.fillStyle = PALETTE.r;
+            ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+            ctx.fillStyle = PALETTE.W;
+            if (Math.floor(time / 120) % 2) ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+        }
+        tracers = tracers.filter((t) => now - t.at < TRACER_MS);
+        for (const t of tracers) {
+            const ms = now - t.at;
+            if (ms < 70) {
+                blob(t.from.x, t.from.y, 4, PALETTE.y);
+                line(t.from.x, t.from.y, t.x, t.y, PALETTE.W);
+            } else if (ms < 140) line(t.from.x, t.from.y, t.x, t.y, PALETTE.y);
+            if (ms < 120) blob(t.x, t.y, 4, PALETTE.W);
+            const p = ms / TRACER_MS;
+            ctx.globalAlpha = 0.8 * (1 - p);
+            for (const dx of [-3, 0, 3]) blob(t.x + dx * (1 + p), t.y - p * 8 - Math.abs(dx), 2 + Math.round(p * 3), '#D8D0C0');
+            ctx.globalAlpha = 1;
+        }
+    }
+
     function drawBlasts(now) {
         blasts = blasts.filter((b) => now - b.at < BLAST_MS);
         for (const b of blasts) {
@@ -477,6 +544,15 @@ export function createScene(host, sprites, world, { onTap }) {
         }
         if (world.wreck) things.push([ROAD_Y + 1, sprites.chivaWreck.idle, Math.round(world.wreck.x), SCENE_H, false]);
         drawThreats(time, cam, things);
+        // La torre, with Don Efraín behind its railing: aiming, holding the rifle, or asleep.
+        if (state.guard) {
+            const aim = world.aim && aimPoint(world, world.aim.target);
+            const frame = state.guard.asleep ? 'sleep' : aim ? 'aim' : 'idle';
+            things.push([GUARD.y, sprites.tower.idle, GUARD.x, GUARD.y, false]);
+            // His body is on the back half of the sprite: shift it so he stands in the middle of the cabin.
+            const face = aim ? facing(aim.x) : 1;
+            things.push([GUARD.y + 0.01, sprites.guard[frame], GUARD.x + face * 4, GUARD.y - 30, face < 0]);
+        }
         // A boost in the yard: it bobs, and blinks in its last seconds.
         const b = world.boost;
         if (b && !(b.life < 5 && Math.floor(time / 150) % 2)) {
@@ -496,6 +572,7 @@ export function createScene(host, sprites, world, { onTap }) {
         for (const [, img, x, y, flip] of things) drawSprite(ctx, img, x, y, flip);
         drawBrokenRobot(now);
         drawWreck(now);
+        drawGuard(time, now);
         drawBlasts(now);
         drawBooms(now);
         ctx.restore();
@@ -588,7 +665,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, element: wrap };
 }
 
 /* ---------- static layers ---------- */
@@ -671,3 +748,4 @@ function buildGround(sprites, state) {
     drawSprite(ctx, sprites.house.idle, 40, YARD.top - 2);
     return canvas;
 }
+

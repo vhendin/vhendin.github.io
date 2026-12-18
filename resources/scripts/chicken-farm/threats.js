@@ -20,7 +20,7 @@
  * he sends someone back a little later and some hens disappear.
  */
 
-import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, THREATS, VACUNA, YARD } from './data.js';
+import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, GUARD, THREATS, VACUNA, YARD } from './data.js';
 import { ageMemorials, chuchaEats, coopSlots, foxKills, hasDefence, loseHen, payVacuna, rollStopper, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
 
 /** Feet of a threat behind the back fence, and where it lands in the yard. */
@@ -64,7 +64,7 @@ export function stepThreats(world, dt, real) {
     else if (t.phase === 'hunt') (t.kind === 'fox' ? stepFox : stepChucha)(world, t, dt);
     else if (moveTo(t, t.x, FENCE_Y, KINDS[t.kind].flee * dt)) {
         world.threat = null;
-        world.events.push({ type: 'threatGone', kind: t.kind, killed: t.killed, eaten: t.eaten, stopped: t.stopped });
+        world.events.push({ type: 'threatGone', kind: t.kind, killed: t.killed, eaten: t.eaten, stopped: t.stopped, enraged: !!t.enraged });
     }
 }
 
@@ -112,7 +112,7 @@ function spawn(world) {
         : state.groundEggs[Math.floor(Math.random() * state.groundEggs.length)] || BASKET_SPOT;
     // Somewhere along the fence near it, but not behind a coop (or the house), where nobody would see it.
     const maxX = state.areas.length * AREA_W - 12;
-    const hidden = [{ x: 40, half: 34 }, ...state.coops.map((coop, i) => ({ x: coopSlots(state)[i].x, half: COOP_LEVELS[coop.level].big ? 44 : 26 }))];
+    const hidden = [{ x: 40, half: 34 }, ...(state.guard ? [{ x: GUARD.x, half: 10 }] : []), ...state.coops.map((coop, i) => ({ x: coopSlots(state)[i].x, half: COOP_LEVELS[coop.level].big ? 44 : 26 }))];
     let x = 0;
     for (let tries = 0; tries < 20; tries++) {
         x = Math.round(Math.max(12, Math.min(maxX, (near?.x ?? 120) + rand(-40 - tries * 10, 40 + tries * 10))));
@@ -178,15 +178,67 @@ function stepFox(world, t, dt) {
         if (!t.target) return; // everyone's inside: it waits
     }
     const hen = t.target;
-    if (!moveTo(t, hen.x - (hen.x < t.x ? -6 : 6), hen.y, FOX.speed * dt)) return;
+    if (moveTo(t, hen.x - (hen.x < t.x ? -6 : 6), hen.y, FOX.speed * dt)) killHen(world, t, hen);
+}
+
+/** The fox kills `hen`: a body in the yard, a cross by the fence. */
+function killHen(world, t, hen) {
     const i = world.hens.indexOf(hen);
     world.hens.splice(i, 1);
-    loseHen(state, i, hen.x);
+    loseHen(world.state, i, hen.x);
     world.corpses.push({ x: hen.x, y: hen.y, flip: hen.flip, time: THREATS.corpse });
     t.left -= 1;
     t.killed += 1;
     t.target = null;
     world.events.push({ type: 'henKilled', x: hen.x, y: hen.y });
+}
+
+/**
+ * Shot at and missed (la torre): the threat gets angry. The zorro jumps in
+ * (no fence or pet stops it now) and kills the nearest hen in the open on the
+ * spot, then hunts on; the chucha eats everything she came for at once, from
+ * wherever there are eggs, and runs.
+ */
+export function enrage(world, t) {
+    const { state } = world;
+    t.stopper = null;
+    t.enraged = true; // Don Efraín's miss already told the story: no second word when it's gone
+    if (t.phase === 'warn') {
+        t.phase = 'hunt';
+        t.y = YARD.top + 2;
+        world.events.push({ type: 'threatIn', kind: t.kind, x: t.x });
+    }
+    if (t.kind === 'fox') {
+        const hen = state.hens > 1 && nearest(world.hens.filter((h) => h.mode !== 'inside'), t);
+        if (!hen) return;
+        t.x = hen.x - (hen.x < t.x ? -6 : 6);
+        t.y = hen.y;
+        killHen(world, t, hen);
+        return;
+    }
+    let ate = 0;
+    while (t.left > ate) {
+        const goal = chuchaTarget(world, t);
+        if (!goal) break;
+        let n = 0;
+        if (goal.tray !== undefined) {
+            const coop = state.coops[goal.tray];
+            n = Math.min(coop.tray, t.left - ate);
+            coop.tray -= n;
+        } else if (goal.basket) {
+            n = takeEggs(state, t.left - ate).reduce((sum, b) => sum + b.n, 0);
+        } else {
+            state.groundEggs.splice(state.groundEggs.indexOf(goal), 1);
+            n = 1;
+        }
+        if (!n) break;
+        ate += n;
+    }
+    t.left -= ate;
+    t.eaten += ate;
+    state.stats.eaten += ate;
+    if (ate) world.events.push({ type: 'eggEaten', x: t.x, y: t.y, count: ate });
+    flee(world, t, null);
 }
 
 /** The chucha: eat yard eggs one by one; with none left, a roll-out tray or the basket, in bites. */
@@ -273,7 +325,7 @@ function stepVacuna(world, dt, real) {
         // He doesn't wait forever (or the farm would earn while the question sits open): silence is a no.
         if ((v.wait -= real) <= 0 && answerVacuna(world, false) !== null) world.events.push({ type: 'vacunaIgnored' });
     } else if (v.phase === 'leaving') {
-        v.x -= step;
+        v.x -= step * (v.run ? GUARD.run : 1); // after shooting at the hens (guard.js), he runs
         if (v.x <= -12) world.vacuna = null;
     }
 }

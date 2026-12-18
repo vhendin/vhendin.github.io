@@ -4,10 +4,10 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
-    addonCost, boostDef, boostOn, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    addonCost, boostDef, boostOn, defenceBlock, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -328,6 +328,15 @@ export function createUI(root, state, sprites, actions) {
         meta: () => '',
         price: () => shellCost(state),
         buy: actions.buyShells,
+    }), shopRow(tabPanel('defensa'), {
+        ...GUARD,
+        meta: () => {
+            const wage = formatPesos(guardWage(state));
+            return state.guard?.asleep ? TEXT.guard.asleep(wage) : TEXT.guard.meta(wage);
+        },
+        price: () => GUARD.cost,
+        blocked: () => (state.guard ? TEXT.guard.owned : ''),
+        buy: actions.buyGuard,
     }));
 
     // One button per coop, opening its upgrade panel (same as tapping it on the farm).

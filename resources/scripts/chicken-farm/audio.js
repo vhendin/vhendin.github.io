@@ -318,6 +318,8 @@ export function createAudio() {
             for (let k = 0; k < 6; k++) noise(0.6 + k * 0.17, { dur: 0.08, vol: 0.08, filter: 'bandpass', freq: 1500 + k * 300, q: 3 });
         }, 2.5],
         bang: [() => { noise(0, { dur: 0.5, vol: 0.5, freq: 3000, to: 150, attack: 0.001 }); tone(0, { freq: 120, to: 40, dur: 0.25, type: 'triangle', vol: 0.4, attack: 0.001 }); noise(0.18, { dur: 0.4, vol: 0.08, freq: 800, to: 150 }); }, 0.2],
+        crack: [() => { noise(0, { dur: 0.18, vol: 0.4, filter: 'highpass', freq: 1800, attack: 0.001 }); tone(0, { freq: 300, to: 60, dur: 0.1, type: 'triangle', vol: 0.3, attack: 0.001 }); noise(0.1, { dur: 0.6, vol: 0.05, freq: 900, to: 200 }); }, 0.1],
+        laser: [() => tone(0, { freq: 2400, dur: 0.12, type: 'square', vol: 0.05 }), 0.3],
         whistle: [() => { tone(0, { freq: 2100, dur: 0.25, type: 'sine', vol: 0.12, vibrato: 60 }); tone(0.32, { freq: 2100, dur: 0.45, type: 'sine', vol: 0.12, vibrato: 60 }); }, 2],
         yelp: [() => tone(0, { freq: 500, to: 1400, dur: 0.2, type: 'sawtooth', vol: 0.12 }), 0.5],
         hatch: [() => { tone(0, { freq: 2200, to: 2600, dur: 0.06, type: 'sine', vol: 0.1 }); tone(0.1, { freq: 2300, to: 2800, dur: 0.07, type: 'sine', vol: 0.1 }); }, 0.5],

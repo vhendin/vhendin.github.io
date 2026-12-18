@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, FOX, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -41,13 +41,14 @@ export function createState() {
         escopeta: false, // la escopeta is bought
         robotBroken: false, // a shot hit the Recogetrón: it stands still until repaired
         shells: 0, // shells for it
+        guard: null, // { pay, asleep } once la torre is bought: `pay` = game seconds to his next wage; `asleep` = unpaid, he sleeps until there's money
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
         vacunaTimer: null, // game seconds until la vacuna comes; null until the cash first reaches VACUNA.minPesos
         goal: 0, // index in GOALS of David's current goal
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0 },
     };
 }
 
@@ -730,6 +731,41 @@ export function buyShells(state) {
     if (!state.escopeta || !spend(state, shellCost(state))) return false;
     state.shells += ESCOPETA.shells;
     return true;
+}
+
+/* ---------- la torre del vigilante ---------- */
+
+/** Don Efraín's wage for a shift: GUARD.wage.minutes of income (as la ruleta counts it), rounded up to 1.000. */
+export const guardWage = (state) => Math.max(GUARD.wage.min, Math.ceil((ruletaIncome(state) * GUARD.wage.minutes) / 1_000) * 1_000);
+
+export function buyGuard(state) {
+    if (state.guard || !spend(state, GUARD.cost)) return false;
+    state.guard = { pay: GUARD.shift, asleep: false }; // the first shift is in the price
+    return true;
+}
+
+/**
+ * Count down to Don Efraín's wage (`dt` game seconds). On payday he takes it
+ * from the cash, or falls asleep without it; asleep, he wakes (and is paid,
+ * starting a new shift) as soon as the cash covers it. Returns 'paid',
+ * 'asleep', 'awake' (paid after a nap), or null.
+ */
+export function guardPayday(state, dt) {
+    const guard = state.guard;
+    if (!guard) return null;
+    if (!guard.asleep && (guard.pay -= dt) > 0) return null;
+    const wage = guardWage(state);
+    if (state.pesos < wage) {
+        const fell = !guard.asleep;
+        guard.asleep = true;
+        return fell ? 'asleep' : null;
+    }
+    state.pesos -= wage;
+    state.stats.wages += wage;
+    guard.pay = GUARD.shift;
+    const woke = guard.asleep;
+    guard.asleep = false;
+    return woke ? 'awake' : 'paid';
 }
 
 /** What the police want for a shot neighbour: { fine, bribe }; a captain (after a mordida) doubles the fine, and `times` multiplies it (the chiva). */

@@ -1,0 +1,132 @@
+/*
+ * The Egg Finca — la torre del vigilante: Don Efraín in a watchtower by the
+ * back fence. No DOM: scene.js draws him and his laser, main.js reacts to
+ * his events.
+ *
+ * He's paid every GUARD.shift game seconds (state.js), and sleeps unpaid.
+ * Awake, he puts the laser on one target at a time, for GUARD.aim real
+ * seconds, and fires once at it:
+ *   - a zorro or a chucha, at the fence or in the yard;
+ *   - a vacuna man walking off after a no (not while he's at the gate).
+ * A hit kills it as la escopeta would. A miss (GUARD.miss) lands
+ * GUARD.missBy px off and hits whatever is there; the zorro and the chucha
+ * get angry (threats.js), and the vacuna man shoots his revenge himself,
+ * one hen at a time, then runs.
+ *
+ * world.aim = { target, timer, timerFull } while he aims (runtime only).
+ */
+
+import { GUARD, ROAD_Y, THREATS } from './data.js';
+import { shot } from './escopeta.js';
+import { guardPayday, loseHen, vacunaTakes } from './state.js';
+import { enrage } from './threats.js';
+
+const rand = (min, max) => min + Math.random() * (max - min);
+const HORIZON = 72; // a stray bullet lands no higher than the far edge of the grass
+
+/** Which way he faces when aiming at world x `tx`: -1 left, 1 right. */
+export const facing = (tx) => (tx < GUARD.x ? -1 : 1);
+/** Where his rifle's muzzle is, aiming at world x `tx`: out of the tower's window, on the side he faces. */
+export const muzzle = (tx) => ({ x: GUARD.x + facing(tx) * 12, y: GUARD.y - 36 });
+
+/** Where he aims at a target: a threat's body, or the vacuna man's back. */
+export function aimPoint(world, target) {
+    if (target === world.vacuna) return { x: target.x, y: ROAD_Y - 9 };
+    return { x: target.x, y: target.y - 4 };
+}
+
+/** What he'd aim at now: the threat first, then a refused vacuna man walking off. Each only once. */
+function pickTarget(world) {
+    const t = world.threat;
+    if (t && (t.phase === 'warn' || t.phase === 'hunt') && !t.guardShot) return t;
+    const v = world.vacuna;
+    if (v && v.refused && v.phase === 'leaving' && !v.guardShot && v.x > 0) return v;
+    return null;
+}
+
+/** Still worth aiming at: the same threat in the yard or at the fence, or the man still on his way out. */
+function stillThere(world, target) {
+    if (target === world.threat) return target.phase === 'warn' || target.phase === 'hunt';
+    if (target === world.vacuna) return target.phase === 'leaving' && target.x > 0;
+    return false;
+}
+
+/** Advance la torre: payday, the aim, the shot, and a missed vacuna man's revenge. `dt` game seconds, `real` real seconds. */
+export function stepGuard(world, dt, real) {
+    const { state } = world;
+    stepShootBack(world, dt);
+    const pay = guardPayday(state, dt);
+    if (pay) world.events.push({ type: `guard${pay[0].toUpperCase()}${pay.slice(1)}` }); // guardPaid, guardAsleep, guardAwake
+    if (!state.guard || state.guard.asleep) {
+        world.aim = null;
+        return;
+    }
+    if (world.aim && !stillThere(world, world.aim.target)) world.aim = null;
+    if (!world.aim) {
+        const target = pickTarget(world);
+        if (!target) return;
+        world.aim = { target, timer: GUARD.aim, timerFull: GUARD.aim };
+        world.events.push({ type: 'guardAim' });
+        return;
+    }
+    if ((world.aim.timer -= real) > 0) return;
+    const { target } = world.aim;
+    world.aim = null;
+    fireAt(world, target);
+}
+
+/** The shot: on the target, or (GUARD.miss) somewhere near it, and the target's answer to a miss. */
+function fireAt(world, target) {
+    target.guardShot = true;
+    const isVacuna = target === world.vacuna;
+    const at = aimPoint(world, target);
+    const hit = Math.random() >= GUARD.miss;
+    let x = at.x;
+    let y = at.y;
+    if (!hit) {
+        const a = Math.random() * Math.PI * 2;
+        const d = rand(...GUARD.missBy);
+        x += Math.cos(a) * d;
+        y = Math.max(HORIZON, Math.min(ROAD_Y + 2, y + Math.sin(a) * d * 0.6));
+    }
+    const from = muzzle(at.x);
+    // A hit goes into the target (as la escopeta would); a miss into whatever is where it lands.
+    const result = hit ? shot(world, target.x, isVacuna ? ROAD_Y : target.y, GUARD.radius) : shot(world, x, y, GUARD.radius);
+    const kind = isVacuna ? 'vacuna' : target.kind;
+    world.events.push({ type: 'guardShot', ...result, from, hit, target: kind, x, y });
+    if (hit) return;
+    // Missed: the target answers, if the stray bullet didn't get it anyway.
+    if (isVacuna) {
+        if (world.vacuna !== target) return;
+        target.phase = 'shooting';
+        target.shots = vacunaTakes(world.state);
+        target.timer = 0;
+        target.hit = 0;
+        world.revenge = null; // he does it himself, now
+    } else if (world.threat === target) enrage(world, target);
+}
+
+/** A missed vacuna man stands on the road shooting hens in the open, one every GUARD.backEvery game seconds, then runs. */
+function stepShootBack(world, dt) {
+    const v = world.vacuna;
+    if (v?.phase !== 'shooting') return;
+    if ((v.timer -= dt) > 0) return;
+    v.timer = GUARD.backEvery;
+    const { state } = world;
+    const open = state.hens > 1 && v.shots > 0 ? world.hens.filter((h) => h.mode !== 'inside') : [];
+    if (!open.length) {
+        v.phase = 'leaving';
+        v.flip = true;
+        v.run = true;
+        world.events.push({ type: 'vacunaFled', hens: v.hit });
+        return;
+    }
+    const hen = open[Math.floor(Math.random() * open.length)];
+    const i = world.hens.indexOf(hen);
+    world.hens.splice(i, 1);
+    loseHen(state, i, hen.x);
+    world.corpses.push({ x: hen.x, y: hen.y, flip: hen.flip, time: THREATS.corpse });
+    v.shots -= 1;
+    v.hit += 1;
+    world.events.push({ type: 'vacunaShot', from: { x: v.x + (hen.x < v.x ? -6 : 6), y: ROAD_Y - 9 }, x: hen.x, y: hen.y - 4 });
+}

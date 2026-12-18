@@ -47,10 +47,20 @@ export function fire(world, x, y) {
     state.stats.shots += 1;
     const angle = Math.random() * Math.PI * 2;
     const off = Math.sqrt(Math.random()) * ESCOPETA.spread;
-    const ix = x + Math.cos(angle) * off;
-    const iy = y + Math.sin(angle) * off;
+    const result = shot(world, x + Math.cos(angle) * off, y + Math.sin(angle) * off, ESCOPETA.radius);
+    world.events.push({ type: 'shot', ...result });
+    return result;
+}
+
+/**
+ * A shot landing at (ix, iy) that hits everything within `radius` px (la
+ * escopeta's, or the vigilante's bullet): what it hits, the chiva's fireball,
+ * and who comes to the gate about it (the sister, the police). Returns the
+ * same result as fire(), without an event.
+ */
+export function shot(world, ix, iy, radius) {
     const result = { x: ix, y: iy, kill: null, vacuna: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], chiva: null };
-    strike(world, ix, iy, ESCOPETA.radius, result);
+    strike(world, ix, iy, radius, result);
     if (result.chiva) strike(world, result.chiva.x, result.chiva.y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
         if (world.family?.phase === 'coming') world.family.names.push(...result.nephews);
@@ -62,7 +72,6 @@ export function fire(world, x, y) {
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
         if (result.chiva) world.policeLater.chiva = true;
     }
-    world.events.push({ type: 'shot', ...result });
     return result;
 }
 

@@ -519,6 +519,40 @@ export const ESCOPETA = {
     chiva: { radius: 30, wreck: 60, fine: 2 },
 };
 
+/**
+ * La torre: a watchtower by the back fence with a vigilante in it, bought
+ * once under Defensa (`cost`). Every `shift` game seconds he wants his wage:
+ * `wage.minutes` of income (as la ruleta counts it, at least `wage.min`).
+ * Without the money he sleeps in the tower, and wakes up (paid) as soon as
+ * there is enough. He goes home while David is away: no wage, no shots.
+ * Awake, he puts his laser sight on a zorro or a chucha (at the fence or in
+ * the yard), or on a vacuna man walking off after a no, for `aim` real
+ * seconds, then fires once at it. With chance `miss` the bullet lands
+ * `missBy` px off and hits whatever is there (as la escopeta's shot would,
+ * within `radius` px), and the target gets angry:
+ * - the zorro jumps in and kills the nearest hen on the spot;
+ * - the chucha grabs a beakful of eggs (everything she came for) and runs;
+ * - the vacuna man pulls a gun and shoots his revenge's hens himself, one
+ *   every `backEvery` game seconds, then runs (`run` × his walk).
+ * A hit does what la escopeta's would: a dead zorro or chucha, a dead man
+ * on the road and nobody coming for the hens.
+ */
+export const GUARD = {
+    name: 'Torre del vigilante',
+    desc: 'A watchtower by the back fence, and Don Efraín in it: retired from the army, a hunting rifle with a laser pointer taped on, and glasses he refuses to wear. He shoots zorros, chuchas and refused vacuna men. Usually.',
+    cost: 450_000,
+    shift: 300,
+    wage: { minutes: 0.5, min: 10_000 },
+    aim: 1.6,
+    miss: 0.25,
+    missBy: [16, 40],
+    radius: 3,
+    backEvery: 0.5,
+    run: 2.5,
+    x: 220, // the tower's feet, at the back of the yard
+    y: 99,
+};
+
 export const AREA_W = 240;
 
 /** Where hens can walk (y of their feet). */
@@ -748,6 +782,34 @@ export const TEXT = {
             chiva: (pesos) => `The police at the gate, sweating. "The chiva to the plaza blew up in front of this finca. With people on it." The fine: ${pesos}.`,
             ignored: (pesos) => `He got tired of waiting and wrote the fine anyway: ${pesos}, straight from the coffee tin.`,
         },
+    },
+    guard: {
+        bought: 'Don Efraín climbed the tower, saluted the hens and taped a laser pointer to his rifle. "Nobody touches this finca, patrón." His glasses stayed in his pocket.',
+        meta: (wage) => `Wage: ${wage} every 5 minutes · hits 3 shots in 4`,
+        asleep: (wage) => `Asleep: unpaid. He wakes up when there's ${wage}`,
+        owned: '✓ Contratado',
+        paid: (pesos) => `−${pesos} 💂`,
+        sleeps: (wage) => `No money for Don Efraín's wage (${wage}). He says he'll guard "with his eyes closed". Literally: he's asleep in the tower.`,
+        wakes: 'Don Efraín got his wage and woke up. He counted it twice.',
+        crack: '¡PAH!',
+        killed: {
+            fox: ['¡Le dio! Don Efraín got the zorro. He wants it noted in his file.', 'One shot, one zorro. Don Efraín blew on the barrel like in the movies.'],
+            chucha: ['Don Efraín got the chucha. "Enemy neutralised, patrón."', 'Chucha down. Don Efraín says it was a hard shot. It was standing still.'],
+        },
+        vacuna: 'Don Efraín put the red dot on the vacuna man\'s back and… down on the road. "Nobody saw anything, patrón." I\'m starting to worry about Don Efraín.',
+        missed: {
+            fox: 'Don Efraín missed, and the zorro took it personally. It jumped straight in and went for a hen.',
+            chucha: 'Don Efraín missed. The chucha grabbed every egg in reach and ran. I think she was laughing.',
+            vacuna: 'Don Efraín missed. The vacuna man pulled a pistol and started shooting hens. ¡Al suelo!',
+        },
+        shotBack: (n) => `He shot ${n === 1 ? 'a hen' : `${n} hens`} and ran off down the road. Don Efraín says the sun was in his eyes. At least nobody's coming back for more.`,
+        hen: (n) => (n === 1 ? 'Don Efraín\'s bullet missed and hit a hen. He says she moved.' : `Don Efraín\'s bullet went through ${n} hens. He says that's a skill.`),
+        neighbour: (name) => `Don Efraín missed and hit ${name}! She ran off holding her… she'll live. The police will want a word.`,
+        nephew: (names) => `Don Efraín missed and hit ${names.join(' and ')}. "He was in the line of fire, patrón." My sister is going to kill us both.`,
+        chick: (n) => (n === 1 ? 'Don Efraín\'s stray bullet got a pollito. He took his cap off.' : `${n} pollitos. One bullet. Don Efraín says it's a record.`),
+        pet: (names) => `Don Efraín\'s bullet hit ${names.join(' y ')}. He says from up there they look like zorros.`,
+        chiva: 'Don Efraín missed, the bullet hit the chiva\'s tank, and the chiva went up like a castillo. He says it\'s the chiva\'s fault for passing.',
+        robot: 'Don Efraín\'s bullet hit the Recogetrón. "It was looking at me funny, patrón."',
     },
     sancochoSure: (n, pesos) => `Sancocho: ${n === 1 ? 'one old hen' : `${n} old hens`} into the pot for ${pesos}? There's no taking it back.`,
     whileAway: (r) => [r.killed ? `While you were out the zorro got ${r.killed} ${r.killed === 1 ? 'hen' : 'hens'}.` : '', r.eaten ? `The chucha ate ${r.eaten} eggs.` : ''].filter(Boolean).join(' '),

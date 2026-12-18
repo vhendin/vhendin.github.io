@@ -7,7 +7,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, NEIGHBOUR, OFFLINE, RULETA, TEXT, TICK_MS } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, GUARD, NEIGHBOUR, OFFLINE, RULETA, TEXT, TICK_MS } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -153,6 +153,12 @@ function startGame() {
         buyShells() {
             S.buyShells(state);
         },
+        buyGuard() {
+            if (!S.buyGuard(state)) return;
+            sfx('fanfare');
+            scene.centerOn(GUARD.x);
+            ui.say(TEXT.guard.bought, 'happy', 8000);
+        },
         shoot() {
             if (aiming) return setAiming(false);
             if (!canShoot(world)) return;
@@ -217,7 +223,7 @@ function startGame() {
      * buys (FANFARE), which play a fanfare of their own when they go through.
      */
     function withSounds(actions) {
-        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'openRuleta', 'sancocho']);
+        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho']);
         for (const [name, run] of Object.entries(actions)) {
             if (typeof run !== 'function' || name === 'sound') continue;
             actions[name] = (...args) => {
@@ -414,6 +420,7 @@ function startGame() {
             }
             if (event.type === 'channelSold') onChannelSold(event);
             if (event.type === 'shot') onShot(event);
+            if (event.type.startsWith('guard') || event.type.startsWith('vacunaS') || event.type === 'vacunaFled') onGuard(event);
             if (event.type === 'policeHere') {
                 sfx('whistle');
                 askPolice(event);
@@ -507,7 +514,8 @@ function startGame() {
             for (const dx of [-5, 0, 5]) scene.float('🪶', event.x + dx, event.y - 8, 'small');
         }
         if (type === 'eggEaten') scene.float(`-${event.count} 🥚`, event.x, event.y - 12, 'small');
-        if (type === 'threatGone' && (event.killed || event.eaten)) {
+        if (type === 'threatGone' && event.enraged) sfx(event.killed ? 'sad' : 'nope');
+        else if (type === 'threatGone' && (event.killed || event.eaten)) {
             // The first loss with no defences bought: David points at the Defensa section.
             const advise = !state.defences.length && !state.tips.includes('defence');
             if (advise) state.tips.push('defence');
@@ -518,19 +526,59 @@ function startGame() {
         }
     }
 
-    /** La escopeta went off: a bang where it landed (and the chiva going up), feathers, and David on what it hit (the worst first). */
-    function onShot({ x, y, kill, vacuna, hens, neighbour, nephews, robot, chicks, pets, chiva }) {
+    /** La escopeta went off: a bang where it landed, and David on what it hit (the worst first). */
+    function onShot(result) {
         const t = TEXT.escopeta;
-        scene.blast(x, y);
-        scene.float(t.bang, x, y - 10, 'bang');
+        scene.blast(result.x, result.y);
+        scene.float(t.bang, result.x, result.y - 10, 'bang');
         sfx('bang');
+        if (sayHits(result, t)) return;
+        if (result.vacuna) ui.say(t.vacuna, 'surprised', 8000);
+        else if (result.kill) ui.say(pick(t.killed[result.kill]), 'happy', 6000);
+        else ui.say(pick(t.miss), 'worried', 5000);
+    }
+
+    /**
+     * Don Efraín and his tower: the laser's beep, his shot (a streak from the
+     * tower, then what it hit, or the target's answer to a miss), a missed
+     * vacuna man shooting hens, and the wage.
+     */
+    function onGuard(event) {
+        const t = TEXT.guard;
+        const { type } = event;
+        if (type === 'guardAim') sfx('laser');
+        if (type === 'guardPaid') scene.float(t.paid(formatPesos(S.guardWage(state))), GUARD.x, GUARD.y - 44, 'small');
+        if (type === 'guardAsleep') ui.say(t.sleeps(formatPesos(S.guardWage(state))), 'worried', 8000);
+        if (type === 'guardAwake') ui.say(t.wakes, 'happy', 6000);
+        if (type === 'vacunaShot') {
+            scene.tracer(event.from, event.x, event.y);
+            sfx('crack');
+            setTimeout(() => sfx('kill'), 100);
+            for (const dx of [-5, 0, 5]) scene.float('🪶', event.x + dx, event.y - 4, 'small');
+        }
+        if (type === 'vacunaFled' && event.hens) ui.say(t.shotBack(event.hens), 'sad', 9000);
+        if (type !== 'guardShot') return;
+        scene.tracer(event.from, event.x, event.y);
+        scene.float(t.crack, event.x, event.y - 10, 'bang');
+        sfx('crack');
+        if (sayHits(event, t)) return;
+        if (event.vacuna) ui.say(t.vacuna, 'surprised', 8000);
+        else if (event.kill) ui.say(pick(t.killed[event.kill]), 'happy', 6000);
+        else ui.say(t.missed[event.target], 'worried', 8000);
+    }
+
+    /**
+     * What a shot (la escopeta's or Don Efraín's) hit besides a threat or a
+     * vacuna man: the chiva going up, sounds and feathers, and David on the
+     * worst of it, in the lines of `t`. Returns true if he said anything.
+     */
+    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, chiva }, t) {
         if (chiva) {
             scene.explode(chiva.x, chiva.y);
             setTimeout(() => sfx('boom'), 60);
             scene.float('¡BUUUM!', chiva.x, chiva.y - 30, 'bang');
         }
-        if (neighbour || nephews.length) setTimeout(() => sfx('yelp'), 150);
-        else if (pets.length) setTimeout(() => sfx('yelp'), 150);
+        if (neighbour || nephews.length || pets.length) setTimeout(() => sfx('yelp'), 150);
         else if (robot) setTimeout(() => sfx('zap'), 120);
         else if (hens || chicks) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
@@ -543,9 +591,8 @@ function startGame() {
         else if (hens) ui.say(t.hen(hens), 'sad', 8000);
         else if (chicks) ui.say(t.chick(chicks), 'sad', 8000);
         else if (robot) ui.say(t.robot, 'worried', 8000);
-        else if (vacuna) ui.say(t.vacuna, 'surprised', 8000);
-        else if (kill) ui.say(pick(t.killed[kill]), 'happy', 6000);
-        else ui.say(pick(t.miss), 'worried', 5000);
+        else return false;
+        return true;
     }
 
     /**
