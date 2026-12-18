@@ -205,12 +205,17 @@ export function createScene(host, sprites, world, { onTap }) {
 
     /**
      * A shot landing at world (x, y): a white flash over the farm, a burst of
-     * fire at the impact, the pellet holes around it, smoke rising, and the
+     * fire at the impact, the pellet holes over the whole spread (ESCOPETA.radius
+     * px around it, as far as the shot hits), smoke rising, and the
      * scene shakes (unless the player prefers reduced motion).
      */
     function blast(x, y) {
         const at = performance.now();
-        const pellets = Array.from({ length: 9 }, () => [Math.round((Math.random() - 0.5) * 14), Math.round((Math.random() - 0.5) * 8)]);
+        const pellets = Array.from({ length: 16 }, () => {
+            const a = Math.random() * Math.PI * 2;
+            const r = Math.sqrt(Math.random()) * ESCOPETA.radius;
+            return [Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r)];
+        });
         const puffs = Array.from({ length: 4 }, (_, i) => [(i - 1.5) * 4, (Math.random() - 0.5) * 6, 3 + Math.floor(Math.random() * 3)]);
         blasts.push({ x, y, at, pellets, puffs });
         shake(at, SHAKE_MS, 6);

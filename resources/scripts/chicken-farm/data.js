@@ -510,7 +510,7 @@ export const ESCOPETA = {
     packMinutes: 1,
     minPack: 20_000,
     spread: 5,
-    radius: 3,
+    radius: 9,
     peace: 2,
     scared: 240,
     police: { after: [40, 90], share: 0.1, min: 50_000, bribe: 0.5, comeback: 0.3, back: [120, 240], wait: 20 },
