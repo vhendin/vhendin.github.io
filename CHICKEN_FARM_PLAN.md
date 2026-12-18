@@ -309,6 +309,10 @@ docs/CHICKEN-FARM.md
 - [x] Broke and out of feed: the first time, Doña Fanny at the agropecuaria gives one sack free (a card from David, once per farm); after that David says to sell eggs until a sack is affordable
 - [x] Pickup countdowns under the sell button (playtest: hard to plan without knowing what's coming): every active channel, soonest first; the super's line goes red with the fine when the basket is short
 
+### Bugs
+
+- [ ] Refreshing during la vacuna makes the extortionist vanish: the page reloads and he's gone, unpaid. Likely cause: the visit (`world.vacuna`) lives only in the runtime world, not in the save, and `vacunaTimer` was already reset when he came. The same probably goes for the police at the gate and a threat in the yard. Fix: save the visit (or bring him back at the gate on load)
+
 ---
 
 ## 8. Open questions
