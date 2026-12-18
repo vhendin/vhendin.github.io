@@ -1,18 +1,29 @@
 /*
- * The Egg Finca — sound effects, synthesised with the Web Audio API (no audio
- * files): square/triangle/saw blips and filtered noise in a chiptune style.
+ * The Egg Finca — sound effects and music, synthesised with the Web Audio API
+ * (no audio files): square/triangle/saw blips and filtered noise in a
+ * chiptune style.
  *
  * Browsers only allow sound after a user gesture, so the AudioContext starts
- * on the first tap or key press. Sound is on by default; the 🔊 toggle mutes
- * it and the choice is kept in localStorage (apart from the save, so "Start
- * over" keeps it). Each effect has a minimum gap between plays and only so
- * many sounds play at once, so a busy farm doesn't turn into noise.
+ * on the first tap or key press. Effects and music are on by default; the 🔊
+ * and 🎵 toggles turn each off, and the choices are kept in localStorage
+ * (apart from the save, so "Start over" keeps them). Each effect has a minimum
+ * gap between plays and only so many sounds play at once, so a busy farm
+ * doesn't turn into noise.
+ *
+ * The music is a step sequencer: a 16-bar chiptune cumbia in A minor, looped,
+ * quieter than the effects. When something attacks the farm (setMood('tense'))
+ * it stops with a record scratch and a tense 2-bar loop plays until it's over;
+ * then the cumbia picks up again at the bar where it stopped.
  */
 
 const MUTE_KEY = 'egg-finca-muted';
 const VOLUME = 0.22;
 const MAX_VOICES = 14;
 const GAP = 0.05; // default seconds between two plays of one effect
+const MUSIC_KEY = 'egg-finca-music-off';
+const MUSIC_VOLUME = 0.1;
+const STEP = 60 / 96 / 4; // a 16th note at 96 BPM: a bar is 2,5 s
+const AHEAD = 0.12; // seconds of music scheduled ahead of the clock
 
 /** A4 = 440 Hz; `s` semitones up (or down). */
 const note = (s) => 440 * 2 ** (s / 12);
@@ -20,6 +31,37 @@ const C5 = 3;
 const E5 = 7;
 const G5 = 10;
 const C6 = 15;
+
+/*
+ * The cumbia, in semitones from A4. Every bar has a chord; the bass plays its
+ * root and fifth, the accordion stabs it on the off-beats. The lead is one
+ * list of [semitone or null for a rest, length in 16ths] per bar (16 per bar).
+ */
+const CHORDS = { Am: [0, 3, 7], Dm: [5, 8, 12], E: [7, 11, 14], Bb: [1, 5, 8] };
+const BASS = { Am: [-24, -17], Dm: [-19, -12], E: [-17, -10], Bb: [-23, -16] };
+const CUMBIA = {
+    chords: ['Am', 'Am', 'E', 'E', 'Am', 'Dm', 'E', 'Am', 'Dm', 'Am', 'E', 'Am', 'Dm', 'Am', 'E', 'Am'],
+    lead: [
+        [[7, 2], [12, 2], [12, 2], [11, 2], [12, 4], [7, 4]],
+        [[8, 2], [7, 2], [5, 2], [3, 2], [5, 4], [null, 4]],
+        [[11, 2], [11, 2], [8, 2], [11, 2], [14, 4], [11, 4]],
+        [[12, 2], [11, 2], [8, 2], [7, 2], [5, 4], [null, 4]],
+        [[7, 2], [12, 2], [12, 2], [11, 2], [12, 4], [15, 4]],
+        [[17, 2], [15, 2], [14, 2], [12, 2], [14, 4], [8, 4]],
+        [[7, 2], [8, 2], [11, 2], [14, 2], [12, 2], [11, 2], [8, 4]],
+        [[12, 6], [null, 2], [7, 2], [11, 2], [12, 4]],
+        [[17, 4], [17, 2], [15, 2], [17, 4], [20, 4]],
+        [[19, 4], [15, 2], [12, 2], [15, 8]],
+        [[14, 4], [14, 2], [11, 2], [14, 2], [17, 2], [14, 4]],
+        [[12, 8], [null, 4], [7, 2], [8, 2]],
+        [[8, 2], [12, 2], [17, 2], [12, 2], [20, 4], [17, 4]],
+        [[19, 2], [17, 2], [15, 2], [12, 2], [15, 4], [12, 4]],
+        [[11, 2], [14, 2], [17, 2], [20, 2], [19, 4], [17, 2], [14, 2]],
+        [[12, 4], [null, 2], [7, 2], [12, 4], [null, 4]],
+    ],
+};
+/** The attack loop: two bars, A minor and B flat, over and over. */
+const TENSE = { chords: ['Am', 'Bb'] };
 
 export function createAudio() {
     let ctx = null;
@@ -30,6 +72,13 @@ export function createAudio() {
         muted = localStorage.getItem(MUTE_KEY) === '1';
     } catch {
         // No storage (private mode): sound on, not remembered.
+    }
+    let musicOut = null;
+    let musicOn = true;
+    try {
+        musicOn = localStorage.getItem(MUSIC_KEY) !== '1';
+    } catch {
+        // No storage: music on, not remembered.
     }
     let voices = 0;
     const last = {};
@@ -42,9 +91,13 @@ export function createAudio() {
         out = ctx.createGain();
         out.gain.value = muted ? 0 : VOLUME;
         out.connect(ctx.destination);
+        musicOut = ctx.createGain();
+        musicOut.gain.value = musicOn ? MUSIC_VOLUME : 0;
+        musicOut.connect(ctx.destination);
         noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = noiseBuf.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+        startMusic();
     }
     for (const type of ['pointerdown', 'keydown']) {
         document.addEventListener(type, () => {
@@ -59,18 +112,26 @@ export function createAudio() {
         else ctx.resume();
     });
 
+    /** Effects count towards MAX_VOICES while they sound; music notes don't. */
+    function count(node, dest) {
+        if (dest !== out) return;
+        voices += 1;
+        node.onended = () => { voices -= 1; };
+    }
+
     /** An oscillator note at time `t` (seconds from now): pitch `freq` (gliding to `to`), fading over `dur`. */
-    function tone(t, { freq, to, dur, type = 'square', vol = 0.3, attack = 0.005, vibrato = 0 }) {
+    function tone(t, { freq, to, dur, type = 'square', vol = 0.3, attack = 0.005, vibrato = 0, rate = 18, detune = 0, sustain = false, dest = out }) {
         const at = ctx.currentTime + t;
         const o = ctx.createOscillator();
         const g = ctx.createGain();
         o.type = type;
+        o.detune.value = detune;
         o.frequency.setValueAtTime(freq, at);
         if (to) o.frequency.exponentialRampToValueAtTime(to, at + dur);
         if (vibrato) {
             const lfo = ctx.createOscillator();
             const depth = ctx.createGain();
-            lfo.frequency.value = 18;
+            lfo.frequency.value = rate;
             depth.gain.value = vibrato;
             lfo.connect(depth).connect(o.frequency);
             lfo.start(at);
@@ -79,16 +140,17 @@ export function createAudio() {
         g.gain.setValueAtTime(0.0001, ctx.currentTime);
         g.gain.setValueAtTime(0.0001, at);
         g.gain.linearRampToValueAtTime(vol, at + attack);
+        // Sustained (music) notes hold their volume and let go at the end; the rest fade from the start.
+        if (sustain) g.gain.setValueAtTime(vol, Math.max(at + attack, at + dur - 0.04));
         g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-        o.connect(g).connect(out);
-        voices += 1;
-        o.onended = () => { voices -= 1; };
+        o.connect(g).connect(dest);
+        count(o, dest);
         o.start(at);
         o.stop(at + dur + 0.05);
     }
 
     /** Filtered white noise at time `t`: `filter` type at `freq` Hz (sweeping to `to`), fading over `dur`. */
-    function noise(t, { dur, vol = 0.3, filter = 'lowpass', freq = 1200, to, q = 1, attack = 0.003 }) {
+    function noise(t, { dur, vol = 0.3, filter = 'lowpass', freq = 1200, to, q = 1, attack = 0.003, dest = out }) {
         const at = ctx.currentTime + t;
         const src = ctx.createBufferSource();
         src.buffer = noiseBuf;
@@ -103,9 +165,8 @@ export function createAudio() {
         g.gain.setValueAtTime(0.0001, at);
         g.gain.linearRampToValueAtTime(vol, at + attack);
         g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-        src.connect(f).connect(g).connect(out);
-        voices += 1;
-        src.onended = () => { voices -= 1; };
+        src.connect(f).connect(g).connect(dest);
+        count(src, dest);
         src.start(at);
         src.stop(at + dur + 0.05);
     }
@@ -117,6 +178,101 @@ export function createAudio() {
             if (s !== null) tone(t, { freq: note(s), dur: d * 1.1, type, vol });
             t += d + gap;
         }
+    }
+
+    /* ---------- the music ---------- */
+
+    let mood = 'calm'; // 'calm': the cumbia; 'tense': the attack loop
+    let timer = null; // the scheduler's interval while music plays
+    let nextAt = 0; // clock time of the next 16th
+    let step = 0; // 16ths since the current loop started
+    let calmBar = 0; // the cumbia's bar to pick up at after an attack
+
+    /** A music note at clock time `at`, `steps` 16ths long. */
+    function m(at, opts) {
+        tone(at - ctx.currentTime, { ...opts, dest: musicOut });
+    }
+    function hit(at, opts) {
+        noise(at - ctx.currentTime, { ...opts, dest: musicOut });
+    }
+
+    /** One 16th of the cumbia: güira, bombo, tambora, bass, accordion chords and the lead. */
+    function cumbiaStep(i, at) {
+        const bar = Math.floor(i / 16) % CUMBIA.chords.length;
+        const pos = i % 16;
+        const chord = CUMBIA.chords[bar];
+        const [root, fifth] = BASS[chord];
+        // Güira: a long scrape on the off-beat, short ones in between (chi-ki-chi-ki).
+        if (pos % 2 === 0) hit(at, { dur: pos % 4 === 2 ? 0.1 : 0.035, vol: pos % 4 === 2 ? 0.11 : 0.06, filter: 'highpass', freq: 6000 });
+        else if (pos % 4 === 3) hit(at, { dur: 0.02, vol: 0.035, filter: 'highpass', freq: 7000 });
+        // Bombo on 1 and 3, the tambora on 2 and 4, with a pickup every other bar.
+        if (pos === 0 || pos === 8) m(at, { freq: 110, to: 45, dur: 0.16, type: 'sine', vol: 0.55 });
+        if (pos === 4 || pos === 12) m(at, { freq: 230, to: 140, dur: 0.1, type: 'triangle', vol: 0.3 });
+        if (pos === 14 && bar % 2) m(at, { freq: 270, to: 170, dur: 0.08, type: 'triangle', vol: 0.2 });
+        // Bass: root, root, fifth, fifth, pushed a little ahead of the beat.
+        const bass = { 0: [root, 3], 6: [root, 2], 8: [fifth, 3], 14: [fifth, 2] }[pos];
+        if (bass) m(at, { freq: note(bass[0]), dur: bass[1] * STEP * 0.9, type: 'triangle', vol: 0.5, sustain: true });
+        // Accordion chords on the off-beats.
+        if (pos % 4 === 2) for (const n of CHORDS[chord]) m(at, { freq: note(n), dur: STEP * 0.8, vol: 0.035, sustain: true });
+        // The lead, a bar at a time: two squares a little out of tune with a slow wobble, like an accordion.
+        if (pos === 0) {
+            let t = at;
+            for (const [n, len] of CUMBIA.lead[bar]) {
+                if (n !== null) {
+                    const freq = note(n);
+                    for (const detune of [-7, 7]) m(t, { freq, dur: len * STEP * 0.92, vol: 0.07, detune, vibrato: freq * 0.006, rate: 5.5, attack: 0.01, sustain: true });
+                }
+                t += len * STEP;
+            }
+        }
+    }
+
+    /** One 16th of the attack loop: a pulsing low saw, a kick on every beat, ticking and a high tremolo. */
+    function tenseStep(i, at) {
+        const bar = Math.floor(i / 16) % TENSE.chords.length;
+        const pos = i % 16;
+        const [root] = BASS[TENSE.chords[bar]];
+        if (pos % 2 === 0) m(at, { freq: note(root + (pos % 4 ? 12 : 0)), dur: STEP * 1.6, type: 'sawtooth', vol: 0.22 });
+        if (pos % 4 === 0) m(at, { freq: 120, to: 40, dur: 0.18, type: 'sine', vol: 0.6 });
+        if (pos >= 13 && bar === 1) m(at, { freq: 200 + pos * 10, to: 120, dur: 0.08, type: 'triangle', vol: 0.25 });
+        hit(at, { dur: 0.02, vol: pos % 4 === 2 ? 0.06 : 0.03, filter: 'highpass', freq: 8000 });
+        if (pos % 2 === 1) m(at, { freq: note(19 + bar), dur: STEP * 0.7, type: 'triangle', vol: 0.05 });
+    }
+
+    /** Schedules the 16ths that fall within the next AHEAD seconds. */
+    function schedule() {
+        if (ctx.state !== 'running') return;
+        // A throttled timer fell behind: skip ahead rather than play a pile of notes at once.
+        if (nextAt < ctx.currentTime) nextAt = ctx.currentTime + 0.05;
+        while (nextAt < ctx.currentTime + AHEAD) {
+            if (mood === 'calm') {
+                cumbiaStep(step, nextAt);
+                calmBar = Math.floor(step / 16) % CUMBIA.chords.length;
+            } else tenseStep(step, nextAt);
+            step += 1;
+            nextAt += STEP;
+        }
+    }
+
+    /** Starts the current loop (the cumbia at its bar, or the attack loop from the top), after `delay` seconds. */
+    function startMusic(delay = 0.1) {
+        if (timer || !ctx || !musicOn) return;
+        step = mood === 'calm' ? calmBar * 16 : 0;
+        nextAt = ctx.currentTime + delay;
+        timer = setInterval(schedule, 25);
+        schedule();
+    }
+
+    function stopMusic() {
+        clearInterval(timer);
+        timer = null;
+    }
+
+    /** The needle dragged across the record: what an attack sounds like to the cumbia. */
+    function scratch() {
+        hit(ctx.currentTime, { dur: 0.12, vol: 0.5, filter: 'bandpass', freq: 500, to: 2600, q: 4 });
+        hit(ctx.currentTime + 0.12, { dur: 0.16, vol: 0.45, filter: 'bandpass', freq: 2600, to: 300, q: 4 });
+        m(ctx.currentTime, { freq: 500, to: 70, dur: 0.3, type: 'sawtooth', vol: 0.25 });
     }
 
     /* ---------- the effects: name → [recipe, minimum gap in seconds] ---------- */
@@ -182,6 +338,37 @@ export function createAudio() {
             }
             if (out) out.gain.setTargetAtTime(muted ? 0 : VOLUME, ctx.currentTime, 0.02);
             return muted;
+        },
+        get musicOn() {
+            return musicOn;
+        },
+        /** Music on or off (remembered). Back on, the cumbia picks up where it stopped. */
+        toggleMusic() {
+            musicOn = !musicOn;
+            try {
+                localStorage.setItem(MUSIC_KEY, musicOn ? '0' : '1');
+            } catch {
+                // Not remembered.
+            }
+            if (!ctx) return musicOn;
+            musicOut.gain.setTargetAtTime(musicOn ? MUSIC_VOLUME : 0, ctx.currentTime, 0.02);
+            if (musicOn) startMusic();
+            else stopMusic();
+            return musicOn;
+        },
+        /**
+         * 'tense' while something attacks the farm, 'calm' otherwise (call it
+         * every frame; only a change does anything). Going tense, the cumbia
+         * stops with a scratch and the attack loop starts; going calm, the
+         * cumbia comes back at the bar where it stopped.
+         */
+        setMood(next) {
+            if (next === mood) return;
+            mood = next;
+            if (!timer) return;
+            stopMusic();
+            if (next === 'tense') scratch();
+            startMusic(next === 'tense' ? 0.35 : 0.6);
         },
     };
 }

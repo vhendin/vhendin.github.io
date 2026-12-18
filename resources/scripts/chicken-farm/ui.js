@@ -101,11 +101,14 @@ export function createUI(root, state, sprites, actions) {
     const feed = stat(bar, '🌽', 'Feed (raciones)');
     const hens = stat(bar, '🐔', 'Hens / seats in coops');
     const rate = el('div', 'rate');
-    // Sound on/off (audio.js keeps the choice).
+    // Music and sound on/off (audio.js keeps the choices).
+    const musicBtn = el('button', 'sound-btn music-btn', '🎵');
+    musicBtn.type = 'button';
+    musicBtn.addEventListener('click', actions.toggleMusic);
     const soundBtn = el('button', 'sound-btn');
     soundBtn.type = 'button';
     soundBtn.addEventListener('click', actions.toggleSound);
-    bar.append(rate, soundBtn);
+    bar.append(rate, musicBtn, soundBtn);
 
     const layout = el('div', 'layout');
     const farm = el('div', 'farm');
@@ -502,7 +505,7 @@ export function createUI(root, state, sprites, actions) {
 
     /* ---------- per-frame refresh (cheap: only touches changed text) ---------- */
 
-    function update(time, { worried, paused, shoot = 'off', muted = false }) {
+    function update(time, { worried, paused, shoot = 'off', muted = false, music = true }) {
         baseMood = worried ? 'worried' : 'happy';
         animateFace(time);
         setText(pesos, `$${formatShort(state.pesos)}`);
@@ -530,6 +533,8 @@ export function createUI(root, state, sprites, actions) {
         setText(soundBtn, muted ? '🔈' : '🔊');
         soundBtn.setAttribute('aria-label', muted ? 'Sound off: turn on' : 'Sound on: mute');
         soundBtn.classList.toggle('off', muted);
+        musicBtn.setAttribute('aria-label', music ? 'Music on: turn off' : 'Music off: turn on');
+        musicBtn.classList.toggle('off', !music);
         shootBtn.hidden = shoot === 'off' || paused;
         shootBtn.classList.toggle('aiming', shoot === 'aiming');
         setText(shootText, shoot === 'aiming' ? '¡Apunte!' : `${TEXT.escopeta.button} ×${state.shells}`);

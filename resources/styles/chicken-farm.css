@@ -812,7 +812,7 @@ a {
         display: none;
     }
 
-    .sound-btn {
+    .music-btn {
         margin-left: auto;
     }
 }
@@ -1004,6 +1004,22 @@ a {
 
 .sound-btn.off {
     opacity: 0.6;
+}
+
+/* Music off: a red slash across the note. */
+.music-btn {
+    position: relative;
+}
+
+.music-btn.off::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 70%;
+    height: 2px;
+    background: #C8323A;
+    transform: translate(-50%, -50%) rotate(-45deg);
 }
 
 /* La ruleta's button: a red dot while a free spin waits. */

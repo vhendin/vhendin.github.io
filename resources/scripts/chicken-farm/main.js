@@ -73,6 +73,7 @@ function startGame() {
     const ui = createUI(root, state, sprites, withSounds({
         sound: sfx,
         toggleSound: () => audio.toggle(),
+        toggleMusic: () => audio.toggleMusic(),
         sell() {
             const { buyer } = state;
             if (buyer.phase !== 'here' || state.eggs === 0) sfx('nope');
@@ -553,6 +554,16 @@ function startGame() {
         ui.say(pick(TEXT.oldAge), 'sad', 7000);
     }
 
+    /**
+     * Something is after the farm: a threat at the fence or in the yard (not
+     * running off), la vacuna or the police on their way or at the gate, or a
+     * refused vacuna man walking off. The music goes tense.
+     */
+    function underAttack() {
+        const { threat: t, vacuna: v, police: p } = world;
+        return (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving');
+    }
+
     /** Closes the open police question, if any. */
     let closePolice = null;
 
@@ -659,8 +670,9 @@ function startGame() {
         if (!celebrating && !reporting && !spinning) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
         // La escopeta's button: up while there's something to shoot; aiming ends when the target is gone.
         const shootable = canShoot(world);
+        audio.setMood(underAttack() ? 'tense' : 'calm');
         if (aiming && (!shootable || frozen())) setAiming(false);
-        ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused, shoot: !shootable ? 'off' : aiming ? 'aiming' : 'ready', muted: audio.muted });
+        ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused, shoot: !shootable ? 'off' : aiming ? 'aiming' : 'ready', muted: audio.muted, music: audio.musicOn });
         requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
