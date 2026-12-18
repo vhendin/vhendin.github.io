@@ -4,11 +4,11 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    fiadoOwed, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
+    fiadoOwed, freeSpins, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
 /* ---------- number formatting (Spanish long scale) ---------- */
@@ -412,8 +412,14 @@ export function createUI(root, state, sprites, actions) {
     const pauseBtn = el('button', 'pause');
     pauseBtn.type = 'button';
     pauseBtn.addEventListener('click', actions.togglePause);
+    // La ruleta (from the first threat on): a dot on it while a free spin waits.
+    const ruletaBtn = el('button', 'ruleta-btn', '🎡');
+    ruletaBtn.type = 'button';
+    ruletaBtn.setAttribute('aria-label', 'La ruleta');
+    ruletaBtn.hidden = true;
+    ruletaBtn.addEventListener('click', actions.openRuleta);
     const timeBtns = el('div', 'time-btns');
-    timeBtns.append(pauseBtn, speedBtn);
+    timeBtns.append(ruletaBtn, pauseBtn, speedBtn);
     // While paused a cover lies over the farm; tap it to play on.
     const pauseCover = el('button', 'pause-cover');
     pauseCover.type = 'button';
@@ -490,6 +496,8 @@ export function createUI(root, state, sprites, actions) {
         pauseCover.hidden = !paused;
         setText(speedBtn, `⏩ ×${state.speed}`);
         speedBtn.classList.toggle('fast', state.speed > 1);
+        ruletaBtn.hidden = !ruletaOpen(state);
+        if (!ruletaBtn.hidden) ruletaBtn.classList.toggle('free', freeSpins(state) > 0);
         for (const row of items) row.update();
         updateFlock();
         updateTabs();
@@ -767,6 +775,7 @@ export function createUI(root, state, sprites, actions) {
         tienda: channelRows[0].row,
         sell: sellBtn,
         speed: speedBtn,
+        ruleta: ruletaBtn,
     };
 
     /** Blink a dashed frame around a target for a few seconds (or until it's tapped). */
@@ -866,6 +875,126 @@ export function createUI(root, state, sprites, actions) {
         backdrop.append(card);
         document.body.append(backdrop);
         setTimeout(() => btn.focus(), 600);
+    }
+
+    /* ---------- la ruleta ---------- */
+
+    /**
+     * The prize wheel: every slice of RULETA as wide as its weight, a pointer
+     * at the top, a line of text and the slices listed below. `spinLabel()`
+     * gives the spin button { text, ok } (ok: it can be paid); `spin()` pays
+     * and returns the slice the wheel stops on (null: not paid). The wheel
+     * turns there, then `landed(i)` does it and returns David's line. Closing
+     * runs `onClose`. Like ask(), the buttons ignore taps for a moment.
+     */
+    function ruleta({ spinLabel, spin, landed }, onClose) {
+        const backdrop = el('div', 'dialog-backdrop');
+        const card = el('div', 'dialog card ruleta');
+        const line = el('p', 'ruleta-line', TEXT.ruleta.intro);
+        const wheel = el('div', 'ruleta-wheel');
+        const canvas = wheelCanvas();
+        wheel.append(canvas, el('div', 'ruleta-pointer'));
+        const legend = el('ul', 'ruleta-legend');
+        for (const slice of RULETA.slices) {
+            const li = el('li', slice.bad ? 'bad' : '');
+            li.append(el('span', '', slice.icon), el('span', '', slice.name));
+            legend.append(li);
+        }
+        const spinBtn = el('button', 'btn btn-primary');
+        spinBtn.type = 'button';
+        const closeBtn = el('button', 'btn', TEXT.ruleta.close);
+        closeBtn.type = 'button';
+        const buttons = el('div', 'ask-btns');
+        buttons.append(spinBtn, closeBtn);
+        card.append(el('h2', 'ruleta-title', TEXT.ruleta.title), wheel, line, buttons, legend);
+        backdrop.append(card);
+        document.body.append(backdrop);
+
+        const opened = performance.now();
+        let turning = false;
+        let angle = 0; // degrees the wheel has turned, in total
+        const refresh = () => {
+            const { text, ok } = spinLabel();
+            if (!turning) setText(spinBtn, text); // the price of the next spin shows once this one has stopped
+            spinBtn.disabled = turning || !ok;
+            closeBtn.disabled = turning;
+        };
+        refresh();
+        setTimeout(() => spinBtn.focus(), 600);
+
+        spinBtn.addEventListener('click', () => {
+            if (turning || performance.now() - opened < 600) return;
+            const i = spin();
+            if (i === null) return refresh();
+            // Somewhere inside slice i (not on its edge) comes to rest under the pointer, after a few full turns.
+            const total = RULETA.slices.reduce((sum, s) => sum + s.weight, 0);
+            const start = RULETA.slices.slice(0, i).reduce((sum, s) => sum + s.weight, 0);
+            const at = ((start + RULETA.slices[i].weight * (0.2 + Math.random() * 0.6)) / total) * 360;
+            angle += 5 * 360 + ((((-at - angle) % 360) + 360) % 360);
+            const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 300 : 4200;
+            canvas.style.transition = `transform ${ms}ms cubic-bezier(0.12, 0.8, 0.2, 1)`;
+            canvas.style.transform = `rotate(${angle}deg)`;
+            turning = true;
+            line.classList.remove('pop');
+            setText(line, TEXT.ruleta.spinning);
+            refresh();
+            setTimeout(() => {
+                turning = false;
+                setText(line, landed(i));
+                line.classList.toggle('bad', !!RULETA.slices[i].bad);
+                void line.offsetWidth; // restart the animation
+                line.classList.add('pop');
+                refresh();
+            }, ms + 150);
+        });
+        closeBtn.addEventListener('click', () => {
+            if (turning || performance.now() - opened < 600) return;
+            backdrop.remove();
+            onClose();
+        });
+    }
+
+    /** The wheel's face, drawn once at the screen's resolution (it turns as a whole). */
+    function wheelCanvas() {
+        const size = 200;
+        const dpr = Math.min(3, window.devicePixelRatio || 1);
+        const canvas = el('canvas', 'ruleta-face');
+        canvas.width = canvas.height = size * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const c = size / 2;
+        const r = c - 3;
+        const total = RULETA.slices.reduce((sum, s) => sum + s.weight, 0);
+        let from = -Math.PI / 2; // the first slice starts at the top, the rest follow clockwise
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#2A1A12';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const slice of RULETA.slices) {
+            const span = (slice.weight / total) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.moveTo(c, c);
+            ctx.arc(c, c, r, from, from + span);
+            ctx.closePath();
+            ctx.fillStyle = slice.color;
+            ctx.fill();
+            ctx.stroke();
+            // The icon, upright as seen from the middle, smaller in a thin slice.
+            const mid = from + span / 2;
+            ctx.save();
+            ctx.translate(c + Math.cos(mid) * r * 0.7, c + Math.sin(mid) * r * 0.7);
+            ctx.rotate(mid + Math.PI / 2);
+            ctx.font = `${Math.round(Math.min(24, 10 + span * 22))}px system-ui, sans-serif`;
+            ctx.fillText(slice.icon, 0, 1);
+            ctx.restore();
+            from += span;
+        }
+        ctx.beginPath();
+        ctx.arc(c, c, 14, 0, Math.PI * 2);
+        ctx.fillStyle = '#F3ECDD';
+        ctx.fill();
+        ctx.stroke();
+        return canvas;
     }
 
     /* ---------- a met goal: popup with confetti ---------- */
@@ -975,5 +1104,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, openCoop, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, highlight };
 }

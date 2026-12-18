@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, FEED_ORDER, FOX, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -21,6 +21,7 @@ export function createState() {
         henAges: [{ n: START.hens, age: 0 }], // the same hens in batches [{ n, age }], oldest first (hen order): `age` in game seconds
         retired: 0, // hens retired to the pasture, ever
         boosts: { next: BOOSTS.first, on: {} }, // `next`: game seconds until a boost turns up (counting from BOOSTS.minHens hens); `on`: game seconds left of each running boost, by id
+        ruleta: { day: '', bought: 0, extra: 0 }, // `day`: the local day the last daily free spin was used; `bought`: spins bought that day; `extra`: free spins the wheel gave
         incubator: null, // { level, eggs, timer, chicks: [{ n, timer }] } once la incubadora is bought: eggs hatching (`timer` game seconds left), chicks growing
         coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i; `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
@@ -42,7 +43,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0 },
     };
 }
 
@@ -75,7 +76,7 @@ export function load() {
         // Saves from before hen ages: the whole flock starts young.
         const flock = (saved.henAges || []).reduce((sum, b) => sum + b.n, 0);
         if (saved.hens !== undefined && flock !== saved.hens) saved.henAges = saved.hens ? [{ n: saved.hens, age: 0 }] : [];
-        return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, stats: { ...fresh.stats, ...saved.stats } };
+        return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, ruleta: { ...fresh.ruleta, ...saved.ruleta }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
     }
@@ -502,6 +503,51 @@ export function renewHens(state, k) {
     return k;
 }
 
+/* ---------- la ruleta ---------- */
+
+/** The wheel opens with the threats: once the flock has reached THREATS.minHens. */
+export const ruletaOpen = (state) => state.threatTimer !== null;
+
+/** The local calendar day, "2026-12-18": the daily free spin resets when it changes. */
+export function today(date = new Date()) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** Free spins waiting: today's, if not used yet, plus any the wheel gave. */
+export const freeSpins = (state, day = today()) => (state.ruleta.day !== day ? 1 : 0) + state.ruleta.extra;
+
+/** Pesos a minute, as la ruleta counts them: the flock's laying at the neighbour's price (at least RULETA.minIncome). */
+export const ruletaIncome = (state) => Math.max(RULETA.minIncome, eggsPerSecond(state) * 60 * EGG.price);
+
+/** A bought spin: RULETA.costMinutes of income, doubling with each spin bought the same day. */
+export function spinCost(state, day = today()) {
+    const bought = state.ruleta.day === day ? state.ruleta.bought : 0;
+    return Math.ceil((ruletaIncome(state) * RULETA.costMinutes) / 1_000) * 1_000 * RULETA.costGrowth ** bought;
+}
+
+/** Pay for a spin: the daily free one, then a free one the wheel gave, then pesos. False if it can't be paid. */
+export function paySpin(state, day = today()) {
+    const r = state.ruleta;
+    if (r.day !== day) {
+        r.day = day;
+        r.bought = 0;
+    } else if (r.extra > 0) {
+        r.extra -= 1;
+    } else if (spend(state, spinCost(state, day))) {
+        r.bought += 1;
+    } else {
+        return false;
+    }
+    state.stats.spins += 1;
+    return true;
+}
+
+/** `n` young hens join the flock for free (la ruleta). */
+export function giftHens(state, n) {
+    state.hens += n;
+    state.henAges.push({ n, age: 0 });
+}
+
 /** Old hens go in the pot. Returns { count, pesos }. */
 export function sancocho(state) {
     const pesos = sancochoPay(state);
@@ -610,8 +656,8 @@ export function buyDefence(state, id) {
     return true;
 }
 
-/** Hen i (in hen order) is killed: she leaves the flock, and gets a cross by the fence at `x`. */
-export function loseHen(state, i, x) {
+/** Hen i (in hen order) is killed: she leaves the flock, and gets a cross by the fence at `x` (unless `cross` is false). */
+export function loseHen(state, i, x, cross = true) {
     let k = i;
     for (let b = 0; b < state.henAges.length; b++) {
         const batch = state.henAges[b];
@@ -624,7 +670,7 @@ export function loseHen(state, i, x) {
     }
     state.hens -= 1;
     state.stats.killed += 1;
-    state.memorials.push({ x: Math.round(x), age: 0 });
+    if (cross) state.memorials.push({ x: Math.round(x), age: 0 });
 }
 
 /** Memorial crosses age by `dt` game seconds and are taken down after THREATS.memorial. */

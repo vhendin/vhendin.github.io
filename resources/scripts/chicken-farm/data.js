@@ -127,6 +127,39 @@ export const BOOSTS = {
     ],
 };
 
+/**
+ * La ruleta: a prize wheel, open from the first threat on (when the flock
+ * first reaches THREATS.minHens). One free spin a day (local calendar day);
+ * more cost `costMinutes` of income, doubling (`costGrowth`) with each one
+ * bought the same day. Income here is the flock's laying at the neighbour's
+ * price, at least `minIncome` pesos a minute. A slice's `weight` is its share
+ * of the wheel (they add up to 100): mostly good, now and then bad.
+ * - premio, plata: `minutes` of income in pesos.
+ * - gallinas: `share` of the flock as young hens (`min` to `max`).
+ * - boost: a random boost (BOOSTS) starts.
+ * - otra: another free spin.
+ * - oro: `eggs` golden eggs drop in the yard.
+ * - dian: a tax audit takes `share` of the cash.
+ * - vacuna: la vacuna comes now (if the cash is too small for him, el zorro does).
+ * - gripe: `share` of the flock dies; a flock under `minHens` is spared.
+ */
+export const RULETA = {
+    costMinutes: 3,
+    costGrowth: 2,
+    minIncome: 2_000,
+    slices: [
+        { id: 'premio', name: 'Premio gordo', icon: '💰', weight: 10, minutes: 10, color: '#F3C33C' },
+        { id: 'gallinas', name: 'Gallinas', icon: '🐔', weight: 15, share: 0.1, min: 2, max: 30, color: '#7CC6E6' },
+        { id: 'dian', name: 'La DIAN', icon: '🧾', weight: 12, share: 0.2, bad: true, color: '#C8323A' },
+        { id: 'plata', name: 'Platica', icon: '💵', weight: 18, minutes: 3, color: '#5A9E4E' },
+        { id: 'oro', name: 'Huevos de oro', icon: '🥚', weight: 10, eggs: 3, color: '#F3ECDD' },
+        { id: 'vacuna', name: 'La vacuna', icon: '🕶️', weight: 8, bad: true, color: '#8A5A2B' },
+        { id: 'boost', name: 'Un antojo', icon: '🎁', weight: 14, color: '#2F6FAE' },
+        { id: 'otra', name: 'Otra vuelta', icon: '🔄', weight: 8, color: '#EFE2C0' },
+        { id: 'gripe', name: 'Gripe aviar', icon: '☠️', weight: 5, share: 0.5, minHens: 10, bad: true, color: '#2A1A12' },
+    ],
+};
+
 /** Shop items. Scaling items cost `base × growth^bought` (hens: a gentler polynomial), rounded up to 100 pesos. */
 export const SHOP = {
     hen: {
@@ -523,6 +556,7 @@ export const TEXT = {
         basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket: eggs keep longer in it.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
         incubator: 'Old hens and no money to replace them? Hatch our own, parce. An "Incubadora casera" turns basket eggs into pollitos, and each one takes an old hen\'s seat when it grows up. In the shop, under the old hens.',
+        ruleta: 'My tío won a ruleta at the feria in Girardota and gave it to me. One free spin a day, parce: the 🎡 button on the farm. It mostly pays. Mostly.',
         defence: 'We can\'t watch the fence all day, parce. Look under Defensa in the shop: barbed wire, Firulais, Michi. They stop most of them before they get in.',
     },
     // Threats (threats.js): the first warning of each kind explains what to do.
@@ -567,6 +601,27 @@ export const TEXT = {
     },
     boostGone: (name) => `The ${name.toLowerCase()} is gone. Next time, parce.`,
     broke: (n) => `-${n} 🥚 ¡ups!`,
+    // La ruleta (main.js): the card, then David on what the wheel landed on.
+    ruleta: {
+        title: 'La ruleta',
+        intro: 'One free spin a day. More cost pesos. The wheel doesn\'t care about your feelings.',
+        free: (n) => `Girar gratis${n > 1 ? ` (${n})` : ''}`,
+        pay: (pesos) => `Girar: ${pesos}`,
+        close: 'Listo',
+        spinning: '¡Gira, gira, gira…!',
+        premio: (pesos) => `¡PREMIO GORDO! ${pesos}. My abuela screamed so loud the hens stopped laying.`,
+        plata: (pesos) => `${pesos}. Platica for the coffee tin. Not bad, parce.`,
+        gallinas: (n) => `${n} hens! A truck from the feria dropped them at the gate. Nobody asked where they came from.`,
+        boost: (name) => `${name}! It starts as soon as we're back on the farm.`,
+        otra: 'Otra vuelta, free. The wheel likes you today.',
+        oro: (n) => `${n} golden eggs in the yard! Pick them up before they go bad.`,
+        dian: (pesos) => `La DIAN. A tax audit, out of nowhere: ${pesos}. "Es la ley, señor."`,
+        dianNone: 'La DIAN came for taxes and found an empty coffee tin. They left. Embarrassed.',
+        vacuna: 'The wheel says la vacuna. And there he is, already walking up the road.',
+        zorro: 'The wheel says la vacuna, but he only visits rich farms. It sent el zorro instead.',
+        gripe: (n) => `Gripe aviar. ${n} hens, gone in one night. Que descansen. I'm never spinning that thing again. (I am.)`,
+        gripeMiss: 'Gripe aviar! … No, false alarm: a cold. The flock is too small for a real gripe. ¡Gracias a Dios!',
+    },
     hatched: (n) => `🐣 ${n === 1 ? 'A pollito hatched' : `${n} pollitos hatched`}. Pío pío.`,
     renewed: (n) => `${n === 1 ? 'A pollita grew up and took an old hen\'s seat' : `${n} pollitas grew up and took old hens' seats`}. The old ones are off to the pasture. Dignified.`,
     defenceBought: {

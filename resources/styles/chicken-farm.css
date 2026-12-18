@@ -945,6 +945,116 @@ a {
     background: var(--yellow);
 }
 
+/* La ruleta's button: a red dot while a free spin waits. */
+.ruleta-btn {
+    position: relative;
+    font-size: 0.95rem;
+    padding: 4px 8px;
+    background: rgba(243, 236, 221, 0.9);
+    border: var(--border);
+    box-shadow: 3px 3px 0 var(--roast);
+    cursor: pointer;
+}
+
+.ruleta-btn[hidden] {
+    display: none;
+}
+
+.ruleta-btn.free::after {
+    content: '';
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--roast);
+    border-radius: 50%;
+    background: var(--red);
+}
+
+/* La ruleta's card: the wheel under a pointer, what it landed on, the slices. */
+.ruleta {
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+}
+
+.ruleta-title {
+    margin-bottom: 8px;
+}
+
+.ruleta-wheel {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    margin: 14px auto 8px;
+}
+
+.ruleta-face {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    box-shadow: 4px 4px 0 var(--roast);
+}
+
+/* The pointer: a red arrow over the top of the wheel, pointing down. */
+.ruleta-pointer {
+    position: absolute;
+    top: -14px;
+    left: 50%;
+    width: 0;
+    height: 0;
+    margin-left: -11px;
+    border-left: 11px solid transparent;
+    border-right: 11px solid transparent;
+    border-top: 22px solid var(--roast);
+}
+
+.ruleta-pointer::after {
+    content: '';
+    position: absolute;
+    top: -19px;
+    left: -7px;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 14px solid var(--red);
+}
+
+.ruleta-line {
+    min-height: 3em;
+    margin: 0 0 4px;
+    font-weight: 600;
+}
+
+.ruleta-line.bad {
+    color: var(--red);
+}
+
+.ruleta-line.pop {
+    animation: goal-pop 0.4s steps(4) both;
+}
+
+.ruleta-legend {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px 8px;
+    margin: 12px 0 0;
+    padding: 8px 0 0;
+    border-top: 2px dashed #D9CDB8;
+    list-style: none;
+    text-align: left;
+    font-size: 0.75rem;
+}
+
+.ruleta-legend li {
+    display: flex;
+    gap: 4px;
+    white-space: nowrap;
+}
+
+.ruleta-legend li.bad {
+    color: var(--red);
+}
+
 /* While paused: a dim cover over the farm; tap it to play on. */
 .pause-cover {
     position: absolute;

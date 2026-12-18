@@ -6,7 +6,7 @@
  */
 
 import { BELT, FEED_ORDER, INCUBATOR, TEXT } from './data.js';
-import { addonCost, addonDef, channelDef, hasArea, hasRollout, henCost, nextArea, oldHens, totalCapacity, upgradeBlock, upgradeCost, workerCost, workerDef } from './state.js';
+import { addonCost, addonDef, channelDef, freeSpins, hasArea, hasRollout, henCost, nextArea, oldHens, ruletaOpen, totalCapacity, upgradeBlock, upgradeCost, workerCost, workerDef } from './state.js';
 
 const GAP = 8; // seconds of quiet between two tips
 const SPEED_AFTER = 180; // seconds of play before the speed button is suggested
@@ -40,6 +40,7 @@ const RULES = [
     },
     { id: 'belt', when: (s) => !s.belt && hasArea(s, BELT.needsArea) && s.coops.some(hasRollout) && s.pesos >= BELT.cost / 2, target: 'belt' },
     { id: 'area', when: (s) => nextArea(s) && s.pesos >= nextArea(s).cost / 2, text: (s) => TEXT.tips.area(nextArea(s).name) },
+    { id: 'ruleta', when: (s) => ruletaOpen(s) && freeSpins(s) > 0, target: 'ruleta' },
     { id: 'speed', when: (s, played) => played > SPEED_AFTER && s.speed === 1, target: 'speed' },
 ];
 

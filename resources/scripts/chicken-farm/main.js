@@ -16,6 +16,7 @@ import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
 import { collectGoal, stepGoals } from './goals.js';
+import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, shooThreat, syncPets } from './threats.js';
 import { boostAt, collectEgg, createWorld, eggAt, henAt, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
 
@@ -52,10 +53,11 @@ function startGame() {
     let paused = false; // ⏸: the simulation stops (not saved: a reload plays on)
     let celebrating = false; // a met goal's popup is open: the farm holds still behind it
     let reporting = false; // the vacation report is open: same
-    const frozen = () => paused || celebrating || reporting;
+    let spinning = false; // la ruleta's card is open: same
+    const frozen = () => paused || celebrating || reporting || spinning;
     // P (or the space bar, outside a button) pauses and resumes.
     window.addEventListener('keydown', (e) => {
-        if (e.target.closest?.('input, textarea, button') || e.repeat || celebrating || reporting) return;
+        if (e.target.closest?.('input, textarea, button') || e.repeat || celebrating || reporting || spinning) return;
         if (e.key === 'p' || e.key === 'P' || e.key === ' ') {
             e.preventDefault();
             paused = !paused;
@@ -91,6 +93,7 @@ function startGame() {
         togglePause() {
             paused = !paused;
         },
+        openRuleta,
         cycleSpeed() {
             if (S.cycleSpeed(state) > 1 && !warned.speedUp) {
                 warned.speedUp = true;
@@ -168,6 +171,64 @@ function startGame() {
             location.reload();
         },
     });
+
+    /**
+     * La ruleta's card, over the farm standing still. Each spin is done as
+     * the wheel stops (David says what it landed on); the farm shows what
+     * happened once the card is closed.
+     */
+    function openRuleta() {
+        if (spinning || celebrating || reporting) return;
+        spinning = true;
+        const results = [];
+        ui.ruleta({
+            spinLabel() {
+                const free = S.freeSpins(state);
+                if (free) return { text: TEXT.ruleta.free(free), ok: true };
+                const cost = S.spinCost(state);
+                return { text: TEXT.ruleta.pay(formatPesos(cost)), ok: state.pesos >= cost };
+            },
+            spin: () => (S.paySpin(state) ? rollSlice() : null),
+            landed(i) {
+                const result = applySlice(world, i, scene.centerX());
+                results.push(result);
+                return ruletaLine(result);
+            },
+        }, () => {
+            spinning = false;
+            goalsFrom = Math.max(goalsFrom, performance.now() + 3000); // a goal popup doesn't follow right on top of it
+            for (const result of results) showSpin(result);
+            persist();
+        });
+    }
+
+    /** David's line for what the wheel landed on (applySlice's result). */
+    function ruletaLine(r) {
+        const t = TEXT.ruleta;
+        const def = r.boost && S.boostDef(r.boost);
+        return {
+            premio: () => t.premio(formatPesos(r.pesos)),
+            plata: () => t.plata(formatPesos(r.pesos)),
+            gallinas: () => t.gallinas(r.hens),
+            boost: () => `${def.icon} ${t.boost(def.name)}`,
+            otra: () => t.otra,
+            oro: () => t.oro(r.eggs),
+            dian: () => (r.pesos ? t.dian(formatPesos(r.pesos)) : t.dianNone),
+            vacuna: () => (r.instead ? t.zorro : t.vacuna),
+            gripe: () => (r.spared ? t.gripeMiss : t.gripe(r.hens)),
+        }[r.id]();
+    }
+
+    /** Back on the farm after la ruleta: what a spin did, where it shows. */
+    function showSpin(r) {
+        if (r.id === 'premio' || r.id === 'plata') scene.float(`+${formatPesos(r.pesos)}`, scene.centerX(), 60, 'gold');
+        if (r.id === 'dian' && r.pesos) scene.float(`−${formatPesos(r.pesos)}`, scene.centerX(), 60, '');
+        if (r.id === 'gallinas') scene.float(`🐔 +${r.hens}`, 46, 110, '');
+        if (r.id === 'gripe' && r.hens) {
+            for (const spot of r.spots.slice(0, 30)) scene.float('💀', spot.x, spot.y - 10, 'small');
+            ui.say(ruletaLine(r), 'sad', 8000);
+        }
+    }
 
     /** The old hens go in the pot (after the player confirmed). */
     function makeSancocho() {
@@ -424,7 +485,7 @@ function startGame() {
         handleEvents();
         if (!frozen()) checkGoals();
         scene.draw(farmTime, dt / 1000); // real dt: panning still works while paused
-        if (!celebrating && !reporting) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
+        if (!celebrating && !reporting && !spinning) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
         ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused });
         requestAnimationFrame(frame);
     }

@@ -5,7 +5,8 @@
  * Runs the real game modules (data, state, world, threats, goals, offline)
  * without a browser, in the game's own 50 ms steps, with a scripted player:
  * it taps eggs at a set rate, sells to the neighbour, chases off threats,
- * answers la vacuna and buys towards David's current goal. Every profile runs
+ * answers la vacuna, takes la ruleta's free spins (one per day of game
+ * clock, time away included; it never buys one) and buys towards David's current goal. Every profile runs
  * over several seeds (in parallel) and the report shows milestone times,
  * income over time, losses, and the targets that were missed.
  *
@@ -123,6 +124,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     const T = await import(`${GAME}threats.js`);
     const G = await import(`${GAME}goals.js`);
     const O = await import(`${GAME}offline.js`);
+    const R = await import(`${GAME}ruleta.js`);
 
     const P = PROFILES[profileId];
     const state = S.createState();
@@ -158,6 +160,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         hensTaken: 0,
         boostsSeen: 0,
         boostsUsed: 0,
+        spins: 0,
+        gripe: 0, // hens la ruleta's gripe killed
+        ruletaPesos: 0, // pesos won minus pesos the DIAN took
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
         live: { seconds: 0, earned: 0 },
@@ -469,6 +474,19 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         }
     }
 
+    /** La ruleta: every free spin there is, right away (a day is 24 h of the game clock). */
+    function spinFree() {
+        const day = `day ${Math.floor(t / 86_400)}`;
+        while (S.ruletaOpen(state) && S.freeSpins(state, day) > 0) {
+            S.paySpin(state, day);
+            const r = R.applySlice(world, R.rollSlice(), 120);
+            m.spins += 1;
+            if (r.id === 'gripe') m.gripe += r.hens || 0;
+            if (r.pesos) m.ruletaPesos += r.id === 'dian' ? -r.pesos : r.pesos;
+            note(`ruleta: ${r.id}${r.pesos ? ` ${r.pesos}` : ''}${r.hens ? ` ${r.hens} hens` : ''}`);
+        }
+    }
+
     function sample() {
         m.samples.push({ min: Math.round(active / 60), hens: state.hens, pesos: Math.round(state.pesos), earned: state.stats.earned, laid: state.stats.laid, sold: state.stats.sold, eps: S.eggsPerSecond(state) });
     }
@@ -538,6 +556,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             } else if (t < 120) {
                 incomeRate = state.stats.earned / Math.max(t, 1);
             }
+            spinFree();
             checkGoals();
             shop();
         }
@@ -577,6 +596,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         hensTaken: m.hensTaken,
         boostsSeen: m.boostsSeen,
         boostsUsed: m.boostsUsed,
+        spins: m.spins,
+        gripe: m.gripe,
+        ruletaShare: s.earned ? m.ruletaPesos / s.earned : 0,
         brokenShare: state.stats.broken / Math.max(1, state.stats.sold + state.stats.broken),
         buys: m.buys,
     };
@@ -658,6 +680,7 @@ function report(profileId, runs, opts, GOALS) {
     const avg = (key) => runs.reduce((sum, r) => sum + r[key], 0) / n;
     line('Eggs broken on aguardiente / handed over', 'brokenShare');
     out.push(`  ${'Boosts per run'.padEnd(36)} ${avg('boostsSeen').toFixed(1)} ${DIM(`(used ${avg('boostsUsed').toFixed(1)})`)}`);
+    out.push(`  ${'Ruleta spins per run'.padEnd(36)} ${avg('spins').toFixed(1)} ${DIM(`(net pesos ${fmtPct(avg('ruletaShare'))} of income; gripe killed ${avg('gripe').toFixed(1)} hens a run)`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
     out.push('\nAt the end (medians)');

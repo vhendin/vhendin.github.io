@@ -279,7 +279,7 @@ docs/CHICKEN-FARM.md
 - [x] Vacation report you can't miss: a card over the paused farm (David's opening line, one row per thing that happened, bad ones in red, the pesos gained or lost since you left), open until *¡Hágale!*; short absences keep their one-line remark
 - [ ] Dialogue/notification texts, slang, jokes
 - [x] Boosts (tinto, vallenato, aguardiente): pop up in the yard every 2–4 min of play, tap within 20 s, 60 s each: helpers ×2 (and scooping taps), laying ×2, prices ×1,5 with 15% of the eggs broken. Only while playing. Sim: ≈ +4% income, goals 1–3 active min sooner, all targets met
-- [ ] La ruleta: a spin-the-wheel with good and bad outcomes (extra pesos, free hens, half the flock dies, …); spins bought and/or one free a day
+- [x] La ruleta: a prize wheel from the first threat on, one free spin a day and more bought (3 min of income, doubling per spin that day). 75% good (pesos, hens, a boost, golden eggs, another spin), 25% bad (la DIAN takes 20% of the cash, la vacuna now, gripe aviar kills half the flock at 5%). Sim: one free spin a run, pacing unchanged, all targets met
 - [ ] Sound effects (Web Audio)
 - [ ] Music sequencer + cumbia loop, attack music-cut
 - [ ] Achievements
