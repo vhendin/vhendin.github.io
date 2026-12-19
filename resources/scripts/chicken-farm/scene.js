@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — the farm scene: a wide world seen through a swipeable
+ * David's Chicken Farm — the farm scene: a wide world seen through a swipeable
  * camera, with parallax layers (sky → mountains → hills → farm).
  *
  * The canvas has a low internal resolution (SCENE_H tall, plus extra sky on

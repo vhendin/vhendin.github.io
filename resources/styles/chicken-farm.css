@@ -1,4 +1,4 @@
-/* The Egg Finca — cream UI with thick dark borders and hard offset shadows. */
+/* David's Chicken Farm — cream UI with thick dark borders and hard offset shadows. */
 
 :root {
     --roast: #2A1A12;
@@ -1330,15 +1330,17 @@ body.on-title {
     animation: title-drop 0.6s steps(6) both;
 }
 
-.title-the {
-    font-size: clamp(1.6rem, 7vw, 2.6rem);
+/* "David's" small over the main title. */
+.title-owner {
+    font-size: clamp(1.4rem, 6vw, 2.2rem);
     color: var(--cream);
     text-shadow: 3px 0 var(--roast), -3px 0 var(--roast), 0 3px var(--roast), 0 -3px var(--roast), 4px 5px var(--roast);
 }
 
-/* "Finca" in the flag's stripes: half yellow, a quarter blue, a quarter red. */
-.title-finca {
-    font-size: clamp(3.6rem, 19vw, 6.6rem);
+/* "Chicken" and "Farm", one per line, each in the flag's stripes: half yellow,
+   a quarter blue, a quarter red. Sized so "CHICKEN" fits a phone's width. */
+.title-main {
+    font-size: clamp(2.6rem, 14vw, 5rem);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     background: linear-gradient(var(--yellow) 0 52%, var(--blue) 52% 74%, var(--red) 74%);

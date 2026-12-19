@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — entry point.
+ * David's Chicken Farm — entry point.
  * ?sprites opens the sprite gallery; ?nointro skips the title screen and
  * David's intro dialog. Otherwise the title screen (title.js) comes first,
  * and once it's left the game boots: load the save,

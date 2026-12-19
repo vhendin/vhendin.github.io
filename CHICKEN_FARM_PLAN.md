@@ -1,4 +1,4 @@
-# The Egg Finca — Plan (working title)
+# David's Chicken Farm — Plan
 
 A humorous pixel-art idle game. **David**, a Colombian chicken farmer, builds a chicken farm in the Colombian countryside. No specific region: humour and slang stay pan-Colombian.
 Cute on the surface, dark underneath: foxes, extortionists, loan sharks and power cuts all want a piece of your eggs.
@@ -296,7 +296,7 @@ docs/CHICKEN-FARM.md
 - [x] La escopeta hits every vehicle on the road, not just the chiva (playtest: "I can't shoot all vehicles"): Don Chepe's tricycle, the súper's truck and the plant's tanker blow up like the chiva: fireball (which can set off the next vehicle), charred wreck, that buyer gone until bought again, the police with a double fine; David and the police have a line for each
 - [x] The rest of what's bought shows on the farm too: the basket at the belt's end by the house, filling up (canasta, then huacal), with a storeroom and then a steel cold room against the house; feed sacks against the house (none to three, by the minutes of feed left) and the agropecuaria's moto riding up the road with each delivery; on every coop level the cama de viruta spilling out, the Virgen sticker, perches with sleeping hens in the windows, the bombillo glowing over the door and the radio with notes rising from it; the helpers' perks (the nephews' bucket, lunch dust and no signal on the phone, a HUEVOS sign by the road for *Atender la puerta*, the robot's oil glint and pincers). Buying an add-on or a basket glides the camera over to it
 - [ ] Achievements
-- [x] Title screen / main menu (playtest: the game just drops you in): a stylised pixel-art title "The Egg Finca" over a background of Colombian mountains (the Andes, coffee slopes), Colombian flags, chickens and David. "Continuar" when a save exists (with the save's hens and pesos under it), "Nuevo juego" (asks before wiping a save), and the 🔊/🎵 toggles. The first tap there also unlocks audio, so the music can start with the menu. Done in `title.js`: the scene is drawn at a whole-pixel scale of the window (phones get it bigger), and "Start over" in the game skips it on its reload
+- [x] Title screen / main menu (playtest: the game just drops you in): a stylised pixel-art title over a background of Colombian mountains (the Andes, coffee slopes), Colombian flags, chickens and David. "Continuar" when a save exists (with the save's hens and pesos under it), "Nuevo juego" (asks before wiping a save), and the 🔊/🎵 toggles. The first tap there also unlocks audio, so the music can start with the menu. Done in `title.js`: the scene is drawn at a whole-pixel scale of the window (phones get it bigger), and "Start over" in the game skips it on its reload
 - [x] The desktop uses the whole window (after the title screen: it fills the screen, the game was a cramped 1100 px column with the farm a ~700×330 box): the farm fills the left from the top bar to the bottom, at the biggest whole-pixel scale that still shows ~300 px of farm across, with the height left over (rather than stretched pixels) split into a wider road, a grass verge and a strip of jungle in front (two thirds, up to 56 px) and extra sky above (deeper blues, drifting clouds, a far hazy range), so the farm sits in the middle of the screen; a sidebar holds the sell button, pickups, goal and the shop, whose tab scrolls inside. No page scroll. Phone tweaks with it: the top bar fits one row down to 375 px, the scene's buttons are smaller, the shop tabs stick under the top bar while the shop scrolls, and a phone held sideways gets the stacked layout with 2× pixels instead of a 1× strip
 - [x] The farm stays on screen on a phone held upright (playtest: it scrolled away while shopping): it sticks under the top bar and the shop scrolls by under it, with the shop tabs sticking under the farm
 - [x] Home-screen icon (playtest: added to an iPhone home screen, it got a screenshot): David's face, rendered from his sprite by `tools/egg-finca-icon.mjs` to `resources/images/egg-finca-icon.png` (180×180, sky behind), used as `apple-touch-icon` and favicon
@@ -335,7 +335,7 @@ docs/CHICKEN-FARM.md
 ## 8. Open questions
 1. ~~Mood board access~~ → PDF, see section 0
 2. ~~Platform~~ → mobile first (from mood board)
-3. ~~Title~~ → "The Egg Finca" (working title)
+3. ~~Title~~ → "David's Chicken Farm" (was the working title "The Egg Finca"): on the title screen "David's" small over "Chicken Farm"
 4. ~~Tone~~ → dark: attacks shown on screen, pixel blood, memorial moment
 5. ~~Language~~ → English with Colombian Spanish words/slang mixed in
 6. ~~Scene~~ → horizontally swipeable farm that grows with new areas

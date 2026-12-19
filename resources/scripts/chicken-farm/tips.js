@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — David's tips. Instead of explaining everything up front,
+ * David's Chicken Farm — David's tips. Instead of explaining everything up front,
  * each tip shows once per farm, at the moment it becomes useful. Tips wait
  * their turn (one at a time, with a pause in between) and point at the thing
  * they talk about with a short highlight.

@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — sound effects and music, synthesised with the Web Audio API
+ * David's Chicken Farm — sound effects and music, synthesised with the Web Audio API
  * (no audio files): square/triangle/saw blips and filtered noise in a
  * chiptune style.
  *

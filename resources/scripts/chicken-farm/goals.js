@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — David's goals: one at a time, in GOALS order. A goal is
+ * David's Chicken Farm — David's goals: one at a time, in GOALS order. A goal is
  * announced when it comes up; when it's met, David shows it and the reward is
  * paid when the player collects it (collectGoal). One that's
  * already met when it comes up (an older save, or done early) is skipped

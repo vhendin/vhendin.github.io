@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — offline progress. Time away from the farm (a closed tab,
+ * David's Chicken Farm — offline progress. Time away from the farm (a closed tab,
  * or a tab in the background where the game loop doesn't run) is caught up
  * in one go when the player comes back.
  *

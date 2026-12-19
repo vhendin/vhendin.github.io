@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — threats on the live farm: el zorro (kills hens) and la
+ * David's Chicken Farm — threats on the live farm: el zorro (kills hens) and la
  * chucha (eats eggs). One threat at a time:
  *
  *   warn  – it lurks behind the back fence for THREATS.warn real seconds

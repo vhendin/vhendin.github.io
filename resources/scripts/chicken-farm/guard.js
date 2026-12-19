@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — la torre del vigilante: Don Efraín in a watchtower by the
+ * David's Chicken Farm — la torre del vigilante: Don Efraín in a watchtower by the
  * back fence. No DOM: scene.js draws him and his laser, main.js reacts to
  * his events.
  *

@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — the living farm: hens walking, sitting and laying, eggs
+ * David's Chicken Farm — the living farm: hens walking, sitting and laying, eggs
  * lying in the yard, workers picking them up and the neighbour coming to the
  * gate, the sales channels collecting, and boosts turning up in the yard. Runs on the fixed simulation tick from main.js.
  *

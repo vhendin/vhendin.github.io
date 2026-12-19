@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — la escopeta: an aimed shot at anything on the farm, the
+ * David's Chicken Farm — la escopeta: an aimed shot at anything on the farm, the
  * police when a shot goes into the neighbour, and the sister when it goes
  * into a nephew. No DOM: main.js puts the button up and turns a tap into fire().
  *

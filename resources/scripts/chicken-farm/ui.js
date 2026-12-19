@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — DOM interface around the farm scene: top bar, David's
+ * David's Chicken Farm — DOM interface around the farm scene: top bar, David's
  * portrait dock with speech bubble, sell button, shop and the intro dialog.
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */

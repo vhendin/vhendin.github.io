@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — every balance number, area and text in one place, so the
+ * David's Chicken Farm — every balance number, area and text in one place, so the
  * game can be tuned without touching logic. Money is in Colombian pesos (COP).
  */
 

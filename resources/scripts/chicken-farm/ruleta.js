@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — la ruleta: a prize wheel with one free spin a day (the
+ * David's Chicken Farm — la ruleta: a prize wheel with one free spin a day (the
  * spins and their price are in state.js). This module picks where the wheel
  * stops and does what the slice says to the farm. No DOM: main.js draws the
  * wheel (ui.js) and the sim spins it too.

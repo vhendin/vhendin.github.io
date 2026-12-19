@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — saved game state and the economy rules that change it.
+ * David's Chicken Farm — saved game state and the economy rules that change it.
  * Everything here is plain data (no DOM), so it saves straight to localStorage.
  * The moving things on the farm (hens walking, eggs on the ground) live in
  * world.js; only what must survive a reload is stored here.

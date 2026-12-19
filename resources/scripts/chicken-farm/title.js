@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — the title screen, shown before the farm boots.
+ * David's Chicken Farm — the title screen, shown before the farm boots.
  *
  * A pixel-art morning in the Andes, drawn on a low-resolution canvas scaled
  * up by an integer factor: snowy peaks, coffee slopes, Colombian flags with
@@ -47,7 +47,7 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
 
     const menu = el('div', 'title-menu');
     const logo = el('h1', 'title-logo');
-    logo.append(el('span', 'title-the', 'The Egg'), el('span', 'title-finca', 'Finca'));
+    logo.append(el('span', 'title-owner', "David's"), el('span', 'title-main', 'Chicken'), el('span', 'title-main', 'Farm'));
     const tagline = el('p', 'title-tagline', t.tagline);
     const buttons = el('div', 'title-buttons');
 

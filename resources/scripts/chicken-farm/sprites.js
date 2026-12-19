@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — pixel-art sprites written as code.
+ * David's Chicken Farm — pixel-art sprites written as code.
  *
  * Every sprite frame is a list of strings ("rows"); each character is a key in
  * PALETTE ("." = transparent). Big sprites are painted with a tiny helper

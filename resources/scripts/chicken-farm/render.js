@@ -1,5 +1,5 @@
 /*
- * The Egg Finca — canvas rendering helpers and the ?sprites gallery.
+ * David's Chicken Farm — canvas rendering helpers and the ?sprites gallery.
  * Sprites arrive pre-rendered at 1× (see sprites.js); everything is drawn at a
  * low internal resolution and scaled up by an integer factor with smoothing off.
  */
@@ -97,7 +97,7 @@ function el(tag, attrs = {}, children = []) {
 export function renderGallery(root, sprites) {
     const scale = 4;
     root.append(
-        el('h1', { textContent: 'The Egg Finca — sprites' }),
+        el('h1', { textContent: "David's Chicken Farm — sprites" }),
         el('p', { innerHTML: 'All sprites are written as code in <code>sprites.js</code>. <a href="?">Back to the game</a>' }),
     );
 
