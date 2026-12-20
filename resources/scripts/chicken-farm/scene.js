@@ -16,7 +16,7 @@ import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THR
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { basketCap, boostDef, coopSlots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, oldHens, perkDef, trayCap, workerDef } from './state.js';
+import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, oldHens, perkDef, trayCap, workerDef } from './state.js';
 import { WORLD_W, roadVisit } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -579,7 +579,7 @@ export function createScene(host, sprites, world, { onTap }) {
         ctx.drawImage(ground, cam, 0, viewW, SCENE_H, 0, 0, viewW, SCENE_H);
         if (road) ctx.drawImage(road, cam, 0, viewW, front, 0, SCENE_H, viewW, front);
 
-        const slots = coopSlots(state);
+        const slots = coopSpots(state);
         ctx.save();
         ctx.translate(-cam, 0);
         // Coops, hens and eggs, sorted by their feet so nearer things overlap farther ones.
@@ -721,6 +721,7 @@ export function createScene(host, sprites, world, { onTap }) {
         drawSparks(time);
         drawBlasts(now);
         drawBooms(now);
+        drawPlacing(time);
         ctx.restore();
         // The jungle in front, over the bottom of the road.
         if (jungle) ctx.drawImage(jungle, Math.round(cam * FRONT_PARALLAX), 0, viewW, jungle.height, 0, SCENE_H + front - jungle.height, viewW, jungle.height);
@@ -911,7 +912,7 @@ export function createScene(host, sprites, world, { onTap }) {
      * eggs go into `things`, so they pass in front of the trays.
      */
     function drawBelt(time, slots, things) {
-        const end = slots[state.coops.length - 1].x + 24;
+        const end = Math.max(...slots.map((s) => s.x)) + 24;
         const busy = world.beltBusy > 0;
         const shift = busy ? Math.floor(time / 40) : 0; // px moved, towards the house
         ctx.fillStyle = PALETTE.k;
@@ -928,9 +929,54 @@ export function createScene(host, sprites, world, { onTap }) {
 
     const coopSprite = (coop) => sprites[COOP_LEVELS[coop.level].sprite].idle;
 
+    /* ---------- placing a new coop: the free slots light up ---------- */
+
+    let placing = null; // slot indices (into coopSlots) to choose from, while a coop is being placed
+
+    /** A free slot's frame: the size of the biggest coop it fits, standing on its spot. */
+    function slotBox(slot) {
+        const img = slot.big ? sprites.galponModern.idle : sprites.coopBig.idle;
+        return { left: Math.round(slot.x - img.width / 2), top: slot.y - img.height, w: img.width, h: img.height };
+    }
+
+    /** Pulsing frames with a plus over every free slot. */
+    function drawPlacing(time) {
+        if (!placing) return;
+        const slots = coopSlots(state);
+        const on = Math.floor(time / 400) % 2;
+        for (const i of placing) {
+            const { left, top, w, h } = slotBox(slots[i]);
+            ctx.fillStyle = on ? 'rgba(255, 255, 255, 0.35)' : 'rgba(255, 255, 255, 0.2)';
+            ctx.fillRect(left, top, w, h);
+            ctx.fillStyle = PALETTE.y;
+            ctx.fillRect(left, top, w, 1);
+            ctx.fillRect(left, top + h - 1, w, 1);
+            ctx.fillRect(left, top, 1, h);
+            ctx.fillRect(left + w - 1, top, 1, h);
+            const cx = left + Math.floor(w / 2);
+            const cy = top + Math.floor(h / 2);
+            ctx.fillStyle = PALETTE.k;
+            ctx.fillRect(cx - 5, cy - 2, 11, 5);
+            ctx.fillRect(cx - 2, cy - 5, 5, 11);
+            ctx.fillStyle = PALETTE.y;
+            ctx.fillRect(cx - 4, cy - 1, 9, 3);
+            ctx.fillRect(cx - 1, cy - 4, 3, 9);
+        }
+    }
+
+    /** The free slot under a tap (world px) while placing, or -1. */
+    function slotAt(x, y) {
+        if (!placing) return -1;
+        const slots = coopSlots(state);
+        return placing.find((i) => {
+            const { left, top, w, h } = slotBox(slots[i]);
+            return x >= left - 4 && x <= left + w + 4 && y >= top - 4 && y <= top + h + 8;
+        }) ?? -1;
+    }
+
     /** Index of the coop drawn under a tap (world px), or -1. */
     function coopAt(x, y) {
-        const slots = coopSlots(state);
+        const slots = coopSpots(state);
         return state.coops.findIndex((coop, i) => {
             const img = coopSprite(coop);
             return Math.abs(x - slots[i].x) <= img.width / 2 && y <= slots[i].y && y >= slots[i].y - img.height;
@@ -942,7 +988,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, basketX: BASKET_SPOT.x, deliver, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */

@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -24,7 +24,7 @@ export function createState() {
         boosts: { next: BOOSTS.first, on: {} }, // `next`: game seconds until a boost turns up (counting from BOOSTS.minHens hens); `on`: game seconds left of each running boost, by id
         ruleta: { day: '', bought: 0, extra: 0 }, // `day`: the local day the last daily free spin was used; `bought`: spins bought that day; `extra`: free spins the wheel gave
         incubator: null, // { level, eggs, timer, chicks: [{ n, timer }] } once la incubadora is bought: eggs hatching (`timer` game seconds left), chicks growing
-        coops: [{ level: 0, addons: [] }], // coop i stands in coop slot i; `tray` = eggs in its roll-out tray
+        coops: [{ level: 0, addons: [], slot: 0 }], // left to right; `slot` = its index in coopSlots(), `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
         areas: ['casa'],
         basket: 0, // BASKETS level: how many eggs can wait to be sold
@@ -75,6 +75,8 @@ export function load() {
             saved.coops = Array.from({ length: Math.min(saved.nests, 3) }, () => ({ level: 0, addons: [] }));
         }
         delete saved.nests;
+        // Saves from before coops chose their slot: coop i stood in slot i.
+        (saved.coops || []).forEach((coop, i) => { if (coop.slot === undefined) coop.slot = i; });
         if (!SPEEDS.includes(saved.speed)) saved.speed = 1;
         // Saves from before basket ages (or out of step with the count): the basket's eggs start fresh.
         const aged = (saved.basketAges || []).reduce((sum, b) => sum + b.n, 0);
@@ -134,6 +136,18 @@ export function coopSlots(state) {
 
 export const coopRoom = (state) => coopSlots(state).length - state.coops.length;
 
+/** Where each coop stands, in world pixels: [{ x, y, big }] in coop order. */
+export function coopSpots(state) {
+    const slots = coopSlots(state);
+    return state.coops.map((coop) => slots[coop.slot]);
+}
+
+/** Indices (into coopSlots) of the slots with no coop, left to right. */
+export function freeSlots(state) {
+    const taken = new Set(state.coops.map((c) => c.slot));
+    return coopSlots(state).map((_, i) => i).filter((i) => !taken.has(i));
+}
+
 /* ---------- coops ---------- */
 
 export const addonDef = (id) => ADDONS.find((a) => a.id === id);
@@ -178,7 +192,7 @@ export function housing(state) {
 export function upgradeBlock(state, i) {
     const next = COOP_LEVELS[state.coops[i].level + 1];
     if (!next) return 'Max level';
-    if (next.big && !coopSlots(state)[i]?.big) return 'Needs a big slot';
+    if (next.big && !coopSlots(state)[state.coops[i].slot]?.big) return 'Needs a big slot';
     return '';
 }
 
@@ -860,10 +874,37 @@ export function buyHen(state) {
     return true;
 }
 
-export function buyCoop(state) {
-    if (coopRoom(state) <= 0 || !spend(state, coopCost(state))) return false;
-    state.coops.push({ level: 0, addons: [] });
+/** Buy a coop for slot `slot` (default: the first free one). Coops stay sorted left to right, so they fill with hens in that order. */
+export function buyCoop(state, slot = freeSlots(state)[0]) {
+    if (!freeSlots(state).includes(slot) || !spend(state, coopCost(state))) return false;
+    state.coops.push({ level: 0, addons: [], slot });
+    state.coops.sort((a, b) => a.slot - b.slot);
     return true;
+}
+
+/**
+ * What selling coop i pays: COOP_SELL of the base prices of the coop, its
+ * levels and its add-ons. Base prices, not what was paid, so it's always
+ * less than building it again: never a money loop.
+ */
+export function coopSellValue(state, i) {
+    const coop = state.coops[i];
+    let worth = SHOP.coop.base + coop.addons.reduce((sum, id) => sum + addonDef(id).base, 0);
+    for (let level = 1; level <= coop.level; level++) worth += COOP_LEVELS[level].cost;
+    return Math.floor((worth * COOP_SELL) / 100) * 100;
+}
+
+/** Why coop i can't be sold (empty string if it can). */
+export const sellBlock = (state) => (state.coops.length <= 1 ? 'The last coop' : '');
+
+/** Sell coop i: its tray goes into the basket (what fits), its hens lose their seats. Returns the pesos paid, or 0. */
+export function sellCoop(state, i) {
+    if (sellBlock(state) || !state.coops[i]) return 0;
+    if (state.coops[i].tray) emptyTray(state, i);
+    const pesos = coopSellValue(state, i);
+    state.coops.splice(i, 1);
+    state.pesos += pesos;
+    return pesos;
 }
 
 export function upgradeCoop(state, i) {

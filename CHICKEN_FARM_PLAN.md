@@ -345,7 +345,7 @@ docs/CHICKEN-FARM.md
 - [x] Pickup countdowns under the sell button (playtest: hard to plan without knowing what's coming): every active channel, soonest first; the super's line goes red with the fine when the basket is short
 
 ### Phase 6 — Darker (the arc, section 2)
-- [ ] Buildings: tap a coop to sell it, choose the slot when buying one
+- [x] Buildings: tap a coop to sell it (half the base prices of the coop, its levels and add-ons; never the last one), choose the slot when buying one (the free slots light up, the next tap builds there)
 - [ ] Defences can be tapped too, with a response mode: la torre gets *shoot first* (Don Efraín fires on a vacuna man before David is asked) or *wait* (David decides, pay or refuse, and he only shoots a refused one, as now)
 - [ ] La Planta de Beneficio on El Potrero: old hens → meat, the upgrade chain up to the salchichón and nuggets, rebalanced with the sim (slaughter becomes a profit loop on purpose)
 - [ ] Down from the planta's feathers: pillows; live plucking, naked hens, la abuela's ruanas

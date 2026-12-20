@@ -176,7 +176,7 @@ export const SHOP = {
     },
     coop: {
         name: 'Nido de cajón',
-        desc: 'A new coop, starting as a wooden box with straw: two seats. Hens only lay in a coop. Tap a coop on the farm to upgrade it.',
+        desc: 'A new coop, starting as a wooden box with straw: two seats. Hens only lay in a coop. You pick the spot. Tap a coop on the farm to upgrade or sell it.',
         base: 3_000,
         growth: 1.22,
     },
@@ -583,6 +583,8 @@ export const COOP_LEVELS = [
     { name: 'Galpón moderno', sprite: 'galponModern', cap: 80, rest: 1.6, door: -26, inside: true, cost: 3_000_000, big: true, tray: 250 },
 ];
 export const UPGRADE_GROWTH = 1.3;
+/** Selling a coop pays this share of the base prices of the coop, its levels and its add-ons. */
+export const COOP_SELL = 0.5;
 
 /**
  * Add-ons, bought once per coop. `rest` adds to the coop's laying multiplier,
@@ -944,6 +946,15 @@ export const TEXT = {
     superSoon: (have, need) => `The supermercado truck comes in 30 seconds and the basket has ${have}/${need} eggs. ¡Juemadre!`,
     phone: ['📱 ahorita…', '📱 un momentico', '📱 jajaja', '📱 *scrolling*'],
     areaLocked: (area, price) => `${area} is for sale: ${price}. Buy it in the shop.`,
+    // Placing and selling coops (main.js, the coop panel in ui.js).
+    placeCoop: 'Where does it go, parce? Tap a free spot. The big ones in El Gallinero fit a galpón later.',
+    sellCoop: {
+        name: 'Vender',
+        desc: (hens) => `Sell it for half of what it's worth, add-ons and all.${hens ? ` Its ${hens === 1 ? 'hen loses her seat' : `${hens} hens lose their seats`}.` : ''}`,
+        last: 'The last coop stays. Hens without a coop don\'t lay.',
+    },
+    sellCoopSure: (name, pesos, hens) => `Sell the ${name} for ${pesos}?${hens ? ` ${hens === 1 ? 'One hen ends up' : `${hens} hens end up`} sleeping in the mud.` : ''} There's no taking it back.`,
+    coopSold: 'Sold. The wood went to the neighbour\'s fire. Así es.',
     upgraded: (name, cap) => `¡Uy, qué belleza! A ${name}. Room for ${cap} hens. The neighbours are jealous already.`,
     areaSoon: (area) => `${area} opens ahorita. Which means… sometime.`,
     retired: (n) => `${n === 1 ? 'One hen' : `${n} hens`} off to the pasture. They'll sit in the sun and judge the young ones. The flock lays a little happier.`,

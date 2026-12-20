@@ -7,7 +7,7 @@
 import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
-    addonCost, boostDef, boostOn, defenceBlock, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    addonCost, boostDef, boostOn, defenceBlock, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -755,6 +755,16 @@ export function createUI(root, state, sprites, actions) {
             blocked: () => (coop.addons.includes(addon.id) ? '✓ Owned' : coop.level < (addon.minLevel || 0) ? 'Locked' : ''),
             buy: () => actions.buyAddon(i, addon.id),
         }));
+        // Sell it: pays part of what it's worth, through David's question.
+        const sellRow = el('div', 'shop-item coop-sell');
+        const sellText = el('div', 'shop-text');
+        const sellDesc = el('p', 'desc');
+        sellText.append(el('h3', '', TEXT.sellCoop.name), sellDesc);
+        const sellBtn = el('button', 'btn price');
+        sellBtn.type = 'button';
+        sellBtn.addEventListener('click', () => actions.sellCoop(i));
+        sellRow.append(sellText, sellBtn);
+        card.append(sellRow);
 
         backdrop.append(card);
         document.body.append(backdrop);
@@ -788,6 +798,10 @@ export function createUI(root, state, sprites, actions) {
                     : 'This is as fancy as a chicken house gets. For now.');
                 upgradeRow.update();
                 for (const row of addonRows) row.update();
+                const sellBlocked = sellBlock(state);
+                setText(sellDesc, sellBlocked ? TEXT.sellCoop.last : TEXT.sellCoop.desc(living));
+                setText(sellBtn, sellBlocked ? '—' : `+${formatPesos(coopSellValue(state, i))}`);
+                sellBtn.disabled = !!sellBlocked;
             },
             close() {
                 document.removeEventListener('keydown', onKey);
@@ -1263,5 +1277,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, closeCoop: () => coopPanel?.close(), highlight };
 }

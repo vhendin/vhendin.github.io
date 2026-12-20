@@ -14,7 +14,7 @@ import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUB
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import { stepGuard } from './guard.js';
 import {
-    addToBasket, ageBasket, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSlots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 import { facesBody, spawn, stepThreats, syncPets } from './threats.js';
 
@@ -118,6 +118,12 @@ export function syncHens(world, fromHouse = false) {
     }
 }
 
+/** Coops were added or sold (their indices moved): helpers and the chucha drop any roll-out tray they were heading for. */
+export function forgetTrays(world) {
+    for (const w of world.workers) if (w.target?.tray !== undefined) w.target = null;
+    if (world.threat?.target?.tray !== undefined) world.threat.target = null;
+}
+
 /** The first `count` hens (the oldest) leave the farm. Returns their entities. */
 export function removeHens(world, count) {
     return world.hens.splice(0, count);
@@ -128,7 +134,7 @@ export function removeHens(world, count) {
  * laying multiplier and golden-egg chance (and `coop`, its index). null = homeless hen.
  */
 function homes(state) {
-    const slots = coopSlots(state);
+    const slots = coopSpots(state);
     const info = state.coops.map((coop, i) => {
         const level = COOP_LEVELS[coop.level];
         return { coop: i, x: slots[i].x + level.door, y: slots[i].y, inside: level.inside, rest: coopRest(coop), gold: coopGold(coop) };
@@ -435,7 +441,7 @@ function nearestTarget(world, worker, room) {
         if (eggValue(egg) <= room && !taken((t) => t === egg)) consider(egg, eggValue(egg));
     }
     if (room > 0 && !state.belt) {
-        const slots = coopSlots(state);
+        const slots = coopSpots(state);
         state.coops.forEach((coop, i) => {
             if ((coop.tray || 0) < Math.min(TRAY_TRIP, trayCap(coop)) || taken((t) => t.tray === i)) return;
             consider({ tray: i, x: slots[i].x + COOP_LEVELS[coop.level].door, y: slots[i].y + 4 }, coop.tray);

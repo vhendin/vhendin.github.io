@@ -21,7 +21,7 @@
  */
 
 import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, GUARD, THREATS, VACUNA, YARD } from './data.js';
-import { ageMemorials, chuchaEats, coopSlots, foxKills, hasDefence, loseHen, payVacuna, rollStopper, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
+import { ageMemorials, chuchaEats, coopSpots, foxKills, hasDefence, loseHen, payVacuna, rollStopper, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
 
 /** Feet of a threat behind the back fence, and where it lands in the yard. */
 export const FENCE_Y = YARD.top - 6;
@@ -112,7 +112,7 @@ export function spawn(world, kind = null) {
         : state.groundEggs[Math.floor(Math.random() * state.groundEggs.length)] || BASKET_SPOT;
     // Somewhere along the fence near it, but not behind a coop (or the house), where nobody would see it.
     const maxX = state.areas.length * AREA_W - 12;
-    const hidden = [{ x: 40, half: 34 }, ...(state.guard ? [{ x: GUARD.x, half: 10 }] : []), ...state.coops.map((coop, i) => ({ x: coopSlots(state)[i].x, half: COOP_LEVELS[coop.level].big ? 44 : 26 }))];
+    const hidden = [{ x: 40, half: 34 }, ...(state.guard ? [{ x: GUARD.x, half: 10 }] : []), ...state.coops.map((coop, i) => ({ x: coopSpots(state)[i].x, half: COOP_LEVELS[coop.level].big ? 44 : 26 }))];
     let x = 0;
     for (let tries = 0; tries < 20; tries++) {
         x = Math.round(Math.max(12, Math.min(maxX, (near?.x ?? 120) + rand(-40 - tries * 10, 40 + tries * 10))));
@@ -288,7 +288,7 @@ function chuchaTarget(world, t) {
     const { state } = world;
     const egg = nearest(state.groundEggs.filter((e) => !e.gold), t);
     if (egg) return egg;
-    const slots = coopSlots(state);
+    const slots = coopSpots(state);
     let tray = null;
     state.coops.forEach((coop, i) => {
         if ((coop.tray || 0) > (tray ? state.coops[tray.tray].tray : 0)) {

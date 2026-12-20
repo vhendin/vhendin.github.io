@@ -22,7 +22,7 @@ import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, shooThreat, syncPets } from './threats.js';
-import { boostAt, collectEgg, createWorld, eggAt, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
+import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
 
 const root = document.getElementById('app');
 const sprites = buildSprites();
@@ -76,6 +76,7 @@ function startGame(audio) {
         if (e.repeat || celebrating || reporting || spinning) return;
         const inMenu = !!e.target.closest?.('.pause-menu');
         if (e.target.closest?.('input, textarea, button') && !inMenu) return;
+        if (e.key === 'Escape' && placing) return setPlacing(null);
         if (e.key === 'p' || e.key === 'P' || e.key === 'Escape' || (e.key === ' ' && !inMenu)) {
             e.preventDefault();
             paused = !paused;
@@ -192,9 +193,22 @@ function startGame(audio) {
             ui.say(TEXT.defenceBought[id], 'happy', 6000);
         },
         buyCoop() {
-            if (!S.buyCoop(state)) return;
-            const slot = S.coopSlots(state)[state.coops.length - 1];
-            scene.centerOn(slot.x);
+            // One free slot: build it there. More: the free slots light up and the next tap on one picks it.
+            const free = S.freeSlots(state);
+            if (!free.length || state.pesos < S.coopCost(state)) return;
+            if (free.length === 1) return placeCoop(free[0]);
+            setAiming(false);
+            setPlacing(free);
+            scene.centerOn(S.coopSlots(state)[free[0]].x);
+            ui.say(TEXT.placeCoop, 'happy', 6000);
+        },
+        sellCoop(i) {
+            const level = COOP_LEVELS[state.coops[i].level];
+            const living = S.housing(state).filter((h) => h === i).length;
+            ui.ask(TEXT.sellCoopSure(level.name, formatPesos(S.coopSellValue(state, i)), living), [
+                { label: '💰 Sell', primary: true, run: () => sellCoop(i) },
+                { label: 'No' },
+            ], 'worried');
         },
         upgradeCoop(i) {
             if (!S.upgradeCoop(state, i)) return;
@@ -204,7 +218,7 @@ function startGame(audio) {
         },
         buyAddon(i, id) {
             // Glide over to the coop, so the new add-on shows.
-            if (S.buyAddon(state, i, id)) scene.centerOn(S.coopSlots(state)[i].x);
+            if (S.buyAddon(state, i, id)) scene.centerOn(S.coopSpots(state)[i].x);
         },
         buyFeed() {
             if (S.buyFeed(state)) warned.hungry = false;
@@ -254,7 +268,7 @@ function startGame(audio) {
      * buys (FANFARE), which play a fanfare of their own when they go through.
      */
     function withSounds(actions) {
-        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho']);
+        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop']); // these play their own sound (buyCoop: when the coop is placed)
         for (const [name, run] of Object.entries(actions)) {
             if (typeof run !== 'function' || name === 'sound') continue;
             actions[name] = (...args) => {
@@ -344,6 +358,36 @@ function startGame(audio) {
     function setAiming(on) {
         aiming = on;
         scene.setAiming(on);
+        if (on) setPlacing(null);
+    }
+
+    /** Placing a coop: the free slots (indices into coopSlots) to choose from, or null. */
+    let placing = null;
+    function setPlacing(slots) {
+        if (!slots) ui.unsay(TEXT.placeCoop);
+        placing = slots;
+        scene.setPlacing(slots);
+    }
+
+    /** Build the new coop in slot `slot` (the price is checked again: time went by). */
+    function placeCoop(slot) {
+        setPlacing(null);
+        if (!S.buyCoop(state, slot)) return sfx('nope');
+        forgetTrays(world);
+        sfx('buy');
+        scene.centerOn(S.coopSlots(state)[slot].x);
+    }
+
+    function sellCoop(i) {
+        if (!state.coops[i]) return;
+        const { x, y } = S.coopSpots(state)[i];
+        const pesos = S.sellCoop(state, i);
+        if (!pesos) return sfx('nope');
+        forgetTrays(world);
+        ui.closeCoop();
+        sfx('coin');
+        scene.float(`+${formatPesos(pesos)}`, x, y - 20, '');
+        ui.say(TEXT.coopSold, 'sad', 5000);
     }
 
     /** Tap on the farm (or the shot, while aiming): chase off a threat, use a boost, pick up an egg, poke a hen, or ask about a locked area. */
@@ -352,6 +396,13 @@ function startGame(audio) {
         if (aiming) {
             setAiming(false);
             if (canShoot(world) && state.shells > 0) fire(world, x, y);
+            return;
+        }
+        if (placing) {
+            // A tap on a free slot builds there; anywhere else calls it off.
+            const slot = scene.slotAt(x, y);
+            if (slot >= 0) placeCoop(slot);
+            else setPlacing(null);
             return;
         }
         if (shooThreat(world, x, y, radius)) return; // its sound comes with the threatStopped event
@@ -402,7 +453,7 @@ function startGame(audio) {
     }
 
     function emptyTrayByHand(i) {
-        const slot = S.coopSlots(state)[i];
+        const slot = S.coopSpots(state)[i];
         const count = S.emptyTray(state, i);
         if (!count) {
             scene.float('Basket full!', slot.x, slot.y - 30, 'small');
