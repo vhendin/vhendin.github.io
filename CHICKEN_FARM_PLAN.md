@@ -58,6 +58,24 @@ The mood board is a **style** reference only, not a feature spec.
 | 5 | Drone fleet | Export ("to the gringos") | Genetic lab: **Gallina de Oro** |
 
 Every purchasable thing follows the classic idle formula `cost = base × growth^owned` (growth ≈ 1.07–1.15). Hens are the exception: a farm holds hundreds and each lays the same, so they use a polynomial `base × (1 + owned/10)^1.5`.
+
+### The arc: it gets darker, plot by plot
+Just more egg business gets boring. Each new plot takes the farm a step further down, and the protection gets more violent with it.
+
+| Act | Plot | What the hens are | Protection |
+|---|---|---|---|
+| 1 | La Casa + El Gallinero | Pets that lay eggs | Fences, Firulais, Michi |
+| 2 | **El Potrero → La Planta de Beneficio** | Raw material | Don Efraín, la escopeta, guard dogs |
+| 3 | **El Monte → La Gallera** | Fighters, bet on | Trained gallos, high voltage, Los Muchachos |
+| 4 | A later plot | Mules (the narco turn, saved for this plot) | Whatever it takes |
+
+- **La Planta de Beneficio** (the meat plant). In Colombia a slaughterhouse really is a *planta de beneficio*, and to *beneficiar* a chicken is to kill it, so David is "benefiting" the hens. Old hens go in, meat comes out. This breaks the "slaughter is never a profit loop" rule on purpose: buying hens to kill them becomes a strategy, the line the game crosses (rebalance with the sim). Upgrades as escalation: David's machete and a stump → a *desplumadora* (a spinning drum with rubber fingers) → a line and a cold room (spoils in an *apagón*) → **"Salchichón de la Casa"**: everything goes in, old-age deaths and shot zorros and chuchas too ("nobody asks what's in salchichón") → branded nuggets with a happy chicken on the box.
+- **Down, from the same plot**: the plucker's feathers become pillows, *Almohadas Sueño Divino* ("plumas de ganso (de gallina)"). The darker upgrade is live plucking: naked hens shiver in the yard until you buy tiny *ruanas* that la abuela knits.
+- **La Gallera** (cockfighting): breed roosters with razor spurs (*espuelas*), bet on fights, money in bursts. Losers go to the planta. Trained gallos also patrol the yard.
+- **Protection escalates**: Firulais → Dóbermans (fed from the planta's scraps); the escopeta → a double barrel → "something from the pawn shop" that fires in bursts; the electric fence → high voltage (the vacuna man fries, the farm smells of bacon for a minute); and **Los Muchachos**, a private security crew that stops every threat until they start charging their own vacuna. The protection becomes the extortion, a lead-in to prestige (sell the finca, or flee).
+- **Threats per plot**: the planta brings the health inspector (a fine or a *mordida*), vegan activists at the gate who free hens (shooting them goes very badly), meat thieves, the apagón. The gallera: a rival gallero who poisons your rooster, the sicarios. Disease and the gallinazo fit every act.
+- **The darkness shows**: David's portrait wears down act by act (stubble, eye bags, a thousand-yard stare), the vallenato radio turns melancholic, the sky slowly desaturates. Prestige's *Bendiciones de la Abuela* gets an ironic edge: the darker the run, the more blessings he begs for at confession.
+
 Milestones (e.g. 10/25/50/100 owned) double output of that thing.
 
 ### Coop upgrades (a main money sink)
@@ -174,10 +192,10 @@ Areas unlock left to right and are bought like upgrades:
 |---|---|
 | **Casa** (start) | Farmhouse, first hens, David |
 | **Gallinero** | Coops, nests, feeders |
-| **Potrero** | Pasture for retired hens, memorial crosses |
+| **Potrero** | La Planta de Beneficio: meat and down (see *The arc*) |
 | **Incubadora / bodega** | Incubators, feed silo, generator |
 | **La carretera** | Road edge: chiva, delivery truck, Willys — and where motorbikes, extortionists and the politician arrive |
-| **Monte** (edge of the forest) | Where the fox and the chucha come from; fences go here |
+| **Monte** (edge of the forest) | La Gallera, the cockfights; where the fox and the chucha come from |
 
 Threat entry points are off-screen: an **edge indicator** (arrow + icon at the screen side) warns the player and a tap pans the camera there. A mini-map strip under the scene shows hens/eggs/threats per area.
 
@@ -325,6 +343,17 @@ docs/CHICKEN-FARM.md
 - [x] Broke and out of feed: the first time, Doña Fanny at the agropecuaria gives one sack free (a card from David, once per farm); after that David says to sell eggs until a sack is affordable
 - [ ] Export the game state for tuning: a way to copy the save from the game (a button in the menu, or a `?debug` link, that copies it to the clipboard as JSON) so real play can feed the sim and balancing. Besides the save itself it needs what the save doesn't keep yet: time played (active and away), income per minute over time (a small sampled history), and when each goal was reached. Then a sim option to start from a pasted save
 - [x] Pickup countdowns under the sell button (playtest: hard to plan without knowing what's coming): every active channel, soonest first; the super's line goes red with the fine when the basket is short
+
+### Phase 6 — Darker (the arc, section 2)
+- [ ] Buildings: tap a coop to sell it, choose the slot when buying one
+- [ ] Defences can be tapped too, with a response mode: la torre gets *shoot first* (Don Efraín fires on a vacuna man before David is asked) or *wait* (David decides, pay or refuse, and he only shoots a refused one, as now)
+- [ ] La Planta de Beneficio on El Potrero: old hens → meat, the upgrade chain up to the salchichón and nuggets, rebalanced with the sim (slaughter becomes a profit loop on purpose)
+- [ ] Down from the planta's feathers: pillows; live plucking, naked hens, la abuela's ruanas
+- [ ] Planta threats: the health inspector, vegan activists, meat thieves, the apagón and the cold room
+- [ ] La Gallera on El Monte: fighting roosters, espuelas, bets; losers to the planta; gallos as yard guards
+- [ ] Escalating protection: Dóbermans, the double barrel and the pawn-shop gun, high voltage, Los Muchachos (who end up charging their own vacuna)
+- [ ] The darkness shows: David's portrait wears down per act, the radio turns melancholic, the sky desaturates
+- [ ] A later plot: the narco turn
 
 ### Bugs
 
