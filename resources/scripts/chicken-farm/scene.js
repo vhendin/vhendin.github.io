@@ -14,7 +14,7 @@
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, PLANTA, ROAD_Y, THREATS, YARD } from './data.js';
 import { corralHens } from './planta.js';
-import { veganSpots } from './potrero.js';
+import { COLD_DOOR, veganSpots } from './potrero.js';
 import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
@@ -611,8 +611,9 @@ export function createScene(host, sprites, world, { onTap }) {
      * La planta de beneficio on El Potrero, at work while there are hens in
      * the corral; the corral with the hens waiting in it (the front fence
      * over them), and the hens on their way there. Its threats: the
-     * inspector's seal over it, the inspector and the vegans on the road, and
-     * the hens the vegans freed running off.
+     * inspector's seal over it, the Candado on its cold room, the inspector
+     * and the vegans on the road, the hens the vegans freed running off, and
+     * a meat thief.
      */
     function drawPlanta(time, cam, things) {
         const p = state.planta;
@@ -639,6 +640,16 @@ export function createScene(host, sprites, world, { onTap }) {
             things.push([hen.y, (hen.broiler ? sprites.henWhite : hen.old ? sprites.henOld : sprites.hen).idle, hen.x, hen.y - bob, hen.flip]);
         }
         if (p.sealed > 0) things.push([PLANTA.y + 0.01, () => drawSeal(img)]);
+        if (p.candado && p.level >= 2) things.push([PLANTA.y + 0.005, drawCandado]);
+        // A meat thief: crouched behind the back fence (a "!" over him), running, filling his sack, running off with it.
+        const t = world.ladron;
+        if (t) {
+            const running = (t.phase === 'run' || t.phase === 'flee') && Math.floor(time / 110) % 2;
+            const frame = t.sack?.count ? (running ? 'sackRun' : 'sack') : running ? 'run' : 'idle';
+            const bend = t.phase === 'load' && Math.floor(time / 250) % 2 ? 1 : 0;
+            things.push([t.y, sprites.ladron[frame], Math.round(t.x), Math.round(t.y) + bend, t.flip]);
+            if (t.phase === 'warn') things.push([t.y + 0.01, sprites.alert.idle, Math.round(t.x), t.y - 21 - (Math.floor(time / 250) % 2) * 2, false]);
+        }
         // El inspector de sanidad on the road (potrero.js).
         const v = world.inspector;
         if (v) things.push([ROAD_Y, sprites.inspector[v.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle'], Math.round(v.x), ROAD_Y, v.flip]);
@@ -656,6 +667,23 @@ export function createScene(host, sprites, world, { onTap }) {
             const bob = Math.floor(time / 80 + hen.anim) % 2;
             things.push([hen.y, sprites.hen.idle, hen.x, hen.y - bob, false]);
         }
+    }
+
+    /** La planta's Candado: a brass padlock on a chain across the cold room's door. */
+    function drawCandado() {
+        const x = COLD_DOOR.x - 1;
+        const y = PLANTA.y - 8;
+        ctx.fillStyle = PALETTE.A;
+        ctx.fillRect(x - 6, y, 13, 1);
+        ctx.fillRect(x - 1, y - 2, 3, 1);
+        ctx.fillRect(x - 1, y - 2, 1, 3);
+        ctx.fillRect(x + 1, y - 2, 1, 3);
+        ctx.fillStyle = PALETTE.O;
+        ctx.fillRect(x - 2, y + 1, 5, 4);
+        ctx.fillStyle = PALETTE.o;
+        ctx.fillRect(x - 1, y + 1, 2, 1);
+        ctx.fillStyle = PALETTE.k;
+        ctx.fillRect(x, y + 3, 1, 1);
     }
 
     /** The inspector's seal over la planta (its sprite `img`): yellow-and-black tape in a cross, and a white notice in the middle. */

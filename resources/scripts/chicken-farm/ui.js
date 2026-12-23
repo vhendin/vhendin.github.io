@@ -8,7 +8,7 @@ import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, 
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    almohadasOpen, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
+    almohadasOpen, candadoBlock, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -994,6 +994,14 @@ export function createUI(root, state, sprites, actions) {
                 price: () => PLANTA.ruanas.cost,
                 buy: actions.buyRuanas,
             });
+            // Against the meat thieves, from the line up (shown locked before).
+            const candadoRow = shopRow(rows, {
+                ...PLANTA.candado,
+                meta: () => candadoBlock(state) || (state.planta.candado ? TEXT.ladron.meta(state.stats.locked) : ''),
+                blocked: () => (state.planta.candado ? '✓ Locked up' : candadoBlock(state) ? 'Locked' : ''),
+                price: () => PLANTA.candado.cost,
+                buy: actions.buyCandado,
+            });
 
             let shownLevel = -1;
             return () => {
@@ -1017,6 +1025,7 @@ export function createUI(root, state, sprites, actions) {
                 desplumeRow.update();
                 desplumeRow.row.classList.toggle('owned', !!state.planta.desplume);
                 ruanasRow.update();
+                candadoRow.update();
                 for (const btn of buttons) btn.disabled = spare < 1; // a big batch sends what there is
             };
         });

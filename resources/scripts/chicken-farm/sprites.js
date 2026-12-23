@@ -1278,6 +1278,30 @@ function vegano({ hair = 'd', long = false, shirt = 'h', sign = 0, walk = false 
 }
 const VEGAN_LOOKS = [{ hair: 'o', long: true, shirt: 'h', sign: 0 }, { hair: 'd', shirt: 'y', sign: 1 }, { hair: 'n', long: true, shirt: 's', sign: 2 }];
 
+/** A meat thief (14×17): hood up, his face in its shadow, a grey hoodie, jeans; `sack` over his shoulder once he's loaded. */
+const ladronTop = [
+    '.....AAAA.....',
+    '....AAAAAA....',
+    '....AAPPPA....',
+    '....APkPkA....',
+    '....AAPPPA....',
+    '.....AAAA.....',
+    '....AAAAAA....',
+    '...AAAaAAAA...',
+    '...AAAaAAAA...',
+    '...PAAaAAAP...',
+    '....AAaAAA....',
+    '....AAAAAA....',
+    '....BBBBBB....',
+];
+const ladronLegs = ['....BB..BB....', '....BB..BB....', '....BB..BB....', '...kkk..kkk...'];
+const ladronRun = ['....BB.BB.....', '.....BB.BB....', '....BB...BB...', '...kk.....kk..'];
+function ladron({ run = false, sack = false } = {}) {
+    const p = paint(14, 17).blit(0, 0, [...ladronTop, ...(run ? ladronRun : ladronLegs)]);
+    if (sack) p.blit(0, 3, ['.ww...', 'wwwe..', 'wwwwe.', 'wwwwe.', 'ewwwe.', '.eee..']);
+    return p.rows();
+}
+
 /** La escopeta (16×4), for its button: wooden stock, grey double barrel, trigger. */
 const shotgun = [
     'nnn.............',
@@ -1510,6 +1534,8 @@ export const SPRITES = {
     vacuna: { outline: true, frames: { idle: vacunaMan, walk: vacunaWalk } },
     police: { outline: true, frames: { idle: policeMan, walk: policeWalk } },
     inspector: { outline: true, frames: { idle: inspectorMan, walk: inspectorWalk } },
+    ladron: { outline: true, frames: { idle: ladron(), run: ladron({ run: true }), sack: ladron({ sack: true }), sackRun: ladron({ run: true, sack: true }) } },
+    ladronDead: { outline: true, frames: { idle: lyingDown(ladron()) } },
     // The vegans at the corral, each with a placard, and shot (lying on the road, the placard beside them).
     ...Object.fromEntries(VEGAN_LOOKS.map((look, i) => [`vegano${i}`, { outline: true, frames: { idle: vegano(look), walk: vegano({ ...look, walk: true }) } }])),
     ...Object.fromEntries(VEGAN_LOOKS.map((look, i) => [`vegano${i}Dead`, { outline: true, frames: { idle: lyingDown(vegano(look)) } }])),

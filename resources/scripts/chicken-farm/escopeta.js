@@ -11,11 +11,12 @@
  * plant's tanker) blows up (a fireball that hits everything near it, that
  * buyer is gone until bought again, and the police come), the neighbour
  * runs off and sends the police, and a shot inspector de sanidad brings the
- * police captain (so does a shot vegan, whose video costs la planta every meat buyer).
+ * police captain (so does a shot vegan, whose video costs la planta every
+ * meat buyer), and a shot meat thief the police.
  */
 
 import { CHANNELS, ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
-import { familyDemand, loseChannel, loseChick, loseHen, losePet, loseWorker, payPolice, policeDemand, threatWait } from './state.js';
+import { familyDemand, loseChannel, returnMeat, loseChick, loseHen, losePet, loseWorker, payPolice, policeDemand, threatWait } from './state.js';
 import { roadVisit } from './world.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -43,7 +44,7 @@ export const canShoot = (world) => world.state.escopeta;
  * shell and does what the pellets hit; a hit vehicle blows up and its fireball
  * hits everything around it too. Returns { x, y, kill (the threat's kind, or
  * null), vacuna, inspector, veganos (how many), viral (the meat buyers lost
- * over it), hens, neighbour (her name, or null), nephews (their names),
+ * over it), ladron, hens, neighbour (her name, or null), nephews (their names),
  * robot, chicks, pets (their names), vehicles (the ones that blew up: { kind,
  * x, y }, kind being the channel's id) }.
  */
@@ -69,7 +70,7 @@ export function fire(world, x, y) {
  */
 export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = {}) {
     const { state } = world;
-    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
+    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], ladron: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
@@ -86,8 +87,9 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
         }
     }
     // The police come once, for the worst of it. A shot official or vegan brings the captain, who takes no mordida.
-    if ((result.neighbour || result.vehicles.length || result.inspector || result.veganos) && !world.police) {
+    if ((result.neighbour || result.vehicles.length || result.inspector || result.veganos || result.ladron) && !world.police) {
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
+        if (result.ladron) world.policeLater.why = 'ladron';
         if (result.vehicles.length) world.policeLater.chiva = result.vehicles[0].kind; // which vehicle: their line, and the bigger fine
         if (result.inspector) Object.assign(world.policeLater, { captain: true, why: 'inspector' });
         if (result.veganos) Object.assign(world.policeLater, { captain: true, why: 'vegano' });
@@ -122,6 +124,14 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
         world.inspector = null;
         world.inspectorLater = null; // nobody tells his jefe about the mordida now
         result.inspector = true;
+    }
+    // A meat thief: down where he was, and his sack back in the cold room.
+    const thief = world.ladron;
+    if (thief && hit(thief.x, thief.y, BOX.person)) {
+        if (thief.sack?.count) returnMeat(state, thief.sack);
+        world.corpses.push({ x: thief.x, y: thief.y, flip: thief.flip, time: THREATS.corpse, kind: 'ladron' });
+        world.ladron = null;
+        result.ladron = true;
     }
     // The vegans at the corral: the one hit dies, the others run.
     const vg = world.veganos;
@@ -261,7 +271,7 @@ export function stepPolice(world, dt, real) {
     const later = world.policeLater;
     if (later && !world.police && (later.timer -= dt) <= 0) {
         world.policeLater = null;
-        world.police = { x: -12, phase: 'coming', captain: later.captain, chiva: later.chiva || false, why: later.why || null, flip: false }; // chiva: the blown-up vehicle's kind (true in older saves: the chiva); why: a shot official ('inspector')
+        world.police = { x: -12, phase: 'coming', captain: later.captain, chiva: later.chiva || false, why: later.why || null, flip: false }; // chiva: the blown-up vehicle's kind (true in older saves: the chiva); why: what was shot, for the police's line ('inspector', 'vegano', 'ladron')
     }
     const p = world.police;
     if (!p) return;

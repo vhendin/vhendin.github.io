@@ -8,14 +8,18 @@
  *   los veganos – walk in from the right and protest in front of the corral
  *       (no meat buyer stops meanwhile). A tap feeds them and they leave;
  *       left alone, they open the corral and its hens run off into the monte.
+ *   el ladrón de carne – warn (behind the back fence) → run (to the cold
+ *       room's door; the Candado may stop him there) → load (his sack) →
+ *       flee (back over the fence; gone, the meat is stolen). A tap chases
+ *       him off at any point, and he drops the sack.
  *
  * Runtime only, like la vacuna: a reload brings a visitor back from the road
  * (pendingVisits in world.js).
  */
 
-import { AREA_W, AREAS, INSPECTOR, PLANTA, ROAD_Y, VEGANOS } from './data.js';
+import { AREA_W, AREAS, INSPECTOR, LADRON, PLANTA, ROAD_Y, VEGANOS } from './data.js';
 import { FENCE_Y } from './threats.js';
-import { freeCorral, inspectorDemand, inspectorFails, payEmpanadas, payInspector, plantaSealed, plantaThreatDue, sealPlanta, tickPlanta } from './state.js';
+import { candadoStops, freeCorral, inspectorDemand, meatStolen, returnMeat, stealMeat, inspectorFails, payEmpanadas, payInspector, plantaSealed, plantaThreatDue, sealPlanta, tickPlanta } from './state.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const WORLD_W = AREAS.length * AREA_W;
@@ -28,6 +32,7 @@ export function stepPotrero(world, dt, real) {
     stepInspector(world, dt, real);
     stepVeganos(world, dt, real);
     stepRunaways(world, dt);
+    stepLadron(world, dt, real);
 }
 
 /* ---------- el inspector de sanidad ---------- */
@@ -175,21 +180,101 @@ export function feedVeganos(world, x, y, radius) {
     return pesos;
 }
 
+/* ---------- el ladrón de carne ---------- */
+
+/** The cold room's door, where he fills his sack (the right end of the line's building). */
+export const COLD_DOOR = { x: PLANTA.x + 26, y: PLANTA.y + 3 };
+
+/** He turns up behind the back fence. Pushes 'ladronWarn'. */
+export function sendLadron(world) {
+    const x = Math.round(LADRON.x + rand(-6, 6));
+    world.ladron = { x, y: FENCE_Y, phase: 'warn', timer: LADRON.warn, sack: null, flip: true, home: x };
+    world.events.push({ type: 'ladronWarn', x });
+}
+
+function stepLadron(world, dt, real) {
+    const { state } = world;
+    if (plantaThreatDue(state, 'ladron', dt) && !world.ladron) sendLadron(world);
+    const t = world.ladron;
+    if (!t) return;
+    if (t.phase === 'warn') {
+        if ((t.timer -= real) > 0) return;
+        t.phase = 'run';
+        t.y = FENCE_Y + 8; // over the fence
+    } else if (t.phase === 'run') {
+        if (!walk(t, COLD_DOOR.x, COLD_DOOR.y, LADRON.speed * dt)) return;
+        if (candadoStops(state)) {
+            state.stats.locked += 1;
+            t.phase = 'flee';
+            world.events.push({ type: 'ladronLocked', x: t.x, y: t.y });
+            return;
+        }
+        t.phase = 'load';
+        t.timer = LADRON.load;
+    } else if (t.phase === 'load') {
+        if ((t.timer -= dt) > 0) return;
+        t.sack = stealMeat(state);
+        t.phase = 'flee';
+    } else if (walk(t, t.home, FENCE_Y, LADRON.flee * (t.scared ? 1.5 : 1) * dt)) {
+        world.ladron = null;
+        if (t.sack?.count) {
+            meatStolen(state, t.sack);
+            world.events.push({ type: 'ladronGone', ...t.sack });
+        }
+    }
+}
+
+/** Tap on the farm: chase off the thief if he's under it (he drops the sack). Returns true if he was. */
+export function shooLadron(world, x, y, radius) {
+    const t = world.ladron;
+    if (!t || t.scared || Math.abs(t.x - x) > radius + 8 || y > t.y + 4 || y < t.y - 20) return false;
+    const sack = t.sack;
+    if (sack?.count) returnMeat(world.state, sack);
+    t.sack = null;
+    t.scared = true;
+    t.phase = 'flee';
+    world.events.push({ type: sack?.count ? 'ladronDropped' : 'ladronShooed', count: sack?.count || 0, x: t.x, y: t.y });
+    return true;
+}
+
+/** Step `e` towards (x, y); returns true on arrival. */
+function walk(e, x, y, step) {
+    const dx = x - e.x;
+    const dy = y - e.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= step) {
+        e.x = x;
+        e.y = y;
+        return true;
+    }
+    e.x += (dx / dist) * step;
+    e.y += (dy / dist) * step;
+    if (Math.abs(dx) > 0.5) e.flip = dx < 0;
+    return false;
+}
+
 /* ---------- a reload ---------- */
 
-/** What a reload must bring back (plain data for the save), or null: the inspector on his way or waiting, his jefe still to come, the vegans. */
+/** What a reload must bring back (plain data for the save), or null: the inspector on his way or waiting, his jefe still to come, the vegans, a meat thief. */
 export function pendingPotrero(world) {
     const v = world.inspector;
     const pending = {};
     if (v && v.phase !== 'leaving') pending.inspector = { timer: 0, boss: v.boss };
     else if (world.inspectorLater) pending.inspector = { timer: world.inspectorLater.timer, boss: true };
     if (world.veganos && world.veganos.phase !== 'leaving') pending.veganos = true;
+    // A thief comes back to the fence, and a sack he was carrying goes back in the cold room (restorePotrero).
+    const t = world.ladron;
+    if (t && !t.scared && (t.phase !== 'flee' || t.sack)) pending.ladron = { sack: t.sack };
     return Object.keys(pending).length ? pending : null;
 }
 
-/** Puts back what pendingPotrero saved: the inspector and the vegans set off along the road again. */
+/** Puts back what pendingPotrero saved: the inspector and the vegans set off along the road again, a thief is back at the fence. */
 export function restorePotrero(world, pending) {
     if (pending?.veganos) sendVeganos(world);
+    if (pending?.ladron) {
+        if (pending.ladron.sack?.count) returnMeat(world.state, pending.ladron.sack);
+        sendLadron(world);
+    }
     const v = pending?.inspector;
     if (!v) return;
     if (v.timer > 0) world.inspectorLater = { timer: v.timer };

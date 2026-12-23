@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON,
 } from './data.js';
 
 export function createState() {
@@ -53,7 +53,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0 },
     };
 }
 
@@ -614,11 +614,12 @@ function addYoung(state, n) {
  * plucked alive, `ruanas` they wear ruanas (and lay as before).
  * Its threats (potrero.js): `sealed` game seconds left under the
  * inspector's seal; `timers` game seconds to each threat's next visit, by
- * kind ('inspector', 'veganos'), missing until la planta reaches its level.
+ * kind ('inspector', 'veganos', 'ladron'), missing until la planta reaches
+ * its level. `candado`: the cold room's padlock is bought.
  */
 
 /** A new planta, at its first level. */
-const newPlanta = () => ({ level: 0, auto: false, queue: [], timer: PLANTA.levels[0].every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false, sealed: 0, timers: {} });
+const newPlanta = () => ({ level: 0, auto: false, queue: [], timer: PLANTA.levels[0].every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false, sealed: 0, candado: false, timers: {} });
 
 export const plantaDef = (state) => (state.planta ? PLANTA.levels[state.planta.level] : null);
 export const nextPlanta = (state) => PLANTA.levels[state.planta ? state.planta.level + 1 : 0] || null;
@@ -726,7 +727,7 @@ export function processPlanta(state, dt, max = Infinity) {
 /* ---------- la planta's threats: the timers, the inspector's seal ---------- */
 
 /** Threats by kind, as potrero.js and offline.js name them. */
-const PLANTA_THREATS = { inspector: INSPECTOR, veganos: VEGANOS };
+const PLANTA_THREATS = { inspector: INSPECTOR, veganos: VEGANOS, ladron: LADRON };
 
 /**
  * Count down to a planta threat's next visit (`dt` game seconds). Its timer
@@ -792,6 +793,40 @@ export function freeCorral(state) {
     state.planta.queue = [];
     state.stats.freed += count;
     return count;
+}
+
+/** A meat thief fills his sack at the cold room: LADRON.share of the storage, at most LADRON.max. Returns { count, pesos }. */
+export function stealMeat(state) {
+    const p = state.planta;
+    const count = Math.min(LADRON.max, Math.ceil(p.stock * LADRON.share));
+    if (!count) return { count: 0, pesos: 0 };
+    const pesos = Math.round((p.worth * count) / p.stock);
+    p.stock -= count;
+    p.worth = p.stock ? p.worth - pesos : 0;
+    return { count, pesos };
+}
+
+/** The sack goes back into the cold room (dropped, or its thief shot). */
+export function returnMeat(state, sack) {
+    state.planta.stock += sack.count;
+    state.planta.worth += sack.pesos;
+}
+
+/** He got away with it: it counts as stolen. */
+export const meatStolen = (state, sack) => {
+    state.stats.stolen += sack.count;
+};
+
+/** Does the Candado stop this thief at the door? */
+export const candadoStops = (state) => !!state.planta.candado && Math.random() < PLANTA.candado.stop;
+
+/** The Candado is for sale from the line up. Why not yet, or '' if it can be bought. */
+export const candadoBlock = (state) => (state.planta.level < LADRON.from ? `Needs the ${PLANTA.levels[LADRON.from].name}` : '');
+
+export function buyCandado(state) {
+    if (!state.planta || state.planta.candado || candadoBlock(state) || !spend(state, PLANTA.candado.cost)) return false;
+    state.planta.candado = true;
+    return true;
 }
 
 export const plantaSealed = (state) => (state.planta?.sealed || 0) > 0;

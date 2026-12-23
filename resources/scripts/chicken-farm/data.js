@@ -213,6 +213,13 @@ export const PLANTA = {
         desc: 'La abuela knits a tiny wool ruana for every naked hen, in red and mustard stripes. Warm hens lay like before. She hasn\'t spoken to David since.',
         cost: 15_000_000,
     },
+    // Against the meat thieves (LADRON), from the line up.
+    candado: {
+        name: 'Candado',
+        desc: 'A padlock the size of a fist on the cold room\'s door, and a chain through the handles. Stops 3 of 4 meat thieves at the door. The fourth brought bolt cutters.',
+        cost: 3_000_000,
+        stop: 0.75,
+    },
     autoName: 'Viejas a la planta',
     autoDesc: 'Old hens walk to la planta on their own as soon as they get old, and la incubadora fills their seats with pollitos.',
     sendName: 'Beneficiar',
@@ -279,6 +286,29 @@ export const VEGANOS = {
     gap: 14,
     speed: 26,
     run: 40,
+};
+
+/**
+ * Ladrones de carne, from the line up (there's a cold room worth robbing): a
+ * man in a hoodie lurks behind the back fence at `x` for `warn` real
+ * seconds, jumps it, runs (`speed` px a second) to the cold room's door and
+ * fills a sack for `load` game seconds: `share` of what's in storage, at
+ * most `max` pieces. Then he runs back over the fence (`flee`). A tap chases
+ * him off (he drops the sack). La planta's Candado (PLANTA.candado) stops
+ * him at the door with chance `stop`. Shot, he lies there, the sack goes
+ * back, and the police come. Away, he takes his sack once per absence.
+ */
+export const LADRON = {
+    from: 2,
+    first: [300, 600],
+    every: [720, 1080],
+    warn: 6,
+    load: 2.5,
+    share: 0.25,
+    max: 150,
+    x: 700,
+    speed: 36,
+    flee: 44,
 };
 
 /**
@@ -1152,6 +1182,7 @@ export const TEXT = {
             // After a shot official, by who it was: the captain comes himself.
             why: {
                 inspector: (pesos) => `The police captain at the gate, hat in his hands. "An inspector de sanidad was shot on the road to your planta, don David. A public servant." No mordida for that. The fine: ${pesos}.`,
+                ladron: (pesos) => `A policeman at the gate. "A man was shot at your planta, don David. Yes, we know he was stealing. Still." The fine: ${pesos}.`,
                 vegano: (pesos) => `The police captain at the gate, a news van behind him. "Half the country has seen the video, don David. Half the country wants you in jail. The other half wants your recipe." No mordida, with the cameras on. The fine: ${pesos}.`,
             },
         },
@@ -1218,6 +1249,7 @@ export const TEXT = {
         vacuna: 'La vacuna (the family paid)',
         inspector: 'The health inspector\'s fine (the family paid)',
         freed: (n) => `Vegans freed ${n === 1 ? 'a hen' : `${n} hens`} from the corral`,
+        stolen: 'Pieces a meat thief got away with',
         sick: (n) => `Gripe aviar: ${n === 1 ? 'a hen' : `${n} hens`} died. The family burned them`,
         meat: (n) => `Sold ${n} pieces from la planta`,
         almohadas: (n) => `La abuela sold ${n} ${n === '1' ? 'pillow' : 'pillows'}`,
@@ -1359,6 +1391,19 @@ export const TEXT = {
         reopened: 'The seal is off. La planta is back to work. The hens in the corral had a nice few minutes.',
         sealedSale: (name) => `${name} came for meat, saw the SELLADO tape and drove off. Nobody buys from a sealed planta.`,
         shot: 'I shot the inspector de sanidad. Clipboard and all. That\'s one inspection la planta passed. The police will want a word.',
+    },
+    // Los ladrones de carne at the cold room (potrero.js, main.js).
+    ladron: {
+        warnFirst: 'Somebody in a hoodie behind la planta\'s fence. A meat thief: they\'re after the cold room. Tap him before he gets in! A Candado on the door would help: it\'s in la planta\'s panel.',
+        warn: ['A hoodie behind la planta\'s fence again. Tap him!', 'Meat thief at the back fence, parce. Tap him!', 'Somebody\'s eyeing the cold room. Tap him before he jumps!'],
+        locked: 'He got to the cold room, rattled the Candado, swore at it and ran. Best 3 millones I ever spent.',
+        shooed: ['¡Fuera, ladrón! He ran off with nothing but his hoodie.', 'He jumped back over the fence like a zorro. Empty-handed.'],
+        dropped: (n) => `He dropped the sack and ran! ${n} pieces back in the cold room, a bit dusty. Nobody will know.`,
+        gone: (n, pesos) => `He got away with a sack of ${n} pieces. ${pesos} of meat, over the fence, gone. They'll be on sale in the plaza tomorrow, cheaper than ours.`,
+        goneCandado: (n, pesos) => `He got away with a sack of ${n} pieces: ${pesos}. A Candado on the cold room door would stop most of them: it's in la planta's panel.`,
+        shot: 'I shot the meat thief. Hoodie and all. The sack is back in the cold room. The police will come, thief or no thief.',
+        bought: 'A padlock on the cold room door, a chain through the handles. Let them try now.',
+        meta: (n) => (n ? `Thieves it stopped: ${n}` : 'Nobody has tried it yet'),
     },
     // Activistas veganos at the corral (potrero.js, main.js).
     veganos: {
