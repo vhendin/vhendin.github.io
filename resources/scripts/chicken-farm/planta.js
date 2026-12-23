@@ -12,7 +12,7 @@
  */
 
 import { PLANTA, ROAD_Y, THREATS } from './data.js';
-import { addBody, buyEngorde, leavingHens, oldHens, plantaDef, plantaQueue, processPlanta, sendToPlanta } from './state.js';
+import { addBody, buyEngorde, leavingHens, oldHens, plantaDef, plantaQueue, processPlanta, sendToPlanta, stepDown } from './state.js';
 
 const WALK = 24; // px per second: the hens hurry along, they don't know where
 const CART_AFTER = 4; // game seconds a body lies in the yard before it's carted off
@@ -69,8 +69,9 @@ export function buyBroilers(world) {
 /**
  * La planta's step (`dt` game seconds): old hens leave on their own if
  * `auto` is on, hens on the way walk, bodies are carted off (from the
- * salchichón up), and the hens in the corral are processed. Pushes
- * 'plantaSent', 'plantaMade' and 'bodyCarted'.
+ * salchichón up), the hens in the corral are processed, and la abuela sews
+ * the feathers into pillows. Pushes 'plantaSent', 'plantaMade',
+ * 'plantaAlmohada' and 'bodyCarted'.
  */
 export function stepPlanta(world, dt) {
     const { state } = world;
@@ -100,6 +101,8 @@ export function stepPlanta(world, dt) {
 
     const made = processPlanta(state, dt, plantaQueue(state) - world.toPlanta.length);
     if (made) world.events.push({ type: 'plantaMade', count: made });
+    const sold = stepDown(state, dt);
+    if (sold.count) world.events.push({ type: 'plantaAlmohada', ...sold });
 }
 
 /** Hens standing in the corral (the ones still walking there not counted). */

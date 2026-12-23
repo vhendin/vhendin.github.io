@@ -18,7 +18,7 @@ import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, oldHens, perkDef, trayCap, workerDef } from './state.js';
+import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, naked, oldHens, perkDef, trayCap, workerDef } from './state.js';
 import { WORLD_W, roadVisit } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -717,6 +717,8 @@ export function createScene(host, sprites, world, { onTap }) {
         drawPlanta(time, cam, things);
         const homes = housing(state);
         const old = oldHens(state);
+        const plucked = !!state.planta?.desplume;
+        const cold = naked(state);
         world.hens.forEach((hen, i) => {
             if (hen.mode === 'inside' || hen.x < cam - 16 || hen.x > cam + viewW + 16) return;
             let frame = hen.mode === 'sit' ? 'sit' : frameAt(ANIM.hen, time, hen.anim);
@@ -726,9 +728,10 @@ export function createScene(host, sprites, world, { onTap }) {
                 frame = 'idle';
                 bob = Math.floor(time / 140 + hen.anim) % 2;
             }
-            // Sick (disease.js): grey, and swaying from side to side.
-            const sway = hen.sick ? Math.round(Math.sin(time / 220 + hen.anim)) : 0;
-            const look = hen.sick ? sprites.henSick : i < old ? sprites.henOld : sprites.hen;
+            // Sick (disease.js): grey, and swaying from side to side. Plucked alive: pink, and shivering without a ruana.
+            let sway = hen.sick ? Math.round(Math.sin(time / 220 + hen.anim)) : 0;
+            if (cold && !hen.sick) sway = Math.floor(time / 60 + hen.anim * 7) % 2;
+            const look = hen.sick ? sprites.henSick : plucked ? (state.planta.ruanas ? sprites.henRuana : sprites.henNaked) : i < old ? sprites.henOld : sprites.hen;
             things.push([hen.y, look[frame], hen.x + sway, hen.y - bob, hen.flip]);
             // No seat in a coop: a bobbing "?" over her head.
             if (homes[i] < 0) things.push([hen.y + 0.01, sprites.question.idle, hen.x, hen.y - 16 - (Math.floor(time / 400) % 2), false]);

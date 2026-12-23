@@ -53,7 +53,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0 },
     };
 }
 
@@ -510,8 +510,8 @@ export const leavingHens = (state) => Math.min(oldHens(state), state.hens - 1);
 /** The pasture's laying bonus for the whole flock (0.05 = +5%). */
 export const pastureBonus = (state) => Math.min(OLD_HENS.maxBonus, state.retired * OLD_HENS.bonus);
 
-/** Laying multiplier of hen i (in hen order) on top of her coop's: old hens lay slower; the pasture helps everyone. */
-export const henFactor = (state, i, old = oldHens(state)) => (i < old ? HEN.oldRate : 1) * (1 + pastureBonus(state));
+/** Laying multiplier of hen i (in hen order) on top of her coop's: old hens lay slower; the pasture helps everyone; plucked hens without a ruana shiver. */
+export const henFactor = (state, i, old = oldHens(state)) => (i < old ? HEN.oldRate : 1) * (1 + pastureBonus(state)) * (naked(state) ? PLANTA.desplume.lay : 1);
 
 /** What the sancocho pays for the leaving hens: a share of what each cost at her place in the flock. */
 export function sancochoPay(state) {
@@ -606,6 +606,10 @@ function addYoung(state, n) {
  * broiler). `timer`: game seconds to the next bird done. `stock`: pieces in
  * storage, `worth` their pesos together. `refill`: seats of old hens that went
  * in on their own, for la incubadora to fill (seatsToRenew).
+ * Down: `plumas` handfuls of feathers in the shed (from the desplumadora up,
+ * one a bird, and from live plucking), `almohadas` la abuela sews pillows from
+ * them (`sewTimer`: game seconds to her next one), `desplume` the hens are
+ * plucked alive, `ruanas` they wear ruanas (and lay as before).
  */
 
 export const plantaDef = (state) => (state.planta ? PLANTA.levels[state.planta.level] : null);
@@ -622,7 +626,7 @@ export function buyPlanta(state) {
         state.planta.level += 1;
         state.planta.timer = Math.min(state.planta.timer, next.every);
     } else {
-        state.planta = { level: 0, auto: false, queue: [], timer: next.every, stock: 0, worth: 0, refill: 0 };
+        state.planta = { level: 0, auto: false, queue: [], timer: next.every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false };
     }
     return true;
 }
@@ -700,10 +704,71 @@ export function processPlanta(state, dt, max = Infinity) {
         if (!(batch.n -= 1)) p.queue.shift();
         p.stock += 1;
         p.worth += Math.min(def.price, batch.cap ?? Infinity);
+        if (p.level >= PLANTA.almohadas.from) addPlumas(state, 1);
         made += 1;
     }
     if (made >= max || !p.queue.length || p.stock >= def.store) p.timer = Math.max(p.timer, def.every);
     return made;
+}
+
+/* ---------- down: feathers, la abuela's pillows, live plucking ---------- */
+
+/** Put `n` handfuls of feathers in the shed, up to PLANTA.plumasMax. */
+function addPlumas(state, n) {
+    const p = state.planta;
+    p.plumas = Math.min(PLANTA.plumasMax, (p.plumas || 0) + n);
+}
+
+/** The flock is plucked alive and has no ruanas: it shivers, and lays less (henFactor). */
+export const naked = (state) => !!(state.planta?.desplume && !state.planta.ruanas);
+
+/** La abuela can be set to sewing (from the desplumadora). */
+export const almohadasOpen = (state) => (state.planta?.level ?? -1) >= PLANTA.almohadas.from;
+
+export function buyAlmohadas(state) {
+    if (!almohadasOpen(state) || state.planta.almohadas || !spend(state, PLANTA.almohadas.cost)) return false;
+    state.planta.almohadas = true;
+    state.planta.sewTimer = PLANTA.almohadas.every;
+    return true;
+}
+
+/** Live plucking on or off (once la abuela sews). */
+export function toggleDesplume(state) {
+    if (!state.planta?.almohadas) return false;
+    state.planta.desplume = !state.planta.desplume;
+    return true;
+}
+
+export function buyRuanas(state) {
+    if (!state.planta?.almohadas || state.planta.ruanas || !spend(state, PLANTA.ruanas.cost)) return false;
+    state.planta.ruanas = true;
+    return true;
+}
+
+/**
+ * Down for `dt` game seconds: plucked hens grow feathers for the shed, and
+ * la abuela sews a pillow from PLANTA.almohadas.per handfuls every `every`
+ * seconds at most and sells it on the spot. Returns { count, pesos } sold.
+ */
+export function stepDown(state, dt) {
+    const p = state.planta;
+    if (!p?.almohadas) return { count: 0, pesos: 0 };
+    if (p.desplume) addPlumas(state, (state.hens * dt) / PLANTA.desplume.every);
+    const def = PLANTA.almohadas;
+    let count = 0;
+    p.sewTimer -= dt;
+    while (p.sewTimer <= 0 && p.plumas >= def.per) {
+        p.sewTimer += def.every;
+        p.plumas -= def.per;
+        count += 1;
+    }
+    if (p.plumas < def.per) p.sewTimer = Math.max(p.sewTimer, 0); // she starts as soon as there's enough
+    const pesos = count * def.price;
+    state.pesos += pesos;
+    state.stats.earned += pesos;
+    state.stats.almohadas += count;
+    state.stats.almohadaEarned += pesos;
+    return { count, pesos };
 }
 
 /** A meat buyer takes up to `take` pieces from la planta's storage and pays what they're worth. */

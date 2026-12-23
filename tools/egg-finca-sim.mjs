@@ -268,6 +268,13 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         };
     }
 
+    /** La abuela's pillows (the desplumadora first). The player starts plucking the hens alive as soon as she sews. */
+    function almohadasOption() {
+        if (!S.almohadasOpen(state)) return plantaOption(D.PLANTA.almohadas.from);
+        if (state.planta.almohadas) return null;
+        return { label: 'almohadas', cost: D.PLANTA.almohadas.cost, run: () => S.buyAlmohadas(state) && S.toggleDesplume(state) };
+    }
+
     function basketOption() {
         const next = S.nextBasket(state);
         return next ? { label: `basket ${next.name}`, cost: next.cost, run: () => S.buyBasket(state) } : null;
@@ -307,6 +314,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             case 'basket': return basketOption();
             case 'incubator': return incubatorOption();
             case 'planta': return plantaOption(goal.n);
+            case 'almohadas': return almohadasOption();
+            case 'ruanas': return state.planta?.almohadas ? { label: 'ruanas', cost: D.PLANTA.ruanas.cost, run: () => S.buyRuanas(state) } : almohadasOption();
             default: return null;
         }
     }
@@ -687,6 +696,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         // Disease's cost against all income: hens lost (at their replacement price at the end), the cal and the vet.
         planta: { sent: s.beneficiados, meat: s.meat, churned: m.churned, level: state.planta?.level ?? -1 },
         meatShare: s.earned ? s.meatEarned / s.earned : 0,
+        almohadas: s.almohadas,
+        almohadaShare: s.earned ? s.almohadaEarned / s.earned : 0,
         diseaseShare: s.earned ? ((m.disease.dead + m.disease.culled + m.disease.away) * S.henCost(state) + m.disease.cal + m.disease.vet) / s.earned : 0,
         ruletaShare: s.earned ? m.ruletaPesos / s.earned : 0,
         brokenShare: state.stats.broken / Math.max(1, state.stats.sold + state.stats.broken),
@@ -776,6 +787,7 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'Outbreaks per run'.padEnd(36)} ${dz('omens').toFixed(1)} ${DIM(`(cal stopped ${dz('stopped').toFixed(1)}; hens dead ${dz('dead').toFixed(1)}, culled ${dz('culled').toFixed(1)}, away ${dz('away').toFixed(1)}; cost ${fmtPct(avg('diseaseShare'))} of income)`)}`);
     const pl = (k) => runs.reduce((sum, r) => sum + r.planta[k], 0) / n;
     out.push(`  ${'La planta: hens sent per run'.padEnd(36)} ${pl('sent').toFixed(1)} ${DIM(`(broilers bought ${pl('churned').toFixed(1)}; pieces sold ${pl('meat').toFixed(1)}; meat ${fmtPct(avg('meatShare'))} of income; level at the end ${pl('level').toFixed(1)})`)}`);
+    out.push(`  ${'La abuela: pillows sold per run'.padEnd(36)} ${(runs.reduce((sum, r) => sum + r.almohadas, 0) / n).toFixed(1)} ${DIM(`(${fmtPct(avg('almohadaShare'))} of income)`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
     out.push('\nAt the end (medians)');

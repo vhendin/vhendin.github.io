@@ -190,6 +190,29 @@ export const PLANTA = {
         batch: 20,
         cost: 50_000,
     },
+    // Down. From the desplumadora up every bird la planta does leaves a handful of feathers (a pluma), up to `plumasMax` in the shed.
+    almohadas: {
+        name: 'Almohadas Sueño Divino',
+        desc: 'La abuela\'s sewing machine on the porch, and a label she drew herself: "Plumas de ganso (de gallina)". She sews a pillow from 5 handfuls of feathers and sells it on her WhatsApp group, one every 6 s at most, $40.000 each. Nobody in the group has met a goose.',
+        from: 1,
+        cost: 5_000_000,
+        per: 5,
+        every: 6,
+        price: 40_000,
+    },
+    plumasMax: 500,
+    // Live plucking (a toggle, from the almohadas): every hen in the yard gives a handful every `every` s, and lays `lay`× while she's naked.
+    desplume: {
+        name: 'Desplume en vivo',
+        desc: 'Why wait for la planta? David plucks the hens in the yard. Alive. They grow it back, he plucks it again. A handful from every hen every 2 minutes for la abuela, but naked hens shiver and lay about a third less.',
+        every: 120,
+        lay: 0.6,
+    },
+    ruanas: {
+        name: 'Ruanitas de la abuela',
+        desc: 'La abuela knits a tiny wool ruana for every naked hen, in red and mustard stripes. Warm hens lay like before. She hasn\'t spoken to David since.',
+        cost: 15_000_000,
+    },
     autoName: 'Viejas a la planta',
     autoDesc: 'Old hens walk to la planta on their own as soon as they get old, and la incubadora fills their seats with pollitos.',
     sendName: 'Beneficiar',
@@ -593,7 +616,7 @@ export const DISEASE = {
  * `kind` says what's measured (goals.js): hens (flock size), sold (eggs ever
  * sold), coop (a coop at level `n`, 0-based), worker / channel / area /
  * addon (`id` bought), defence (any), belt, basket (level `n`), incubator (any),
- * planta (level `n`).
+ * planta (level `n`), almohadas / ruanas (la abuela sewing pillows / knitting ruanas).
  * A goal already met when it comes up is skipped without a reward.
  */
 export const GOALS = [
@@ -625,8 +648,10 @@ export const GOALS = [
     { kind: 'planta', n: 0, text: 'Set up la planta de beneficio', reward: 1_000_000 },
     { kind: 'channel', id: 'carniceria', text: 'Sell meat to the carnicería', reward: 1_500_000 },
     { kind: 'planta', n: 1, text: 'Buy the desplumadora', reward: 3_000_000 },
+    { kind: 'almohadas', text: 'Sew Almohadas Sueño Divino', reward: 2_000_000 },
     { kind: 'planta', n: 2, text: 'Build the line with a cold room', reward: 8_000_000 },
     { kind: 'channel', id: 'frigorifico', text: 'Sign with the frigorífico', reward: 8_000_000 },
+    { kind: 'ruanas', text: 'Knit ruanas for the plucked hens', reward: 5_000_000 },
     { kind: 'planta', n: 3, text: 'Make Salchichón de la Casa', reward: 15_000_000 },
     { kind: 'planta', n: 4, text: 'Make nuggets', reward: 30_000_000 },
 ];
@@ -1123,6 +1148,7 @@ export const TEXT = {
         vacuna: 'La vacuna (the family paid)',
         sick: (n) => `Gripe aviar: ${n === 1 ? 'a hen' : `${n} hens`} died. The family burned them`,
         meat: (n) => `Sold ${n} pieces from la planta`,
+        almohadas: (n) => `La abuela sold ${n} ${n === '1' ? 'pillow' : 'pillows'}`,
         stopped: 'Visitors the defences stopped',
         net: 'Pesos since you left',
         ok: '¡Hágale!',
@@ -1201,6 +1227,15 @@ export const TEXT = {
         engordeMeta: (piece, cost) => `A piece sells for ${piece}; a broiler costs ${cost}`,
         open: 'La planta ›',
         none: 'No hens to spare: David keeps the last one.',
+        // Down (the almohadas, live plucking, the ruanas).
+        plumas: (n, max) => `Feathers in the shed: ${n}/${max} handfuls`,
+        plumasIdle: (n, max) => `Feathers in the shed: ${n}/${max} handfuls. Nobody wants them. Yet.`,
+        almohadasBought: 'La abuela is sewing pillows from the feathers: "Almohadas Sueño Divino, plumas de ganso". I asked her, "¿de ganso, abuela?" She said, "¿Y quién va a revisar, mijo?"',
+        almohadasMeta: (n, pesos) => `Pillows sold: ${n}, for ${pesos}`,
+        desplumeOn: 'I pluck them in the yard now. Alive. They scream, then they forget. Then I pluck them again. They don\'t lay much, naked. Who would.',
+        desplumeOff: 'No more plucking. The feathers grow back. The hens look at me like they remember.',
+        desplumeFirst: 'Look at them shiver, parce. Naked hens don\'t lay. La abuela says she can knit something. She also says I\'m going to hell.',
+        ruanasBought: 'Every naked hen in a tiny ruana, red and mustard stripes. They lay like before. La abuela hasn\'t said a word to me since. She keeps knitting.',
     },
     tiendaTook: (n, pesos) => `Don Chepe took ${n} eggs. ${pesos} on fiado: he pays later.`,
     fiadoPaid: (pesos) => `Don Chepe paid his fiado: ${pesos}. ¡Milagro!`,

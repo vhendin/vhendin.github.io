@@ -127,6 +127,14 @@ const aged = (rows) => rows.map((r) => r.replace(/L/g, 'e').replace(/r/g, 'q'));
 // Sick hens (gripe aviar): grey, ruffled feathers and a dark, drooping comb.
 const broiler = (rows) => rows.map((r) => r.replace(/L/g, 'W').replace(/n/g, 'e'));
 const sickly = (rows) => rows.map((r) => r.replace(/L/g, 'a').replace(/n/g, 'A').replace(/r/g, 'R'));
+// Plucked alive (desplume en vivo): bare pink skin.
+const plucked = (rows) => rows.map((r) => r.replace(/L/g, 'p').replace(/n/g, 'q'));
+// Plucked, in la abuela's ruana: red and mustard stripes over the back (body rows from 7, `dy` lower when sitting), bare neck and chest.
+const inRuana = (rows, dy = 0) => rows.map((r, y) => [...r].map((c, x) => {
+    if (c !== 'L' && c !== 'n') return c;
+    if (y >= 7 + dy && x <= 7) return y % 2 ? 'r' : 'Y';
+    return c === 'L' ? 'p' : 'q';
+}).join(''));
 
 /* ---------- gallinazo, the black vulture (17×6): wings up, wings down ---------- */
 
@@ -1411,6 +1419,8 @@ export const SPRITES = {
     henOld: { outline: true, frames: { idle: aged(henIdle), blink: aged(henBlink), peck: aged(henPeck), sit: aged(henSit) } },
     // A pollo de engorde: white, bred for la planta.
     henWhite: { outline: true, frames: { idle: broiler(henIdle) } },
+    henNaked: { outline: true, frames: { idle: plucked(henIdle), blink: plucked(henBlink), peck: plucked(henPeck), sit: plucked(henSit) } },
+    henRuana: { outline: true, frames: { idle: inRuana(henIdle), blink: inRuana(henBlink), peck: inRuana(henPeck), sit: inRuana(henSit, 2) } },
     henSick: { outline: true, frames: { idle: sickly(henIdle), blink: sickly(henBlink), peck: sickly(henPeck), sit: sickly(henSit) } },
     gallinazo: { outline: false, frames: { up: vultureUp, down: vultureDown } },
     chick: { outline: true, frames: { idle: chick, hop: chickHop } },

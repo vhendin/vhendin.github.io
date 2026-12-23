@@ -351,7 +351,7 @@ docs/CHICKEN-FARM.md
 - [x] Buildings: tap a coop to sell it (half the base prices of the coop, its levels and add-ons; never the last one), choose the slot when buying one (the free slots light up, the next tap builds there)
 - [x] Defences can be tapped too, with a response mode: la torre gets *shoot first* (Don Efraín fires on a vacuna man before David is asked) or *wait* (David decides, pay or refuse, and he only shoots a refused one, as now)
 - [x] La Planta de Beneficio on El Potrero: old hens → meat, the upgrade chain up to the salchichón and nuggets, rebalanced with the sim (slaughter becomes a profit loop on purpose: from the nuggets on, broilers bought for la planta pay)
-- [ ] Down from the planta's feathers: pillows; live plucking, naked hens, la abuela's ruanas
+- [x] Down from the planta's feathers: pillows; live plucking, naked hens, la abuela's ruanas. Feathers from the desplumadora up; la abuela sews Almohadas Sueño Divino (5 M, $40.000 a pillow, one every 6 s at most); live plucking is a toggle (a handful a hen every 2 min, naked hens lay ×0,6) until the ruanas (15 M). Sim (Attentive, 450 min): pillows ≈ 16% of income, nuggets ≈ 341 min (≈ 370 before)
 - [ ] Planta threats: the health inspector, vegan activists, meat thieves, the apagón and the cold room
 - [ ] La Gallera on El Monte: fighting roosters, espuelas, bets; losers to the planta; gallos as yard guards
 - [ ] Escalating protection: Dóbermans, the double barrel and the pawn-shop gun, high voltage, Los Muchachos (who end up charging their own vacuna)

@@ -8,7 +8,7 @@ import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, F
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
+    almohadasOpen, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -984,6 +984,33 @@ export function createUI(root, state, sprites, actions) {
             price: engordeCost,
             buy: actions.buyEngorde,
         });
+        // Down, from the desplumadora on: la abuela's pillows, live plucking, the ruanas.
+        const plumas = () => TEXT.planta.plumas(Math.floor(state.planta.plumas || 0), PLANTA.plumasMax);
+        const almohadasRow = shopRow(card, {
+            ...PLANTA.almohadas,
+            visible: () => almohadasOpen(state),
+            meta: () => (state.planta.almohadas
+                ? `${plumas()} · ${TEXT.planta.almohadasMeta(formatNumber(state.stats.almohadas), formatPesos(state.stats.almohadaEarned))}`
+                : TEXT.planta.plumasIdle(Math.floor(state.planta.plumas || 0), PLANTA.plumasMax)),
+            blocked: () => (state.planta.almohadas ? '✓ Sewing' : ''),
+            price: () => PLANTA.almohadas.cost,
+            buy: actions.buyAlmohadas,
+        });
+        const desplumeRow = shopRow(card, {
+            ...PLANTA.desplume,
+            visible: () => !!state.planta.almohadas,
+            meta: () => '',
+            label: () => (state.planta.desplume ? `✓ ${TEXT.planta.on}` : TEXT.planta.off),
+            buy: actions.toggleDesplume,
+        });
+        const ruanasRow = shopRow(card, {
+            ...PLANTA.ruanas,
+            visible: () => !!state.planta.almohadas,
+            meta: () => '',
+            blocked: () => (state.planta.ruanas ? '✓ Knitted' : ''),
+            price: () => PLANTA.ruanas.cost,
+            buy: actions.buyRuanas,
+        });
 
         backdrop.append(card);
         document.body.append(backdrop);
@@ -1005,6 +1032,10 @@ export function createUI(root, state, sprites, actions) {
                 const spare = sendableHens(state);
                 setText(sendMeta, spare ? TEXT.planta.each(formatPesos(pieceWorth(state))) : TEXT.planta.none);
                 engordeRow.update();
+                almohadasRow.update();
+                desplumeRow.update();
+                desplumeRow.row.classList.toggle('owned', !!state.planta.desplume);
+                ruanasRow.update();
                 for (const { btn } of buttons) btn.disabled = spare < 1; // a big batch sends what there is
             },
             close() {

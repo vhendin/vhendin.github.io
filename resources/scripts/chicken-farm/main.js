@@ -30,6 +30,7 @@ const root = document.getElementById('app');
 const sprites = buildSprites();
 const params = new URLSearchParams(location.search);
 const FRESH_KEY = 'egg-finca-fresh'; // sessionStorage: set by the pause menu's "New game" so the reload skips the title screen
+const ABUELA_X = 40; // where la abuela's pillow sales float up: the house's porch
 
 // iOS Safari ignores user-scalable=no: cancel its pinch gestures so the game never zooms.
 for (const type of ['gesturestart', 'gesturechange']) document.addEventListener(type, (e) => e.preventDefault());
@@ -168,6 +169,24 @@ function startGame(audio) {
         buyEngorde() {
             const count = buyBroilers(world);
             if (count) ui.say(TEXT.planta.engorde(count), 'sad', 5000);
+        },
+        buyAlmohadas() {
+            if (!S.buyAlmohadas(state)) return;
+            sfx('coin');
+            ui.say(TEXT.planta.almohadasBought, 'happy', 9000);
+        },
+        toggleDesplume() {
+            if (!S.toggleDesplume(state)) return;
+            sfx(state.planta.desplume ? 'cluck' : 'pick');
+            // The first time, the shivering gets a word of its own (unless the ruanas are already knitted).
+            const first = state.planta.desplume && !state.planta.ruanas && !state.tips.includes('desplumeFirst');
+            if (first) state.tips.push('desplumeFirst');
+            ui.say(first ? TEXT.planta.desplumeFirst : state.planta.desplume ? TEXT.planta.desplumeOn : TEXT.planta.desplumeOff, state.planta.desplume ? 'worried' : 'sad', 8000);
+        },
+        buyRuanas() {
+            if (!S.buyRuanas(state)) return;
+            sfx('fanfare');
+            ui.say(TEXT.planta.ruanasBought, 'sad', 9000);
         },
         buyIncubator() {
             if (!S.buyIncubator(state)) return;
@@ -930,8 +949,8 @@ function startGame(audio) {
 
     /**
      * La planta: hens off on their own (David says so the first time), bodies
-     * carted off, pieces made (a chop and feathers, if it's on screen), and a
-     * warning once when the storage fills up.
+     * carted off, pieces made (a chop and feathers, if it's on screen), la
+     * abuela's pillows sold, and a warning once when the storage fills up.
      */
     function onPlanta(event) {
         if (event.type === 'plantaSent' && event.auto && !state.tips.includes('plantaFirstAuto')) {
@@ -945,6 +964,8 @@ function startGame(audio) {
                 ui.say(TEXT.planta.firstBody, 'sad', 6000);
             }
         }
+        // La abuela sold a pillow: pesos over the porch, where she sews.
+        if (event.type === 'plantaAlmohada' && scene.onScreen(ABUELA_X)) scene.float(`🪶 +${formatPesos(event.pesos)}`, ABUELA_X, 78, 'small');
         if (event.type === 'plantaMade') {
             if (scene.onScreen(PLANTA.x)) {
                 sfx('chop');
@@ -1047,6 +1068,7 @@ function startGame(audio) {
             { icon: '🧺', label: t.collected, value: report.collected ? n(report.collected) : t.none },
             report.sold && { icon: '💰', label: t.sold(n(report.sold)), value: `+${formatPesos(report.earned)}` },
             report.meat && { icon: '🍗', label: t.meat(n(report.meat)), value: `+${formatPesos(report.meatEarned)}` },
+            report.almohadas && { icon: '🪶', label: t.almohadas(n(report.almohadas)), value: `+${formatPesos(report.almohadaEarned)}` },
             report.spent && { icon: '🧳', label: t.spent, value: `−${formatPesos(report.spent)}` },
             report.fines && { icon: '📋', label: t.fines, value: `−${formatPesos(report.fines)}`, bad: true },
             report.vacuna && { icon: '🕶️', label: t.vacuna, value: `−${formatPesos(report.vacuna)}`, bad: true },
