@@ -1772,7 +1772,7 @@ export const SPRITES = {
     gallera1: { outline: true, frames: { idle: galleraGraderia(false), b: galleraGraderia(true) } },
     gallera2: { outline: true, frames: { idle: galleraColiseo(false), b: galleraColiseo(true) } },
     galleraFront: { outline: true, frames: { idle: galleraFront } },
-    gallo: { outline: true, frames: { idle: gallo(), jump: gallo({ jump: true }) } },
+    gallo: { outline: true, frames: { idle: gallo(), jump: gallo({ jump: true }), run: gallo({ jump: true }) } },
     galloRival: { outline: true, frames: { idle: gallo({ rival: true }), jump: gallo({ jump: true, rival: true }) } },
     galloDead: { outline: true, frames: { idle: upsideDown(gallo()) } },
     galloRivalDead: { outline: true, frames: { idle: upsideDown(gallo({ rival: true })) } },

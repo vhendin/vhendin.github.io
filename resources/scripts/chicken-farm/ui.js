@@ -6,7 +6,7 @@
 
 import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GALLERA, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
-import { betBlock, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
+import { betBlock, canGuard, guardCandidate, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, guardGallo, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     almohadasOpen, candadoBlock, generadorBlock, powerOut, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
@@ -1082,10 +1082,20 @@ export function createUI(root, state, sprites, actions) {
             const galloRow = shopRow(rows, {
                 name: t.galloName,
                 desc: t.galloDesc,
-                meta: () => state.gallera.gallos.map((x) => t.gallo(x.name, x.fuerza, x.wins, x.rest > 0 ? clock(x.rest, state.speed) : '')).join(' · ') || t.empty,
+                meta: () => state.gallera.gallos.map((x) => t.gallo(x.name, x.fuerza, x.wins, x.rest > 0 ? clock(x.rest, state.speed) : '', x.guard)).join(' · ') || t.empty,
                 price: () => galloCost(state),
                 blocked: () => galloBlock(state),
                 buy: actions.buyGallo,
+            });
+            // The gallo de patio: a campeón out guarding the yard (a toggle once there is one).
+            const guardRow = shopRow(rows, {
+                name: GALLERA.guard.name,
+                desc: GALLERA.guard.desc,
+                meta: () => (guardGallo(state) ? t.guardMeta(guardGallo(state).name) : canGuard(state) ? t.guardWho(guardCandidate(state).name) : t.guardNone(GALLERA.guard.wins)),
+                label: () => (canGuard(state) ? (guardGallo(state) ? t.guardBack : t.guardSend) : ''),
+                price: () => 0,
+                blocked: () => 'Locked',
+                buy: actions.toggleGuard,
             });
             const espuelaRows = GALLERA.espuelas.map((def) => shopRow(rows, {
                 ...def,
@@ -1133,6 +1143,8 @@ export function createUI(root, state, sprites, actions) {
                     btn.title = block ? '' : t.betTitle(formatPesos(bet), formatPesos(bet + winnings(bet)));
                 }
                 galloRow.update();
+                guardRow.update();
+                guardRow.row.classList.toggle('owned', !!guardGallo(state));
                 for (const row of espuelaRows) row.update();
             };
         });

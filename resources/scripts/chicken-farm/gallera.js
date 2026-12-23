@@ -81,15 +81,50 @@ export function buyEspuela(state, id) {
 /** What the espuelas do in the pit: the best pair's multiplier on the fuerza (1 without). */
 export const espuelaEdge = (state) => Math.max(1, ...(state.gallera?.espuelas || []).map((id) => espuelaDef(id).edge));
 
-/** The gallo who'd fight now: the strongest one rested (his index), or -1. */
+/** The gallo who'd fight now: the strongest one rested and not guarding the yard (his index), or -1. */
 export function fighter(state) {
     const g = state.gallera;
     if (!g) return -1;
     let best = -1;
     g.gallos.forEach((gallo, i) => {
-        if (gallo.rest <= 0 && (best < 0 || gallo.fuerza > g.gallos[best].fuerza)) best = i;
+        if (gallo.rest <= 0 && !gallo.guard && (best < 0 || gallo.fuerza > g.gallos[best].fuerza)) best = i;
     });
     return best;
+}
+
+/* ---------- the gallo de patio: a campeón guarding the yard ---------- */
+
+/** The gallo guarding the yard, or null. */
+export const guardGallo = (state) => state.gallera?.gallos.find((gallo) => gallo.guard) || null;
+
+/** The campeón who'd go out to guard: the strongest with enough wins, not in the pit (his index), or -1. */
+function nextGuard(state) {
+    const g = state.gallera;
+    let best = -1;
+    g.gallos.forEach((gallo, i) => {
+        if (gallo.wins >= GALLERA.guard.wins && g.fight?.gallo !== i && (best < 0 || gallo.fuerza > g.gallos[best].fuerza)) best = i;
+    });
+    return best;
+}
+
+/** The campeón who'd go out to guard the yard, or null. */
+export const guardCandidate = (state) => state.gallera?.gallos[nextGuard(state)] || null;
+
+/** Can a campeón go out to guard the yard (or come back)? */
+export const canGuard = (state) => !!state.gallera && (!!guardGallo(state) || nextGuard(state) >= 0);
+
+/** The gallo de patio: send the strongest campeón out to the yard, or bring the one there back to his cage. Returns him, or null. */
+export function toggleGuard(state) {
+    if (!state.gallera) return null;
+    const on = guardGallo(state);
+    if (on) {
+        delete on.guard;
+        return on;
+    }
+    const i = nextGuard(state);
+    if (i < 0) return null;
+    state.gallera.gallos[i].guard = true;
+    return state.gallera.gallos[i];
 }
 
 /** Game seconds until a gallo is rested (0 if one is, null without gallos). */
@@ -164,10 +199,10 @@ function endFight(state) {
     return { won: false, name: gallo.name, wins: gallo.wins, rival, pesos: bet, planta: addGallo(state) };
 }
 
-/** A rival gallero comes up the hill, his gallo matched to the strongest gallo David has (or to the criadero's, without one). */
+/** A rival gallero comes up the hill, his gallo matched to the strongest gallo David could send in (or to the criadero's, without one). */
 function rivalComes(state) {
     const g = state.gallera;
-    const best = g.gallos.reduce((max, gallo) => Math.max(max, gallo.fuerza), 0) || randInt(...galleraDef(state).gallo.fuerza);
+    const best = g.gallos.reduce((max, gallo) => (gallo.guard ? max : Math.max(max, gallo.fuerza)), 0) || randInt(...galleraDef(state).gallo.fuerza);
     g.rival = { gallero: pick(GALLERA.galleros), name: pick(GALLERA.rivals), fuerza: Math.max(1, best + randInt(-GALLERA.match, GALLERA.match)), stays: GALLERA.stays };
     return g.rival;
 }

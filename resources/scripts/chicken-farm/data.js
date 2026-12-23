@@ -354,7 +354,8 @@ export const APAGON = {
  * Espuelas (spurs, tied on every gallo) multiply the fuerza in the fight:
  * the crowd bets on the fuerza it sees. `x`/`y` are the gallera's feet (the
  * pit's front wall), `cages` the bottom-left cage, `rival` where the gallero
- * stands (world px).
+ * stands (world px). A campeón can guard the yard (`guard`): a pet in the
+ * yard, like Firulais (threats.js), that stops zorros and chuchas.
  */
 export const GALLERA = {
     name: 'La Gallera',
@@ -372,6 +373,8 @@ export const GALLERA = {
     maxFuerza: 15,
     rest: 240,
     fight: 6,
+    // A campeón (`wins` wins or more) can patrol the yard instead of fighting: he runs at zorros and chuchas, and stops `stop` of them (`navajas` with the navajas tied on).
+    guard: { name: 'Gallo de patio', desc: 'A campeón, a gallo with 5 wins or more, patrols the yard instead of fighting. Zorros and chuchas meet a gallo fino: he stops 5 of 10 (7 of 10 with navajas), on top of the fences and the pets. He doesn\'t fight while he guards.', wins: 5, stop: 0.5, navajas: 0.7, threats: ['fox', 'chucha'] },
     levels: [
         {
             name: 'Gallera de patio',
@@ -1115,6 +1118,7 @@ export const TEXT = {
         michi: 'Michi stared at the chucha until it left. Then Michi left too.',
         puas: 'The zorro got stuck on the barbed wire and thought better of it.',
         electrica: '¡Zzzt! The zorro touched the cerca eléctrica. It won\'t come back today.',
+        gallo: (name) => `${name} flew at it over the fence, spurs first. It ran back into the monte, bleeding. ¡Eso, campeón!`,
     },
     shooed: {
         fox: ['¡Fuera, zorro! ¡Fuera!', 'The zorro ran back into the monte. ¡Bien!', '¡Juemadre, that was close!'],
@@ -1496,7 +1500,7 @@ export const TEXT = {
         fighting: (mine, rival, bet) => `${mine} and ${rival} are in the pit, ${bet} on it. The crowd is on its feet.`,
         galloName: 'Gallo fino',
         galloDesc: 'A fighting rooster from the criadero down the road: comb cut off, legs like a dancer, a stare like a tax inspector. The better the gallera, the better the gallos it gets.',
-        gallo: (name, fuerza, wins, rest) => `${name} ${fuerza}${wins ? ` (${wins}W)` : ''}${rest ? ` 🩹${rest}` : ''}`,
+        gallo: (name, fuerza, wins, rest, guard) => `${name} ${fuerza}${wins ? ` (${wins}W)` : ''}${guard ? ' 🛡️' : rest ? ` 🩹${rest}` : ''}`,
         empty: 'The cages are empty',
         galloBought: (name, fuerza) => `A new gallo for the cages: ${name}, fuerza ${fuerza}. He tried to kill me on the way up the hill. Good sign.`,
         espuelas: {
@@ -1508,6 +1512,13 @@ export const TEXT = {
         rivalLeft: (gallero) => `${gallero} got tired of waiting and took his gallo home. "¿Miedo, David?"`,
         won: (mine, rival, pesos, wins) => `¡GANÓ ${mine.toUpperCase()}! ${rival} is dead in the sand, and the crowd pays up: +${pesos}.${wins === 5 ? ` Five wins: ${mine} is a campeón now.` : ''}`,
         lost: (mine, rival, pesos, planta) => `${rival} killed ${mine}. ${pesos} gone, and ${planta ? `${mine} goes down the hill to la planta, in a sack.` : 'sancocho de gallo tonight.'}`,
+        guardOn: (name) => `${name} is out in the yard now, strutting along the fence like he owns it. The hens give him room.`,
+        guardOff: (name) => `${name} is back in his cage. He wants to fight something with money on it.`,
+        guardMeta: (name) => `${name} is guarding the yard`,
+        guardWho: (name) => `${name} would go`,
+        guardNone: (wins) => `Needs a campeón: a gallo with ${wins} wins`,
+        guardSend: 'Send him',
+        guardBack: 'To the cage',
         firstLoss: 'He fought well, parce. Que descanse. In la planta he\'s worth something, at least. That\'s more than most of us.',
     },
     // El inspector de sanidad at la planta (potrero.js, main.js).

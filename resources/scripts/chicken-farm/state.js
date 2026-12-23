@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GALLERA, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
 } from './data.js';
 
 export function createState() {
@@ -1202,23 +1202,30 @@ export const chuchaEats = (state) => Math.round(CHUCHA.eggs + state.hens * CHUCH
 export const defenceDef = (id) => DEFENCES.find((d) => d.id === id);
 export const hasDefence = (state, id) => state.defences.includes(id);
 
-/** The defences against `kind` that are bought: the best fence, and the pet. */
+/**
+ * The defences against `kind` that are bought: the best fence, the pet, and
+ * la gallera's gallo de patio if a campeón guards the yard (a pet too: { id:
+ * 'gallo', pet: 'gallo', stop, name }).
+ */
 function guards(state, kind) {
     const owned = DEFENCES.filter((d) => d.threat === kind && hasDefence(state, d.id));
     const fence = owned.filter((d) => d.fence).sort((a, b) => b.stop - a.stop)[0] || null;
-    return { fence, pet: owned.find((d) => d.pet) || null };
+    const guard = GALLERA.guard.threats.includes(kind) && state.gallera?.gallos.find((g) => g.guard);
+    const gallo = guard ? { id: 'gallo', pet: 'gallo', name: guard.name, stop: state.gallera.espuelas.includes('navajas') ? GALLERA.guard.navajas : GALLERA.guard.stop } : null;
+    return { fence, pet: owned.find((d) => d.pet) || null, gallo };
 }
 
 /** The chance a threat of `kind` is stopped before it gets in (0–1). */
 export function stopChance(state, kind) {
-    const { fence, pet } = guards(state, kind);
-    return 1 - (1 - (fence?.stop || 0)) * (1 - (pet?.stop || 0));
+    const { fence, pet, gallo } = guards(state, kind);
+    return 1 - (1 - (fence?.stop || 0)) * (1 - (pet?.stop || 0)) * (1 - (gallo?.stop || 0));
 }
 
-/** Roll which defence stops this threat: the pet goes first, then the fence. Returns its def, or null. */
+/** Roll which defence stops this threat: the pet goes first, then the gallo de patio, then the fence. Returns its def, or null. */
 export function rollStopper(state, kind) {
-    const { fence, pet } = guards(state, kind);
+    const { fence, pet, gallo } = guards(state, kind);
     if (pet && Math.random() < pet.stop) return pet;
+    if (gallo && Math.random() < gallo.stop) return gallo;
     if (fence && Math.random() < fence.stop) return fence;
     return null;
 }
@@ -1269,8 +1276,17 @@ export function loseChick(state) {
     state.incubator.chicks = groups.filter((g) => g.n > 0);
 }
 
-/** A shot pet (`kind` 'dog' or 'cat'): its defence is gone until bought again. Returns the pet's name. */
+/** A shot pet (`kind` 'dog' or 'cat'): its defence is gone until bought again; the gallo de patio ('gallo') is dead. Returns the pet's name. */
 export function losePet(state, kind) {
+    if (kind === 'gallo') {
+        const g = state.gallera;
+        const i = g ? g.gallos.findIndex((gallo) => gallo.guard) : -1;
+        if (i < 0) return '';
+        const [gallo] = g.gallos.splice(i, 1);
+        if (g.fight && g.fight.gallo > i) g.fight.gallo -= 1;
+        state.stats.gallosLost += 1;
+        return gallo.name;
+    }
     const def = DEFENCES.find((d) => d.pet === kind);
     state.defences = state.defences.filter((id) => id !== def.id);
     return def.name;

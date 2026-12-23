@@ -25,7 +25,7 @@ import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
 import { answerInspector, feedVeganos, shooLadron } from './potrero.js';
-import { buyEspuela, buyGallera, buyGallo, fighter, placeBet } from './gallera.js';
+import { buyEspuela, buyGallera, buyGallo, fighter, guardGallo, placeBet, toggleGuard } from './gallera.js';
 import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost, workerAt } from './world.js';
 
 const root = document.getElementById('app');
@@ -213,6 +213,15 @@ function startGame(audio) {
             if (!buyEspuela(state, id)) return;
             sfx('fanfare');
             ui.say(TEXT.gallera.espuelas[id], 'worried', 8000);
+        },
+        /** The gallo de patio: a campeón out to guard the yard, or back to his cage. */
+        toggleGuard() {
+            const gallo = toggleGuard(state);
+            if (!gallo) return;
+            syncPets(world);
+            sfx(gallo.guard ? 'crow' : 'pick');
+            ui.say(gallo.guard ? TEXT.gallera.guardOn(gallo.name) : TEXT.gallera.guardOff(gallo.name), 'happy', 7000);
+            if (gallo.guard) scene.centerOn(world.pets.find((p) => p.kind === 'gallo').home.x);
         },
         /** Bet `pesos` on the gallo who'd fight now: the panel closes and the camera goes to the pit. */
         bet(pesos) {
@@ -700,13 +709,14 @@ function startGame(audio) {
             ui.say(first ? TEXT.threatFirst[kind] : pick(TEXT.threatWarn[kind]), 'surprised', first ? 9000 : 5000);
         }
         if (type === 'threatStopped') {
-            sfx({ tap: 'shoo', firulais: 'bark', electrica: 'zap' }[event.by] || 'shoo');
+            sfx({ tap: 'shoo', firulais: 'bark', electrica: 'zap', gallo: 'crow' }[event.by] || 'shoo');
             if (event.by === 'tap') {
                 scene.float('¡Fuera!', event.x, event.y - 14, '');
                 ui.say(pick(TEXT.shooed[kind]), 'happy');
             } else {
-                scene.float(event.by === 'electrica' ? '⚡ ¡zzzt!' : event.by === 'puas' ? '¡ay!' : '¡guau!', event.x, event.y - 14, event.by === 'michi' ? 'small' : '');
-                ui.say(TEXT.stopped[event.by], 'happy', 6000);
+                scene.float({ electrica: '⚡ ¡zzzt!', puas: '¡ay!', gallo: '¡kikirikí!' }[event.by] || '¡guau!', event.x, event.y - 14, event.by === 'michi' ? 'small' : '');
+                const line = TEXT.stopped[event.by];
+                ui.say(typeof line === 'function' ? line(guardGallo(state)?.name || 'El gallo') : line, 'happy', 6000);
             }
         }
         if (type === 'henKilled') {

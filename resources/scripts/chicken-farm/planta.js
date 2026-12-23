@@ -16,7 +16,7 @@ import { addBody, buyEngorde, leavingHens, oldHens, plantaDef, plantaQueue, proc
 
 const WALK = 24; // px per second: the hens hurry along, they don't know where
 const CART_AFTER = 4; // game seconds a body lies in the yard before it's carted off
-const BODIES = new Set([undefined, 'fox', 'chucha', 'chick']); // corpse kinds that go in: hens, zorros, chuchas, pollitos (people and pets don't)
+const BODIES = new Set([undefined, 'fox', 'chucha', 'chick', 'gallo']); // corpse kinds that go in: hens, zorros, chuchas, pollitos, a shot gallo de patio (people and pets don't)
 
 const rand = (min, max) => min + Math.random() * (max - min);
 

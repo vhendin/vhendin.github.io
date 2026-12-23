@@ -21,13 +21,13 @@
  * the cámaras). With palanca, David can call the mayor instead (callMayor).
  */
 
-import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, GUARD, THREATS, VACUNA, YARD } from './data.js';
+import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, GALLERA, GUARD, THREATS, VACUNA, YARD } from './data.js';
 import { ageMemorials, chuchaEats, coopSpots, defenceDef, foxKills, hasDefence, loseHen, payMayor, payVacuna, rollStopper, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
 
 /** Feet of a threat behind the back fence, and where it lands in the yard. */
 export const FENCE_Y = YARD.top - 6;
 const BASKET_SPOT = { x: 58, y: YARD.top + 4 }; // the basket, by the house door
-const PET_HOMES = { dog: { x: 20, y: YARD.top + 14 }, cat: { x: 64, y: YARD.top + 1 } };
+const PET_HOMES = { dog: { x: 20, y: YARD.top + 14 }, cat: { x: 64, y: YARD.top + 1 }, gallo: { x: 116, y: YARD.top + 22 } };
 const PET_SPEED = 70; // px per game second
 // Where the eaters stand around a body, facing it: either side, in front, and one behind.
 const EAT_SPOTS = [{ dx: -13, dy: 0 }, { dx: 13, dy: 0 }, { dx: -9, dy: 4 }, { dx: 10, dy: 4 }, { dx: 6, dy: -5 }];
@@ -35,7 +35,11 @@ const EAT_SPOTS = [{ dx: -13, dy: 0 }, { dx: 13, dy: 0 }, { dx: -9, dy: 4 }, { d
 const rand = (min, max) => min + Math.random() * (max - min);
 const KINDS = { fox: FOX, chucha: CHUCHA };
 
-/** Add a pet entity for every bought pet defence; it trots out of the house. */
+/**
+ * Add a pet entity for every bought pet defence; it trots out of the house.
+ * La gallera's gallo de patio is one too, while a campeón guards the yard
+ * (he walks down from El Monte, and goes back when he's called in).
+ */
 export function syncPets(world) {
     world.pets ??= [];
     for (const def of DEFENCES) {
@@ -43,6 +47,10 @@ export function syncPets(world) {
         const home = PET_HOMES[def.pet];
         world.pets.push({ kind: def.pet, x: 40, y: YARD.top + 2, home, mode: 'home', flip: false });
     }
+    const guard = world.state.gallera?.gallos.some((g) => g.guard);
+    const gallo = world.pets.find((p) => p.kind === 'gallo');
+    if (guard && !gallo) world.pets.push({ kind: 'gallo', x: GALLERA.cageAt.x, y: GALLERA.cageAt.y, home: PET_HOMES.gallo, mode: 'home', flip: true });
+    if (!guard && gallo) world.pets.splice(world.pets.indexOf(gallo), 1);
 }
 
 /**

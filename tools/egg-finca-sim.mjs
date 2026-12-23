@@ -172,6 +172,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         ruletaPesos: 0, // pesos won minus pesos the DIAN took
         churned: 0, // hens bought to go straight to la planta (nuggets)
         galloSpent: 0, // pesos on gallos for la gallera's cages
+        galloStops: 0, // zorros and chuchas the gallo de patio stopped
         potrero: { inspector: 0, sealed: 0, veganos: 0, empanadas: 0, freed: 0, thieves: 0, stolen: 0, stolenPesos: 0, apagones: 0, lost: 0, lostPesos: 0, diesel: 0 }, // la planta's threats: pesos to the inspector, seals; vegan protests, pesos on empanadas, hens freed; meat thieves, pieces and pesos they got away with
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
@@ -454,6 +455,14 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         if (pick && GA.placeBet(state, pick)) note(`bet ${pick.toLocaleString('es-CO')} at ${Math.round(state.gallera.fight.chance * 100)}%`);
     }
 
+    /** A campeón, and gallos enough left to fight: one goes out to guard the yard. */
+    function guardYard() {
+        if (!state.gallera || GA.guardGallo(state) || !GA.canGuard(state) || state.gallera.gallos.length < 3) return;
+        const gallo = GA.toggleGuard(state);
+        T.syncPets(world);
+        note(`${gallo.name} guards the yard`);
+    }
+
     /** Feed for the next few minutes: kept aside before anything else is bought. */
     const feedReserve = () => (state.feedOrder?.on ? S.deliveryCost(state) : state.feed < S.feedPerSecond(state) * 120 ? D.SHOP.feed.cost : 0);
 
@@ -534,6 +543,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                 }
             } else if (e.type === 'threatStopped' && e.by !== 'tap') {
                 m.stoppedByDefence += 1;
+                if (e.by === 'gallo') m.galloStops += 1;
             } else if (e.type === 'henKilled') {
                 lastKill = t;
                 addLoss(S.henCost(state));
@@ -739,6 +749,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             shop();
             churn();
             bet();
+            guardYard();
         }
         if (active >= nextSample) {
             nextSample += 600;
@@ -788,7 +799,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         empanadaShare: s.earned ? m.potrero.empanadas / s.earned : 0,
         stolenShare: s.earned ? m.potrero.stolenPesos / s.earned : 0,
         apagonShare: s.earned ? (m.potrero.lostPesos + m.potrero.diesel) / s.earned : 0,
-        gallera: { level: state.gallera?.level ?? -1, peleas: s.peleas, won: s.peleasWon, lost: s.gallosLost, net: s.galleraNet },
+        gallera: { level: state.gallera?.level ?? -1, peleas: s.peleas, won: s.peleasWon, lost: s.gallosLost, net: s.galleraNet, stops: m.galloStops },
         galleraShare: s.earned ? s.galleraNet / s.earned : 0,
         galloShare: s.earned ? m.galloSpent / s.earned : 0,
         almohadas: s.almohadas,
@@ -889,7 +900,7 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'  vegan protests per run'.padEnd(36)} ${po('veganos').toFixed(1)} ${DIM(`(empanadas ${fmtPct(avg('empanadaShare'))} of income; hens freed ${po('freed').toFixed(1)})`)}`);
     out.push(`  ${'La abuela: pillows sold per run'.padEnd(36)} ${(runs.reduce((sum, r) => sum + r.almohadas, 0) / n).toFixed(1)} ${DIM(`(${fmtPct(avg('almohadaShare'))} of income)`)}`);
     const ga = (k) => runs.reduce((sum, r) => sum + r.gallera[k], 0) / n;
-    out.push(`  ${'La gallera: fights per run'.padEnd(36)} ${ga('peleas').toFixed(1)} ${DIM(`(won ${ga('won').toFixed(1)}, gallos lost ${ga('lost').toFixed(1)}; net bets ${fmtPct(avg('galleraShare'))} of income, gallos bought ${fmtPct(avg('galloShare'))}; level at the end ${ga('level').toFixed(1)})`)}`);
+    out.push(`  ${'La gallera: fights per run'.padEnd(36)} ${ga('peleas').toFixed(1)} ${DIM(`(won ${ga('won').toFixed(1)}, gallos lost ${ga('lost').toFixed(1)}; net bets ${fmtPct(avg('galleraShare'))} of income, gallos bought ${fmtPct(avg('galloShare'))}; level at the end ${ga('level').toFixed(1)}; threats the gallo de patio stopped ${ga('stops').toFixed(1)})`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
     out.push('\nAt the end (medians)');
