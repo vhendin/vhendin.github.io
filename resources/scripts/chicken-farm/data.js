@@ -1182,6 +1182,13 @@ export const TEXT = {
     basketFull: 'The basket is full, parce. Sell some eggs, or get something bigger: tap the basket by the house.',
     basketInfo: (eggs, cap, minutes) => `${eggs}/${cap} eggs · they keep ${minutes} min`,
     panelOpen: 'Open ›', // a shop row's button to its thing's panel
+    // What a locked coop row needs (ui.js): room for a new one, a big slot for a galpón.
+    coopNeeds: {
+        room: (area) => `No room left: needs ${area}, which has more coop slots`,
+        full: 'No room left: every slot has a coop. Upgrade them instead',
+        bigSlot: (area) => `Needs a big slot: buy ${area}, where all slots are big`,
+        bigSlotOwned: (area) => `Needs a big slot: only ${area} has them. Make a galpón of a coop there`,
+    },
     // The next level in a panel, when there is none.
     biggest: {
         name: 'Nothing bigger',

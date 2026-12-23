@@ -4,7 +4,7 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
@@ -186,9 +186,15 @@ export function createUI(root, state, sprites, actions) {
         },
         {
             ...SHOP.coop,
-            meta: () => `${state.coops.length} ${state.coops.length === 1 ? 'coop' : 'coops'} · ${coopRoom(state) > 0 ? `room for ${coopRoom(state)} more` : 'no room left'}`,
+            meta: () => {
+                const coops = `${state.coops.length} ${state.coops.length === 1 ? 'coop' : 'coops'}`;
+                if (coopRoom(state) > 0) return `${coops} · room for ${coopRoom(state)} more`;
+                // Full: the next area with coop slots, if there's one left to buy.
+                const area = AREAS.find((a) => a.slots.length && !a.soon && !hasArea(state, a.id));
+                return `${coops} · ${area ? TEXT.coopNeeds.room(area.name) : TEXT.coopNeeds.full}`;
+            },
             price: () => coopCost(state),
-            blocked: () => (coopRoom(state) <= 0 ? 'No room' : ''),
+            blocked: () => (coopRoom(state) <= 0 ? 'Locked' : ''),
             buy: actions.buyCoop,
         },
         {
@@ -821,9 +827,17 @@ export function createUI(root, state, sprites, actions) {
             const upgradeRow = shopRow(rows, {
                 name: '',
                 desc: '',
-                meta: () => '',
+                // A galpón in a small slot: where the big slots are.
+                meta: () => {
+                    if (upgradeBlock(state, i) !== 'Needs a big slot') return '';
+                    const area = AREAS.find((a) => a.slots.some((slot) => slot[2]));
+                    return hasArea(state, area.id) ? TEXT.coopNeeds.bigSlotOwned(area.name) : TEXT.coopNeeds.bigSlot(area.name);
+                },
                 price: () => upgradeCost(state, i),
-                blocked: () => upgradeBlock(state, i),
+                blocked: () => {
+                    const block = upgradeBlock(state, i);
+                    return block === 'Needs a big slot' ? 'Locked' : block;
+                },
                 buy: () => actions.upgradeCoop(i),
             });
             upgradeRow.row.classList.add('lead');
@@ -863,7 +877,7 @@ export function createUI(root, state, sprites, actions) {
                 const next = COOP_LEVELS[coop.level + 1];
                 setText(upgradeName, next ? `Upgrade: ${next.name}` : 'Fully upgraded');
                 setText(upgradeDesc, next
-                    ? `Holds ${next.cap} hens, laying ×${next.rest.toFixed(2).replace('.', ',')} before add-ons.${next.big ? ' Only fits a big slot (El Gallinero).' : ''}`
+                    ? `Holds ${next.cap} hens, laying ×${next.rest.toFixed(2).replace('.', ',')} before add-ons.${next.big ? ' Only fits a big slot.' : ''}`
                     : 'This is as fancy as a chicken house gets. For now.');
                 upgradeRow.update();
                 for (const row of addonRows) row.update();
