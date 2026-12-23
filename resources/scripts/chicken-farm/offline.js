@@ -40,6 +40,7 @@
 
 import { AREA_W, CHANNELS, DISEASE, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
 import { galleraAway } from './gallera.js';
+import { sicariosAway } from './sicarios.js';
 import {
     candadoStops, startApagon, diseaseDue, freeCorral, meatStolen, stealMeat, inspectorDemand, inspectorFails, loseSickHen, payInspector, plantaThreatDue, processPlanta, tickPlanta, stepDown, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
@@ -69,7 +70,7 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, almohadas, almohadaEarned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, inspector, freed, stolen, apagon, diesel, sick, rebuy, net }
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, almohadas, almohadaEarned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, inspector, freed, stolen, sicarios, apagon, diesel, sick, rebuy, net }
  * (`away` is the real absence, `seconds` the part that was simulated, `earned`
  * the pesos from egg sales, `meatEarned` from la planta's pieces (`meat`) and
  * `almohadaEarned` from la abuela's pillows (`almohadas`), `net`
@@ -78,7 +79,7 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 export function catchUp(state, seconds) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, freed: 0, stolen: 0, apagon: 0, diesel: 0, sick: 0, rebuy: 0, net: 0 };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, freed: 0, stolen: 0, sicarios: 0, apagon: 0, diesel: 0, sick: 0, rebuy: 0, net: 0 };
     const once = new Set(); // la planta's threats that came already: each comes once per absence
     if (total < 1) return report;
     // Boosts stand still while you're away: set aside, so no sale runs on aguardiente.
@@ -167,6 +168,11 @@ export function catchUp(state, seconds) {
         }
 
         if (state.planta) awayPlanta(state, report, once);
+        if (state.sicarios) {
+            const sicarios = sicariosAway(state, once);
+            report.stopped += sicarios.stopped;
+            report.sicarios += sicarios.killed;
+        }
         processPlanta(state, 1);
         const pillows = stepDown(state, 1);
         report.almohadas += pillows.count;
@@ -189,7 +195,7 @@ export function catchUp(state, seconds) {
         // The surplus after feed, fines and la vacuna (nothing if the farm lost pesos): first part of the price
         // of the hens lost while away stays in the cash, then the rest goes on the trip, rounded down to 100.
         const surplus = Math.max(0, state.pesos - pesosBefore);
-        report.rebuy = Math.min(surplus, Math.round(rebuyCost(state, report.killed + report.sick) * OFFLINE.rebuy));
+        report.rebuy = Math.min(surplus, Math.round(rebuyCost(state, report.killed + report.sick + report.sicarios) * OFFLINE.rebuy));
         report.spent = Math.max(0, Math.floor(((surplus - report.rebuy) * (1 - OFFLINE.keep)) / 100) * 100);
         state.pesos -= report.spent;
     }

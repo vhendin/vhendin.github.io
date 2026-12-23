@@ -1664,6 +1664,45 @@ function brayan(sleep) {
     return [...rows, '..BBBBBBBB..', '..BBBBBBBB..', '.WWW....WWW.', '............'];
 }
 
+/**
+ * Los sicarios en moto (24×21, facing right; drawn flipped, riding left): a
+ * black motorbike with a red tank, the driver in a black helmet and a blue
+ * jacket, the parrillero behind him in a grey helmet and a dark hoodie
+ * (`riders`: 2, 1 or 0). `shoot`: the parrillero's arm out with a pistol.
+ * `bob`: the body a pixel lower, for the ride.
+ */
+function sicarios({ riders = 2, shoot = false, bob = false } = {}) {
+    const p = paint(24, 21);
+    const o = bob ? 1 : 0;
+    for (const wx of [2, 17]) p.blit(wx, 16, ['.kkk.', 'kAaAk', 'kaWak', 'kAaAk', '.kkk.']);
+    // The bike: seat, red tank, engine, exhaust, fork and handlebar.
+    p.rect(5, 12 + o, 9, 2, 'k').rect(13, 11 + o, 4, 3, 'r').px(14, 11 + o, 'W').rect(9, 14 + o, 6, 2, 'A').rect(1, 14 + o, 5, 1, 'a');
+    p.rect(18, 9 + o, 1, 8, 'A').rect(17, 8 + o, 3, 1, 'k').px(20, 10 + o, 'y');
+    if (riders >= 1) {
+        // The driver: black helmet with a grey visor, blue jacket, arms to the bars, jeans, boots.
+        p.rect(12, 1 + o, 4, 4, 'k').rect(14, 2 + o, 2, 1, 'A');
+        p.rect(11, 5 + o, 5, 6, 'B').rect(15, 7 + o, 3, 1, 'B').px(18, 8 + o, 'p');
+        p.rect(12, 11 + o, 4, 1, 'b').rect(15, 12 + o, 1, 3, 'b').rect(15, 15 + o, 2, 1, 'k');
+    }
+    if (riders >= 2) {
+        // The parrillero, higher on the back: grey helmet, dark hoodie; his pistol out over the driver's shoulder.
+        p.rect(6, 0 + o, 4, 4, 'A').rect(8, 1 + o, 2, 1, 'k');
+        p.rect(5, 4 + o, 5, 7, 'n').rect(6, 11 + o, 4, 1, 'B').rect(6, 12 + o, 1, 3, 'B').rect(6, 15 + o, 2, 1, 'k');
+        if (shoot) p.px(10, 4 + o, 'n').px(11, 4 + o, 'n').px(11, 3 + o, 'n').px(12, 3 + o, 'n').px(12, 2 + o, 'n').px(13, 1 + o, 'p').rect(14, 0 + o, 4, 1, 'k').px(14, 1 + o, 'k');
+        else p.rect(9, 6 + o, 2, 3, 'n').px(11, 8 + o, 'p');
+    }
+    return p.rows();
+}
+
+/** A sicario off his moto (10×17): helmet, jacket, jeans; for the body on the road. */
+const sicarioMan = (() => {
+    const p = paint(10, 17);
+    p.rect(3, 0, 4, 4, 'k').rect(5, 1, 2, 1, 'A');
+    p.rect(2, 4, 6, 6, 'B').rect(1, 5, 1, 4, 'B').rect(8, 5, 1, 4, 'B').px(1, 9, 'p').px(8, 9, 'p');
+    p.rect(3, 10, 2, 5, 'b').rect(6, 10, 2, 5, 'b').rect(2, 15, 3, 2, 'k').rect(6, 15, 3, 2, 'k');
+    return p.rows();
+})();
+
 /* ---------- registry ---------- */
 
 export const SPRITES = {
@@ -1794,6 +1833,9 @@ export const SPRITES = {
     gallero: { outline: true, frames: { idle: gallero(), stand: gallero({ gallo: false }), cheer: gallero({ gallo: false, cheer: true }), walk: gallero({ walk: true }), pour: gallero({ gallo: false, pour: true }) } },
     galleroDead: { outline: true, frames: { idle: lyingDown(gallero({ gallo: false })) } },
     brayan: { outline: true, frames: { idle: brayan(true), awake: brayan(false) } },
+    sicarios: { outline: true, frames: { idle: sicarios(), bob: sicarios({ bob: true }), shoot: sicarios({ shoot: true }), shootBob: sicarios({ shoot: true, bob: true }), solo: sicarios({ riders: 1 }), soloBob: sicarios({ riders: 1, bob: true }), empty: sicarios({ riders: 0 }) } },
+    sicariosWreck: { outline: true, frames: { idle: charred(sicarios({ riders: 0 }), { cargo: 8, hubs: 30 }) } },
+    sicarioDead: { outline: true, frames: { idle: lyingDown(sicarioMan) } },
     corralFront: { outline: false, frames: { idle: corralFront } },
     fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },

@@ -12,7 +12,8 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, PLANTA, ROAD_Y, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, PLANTA, ROAD_Y, SICARIOS, THREATS, YARD } from './data.js';
+import { sicarioMuzzle } from './sicarios.js';
 import { corralHens } from './planta.js';
 import { galleraDef, rivalSpot } from './gallera.js';
 import { COLD_DOOR, veganSpots } from './potrero.js';
@@ -737,6 +738,32 @@ export function createScene(host, sprites, world, { onTap }) {
         }
     }
 
+    /** Los policías acostados: two speed bumps across the road, in yellow and black stripes. */
+    function drawBumps() {
+        for (const bx of SICARIOS.bumps) {
+            for (let y = ROAD_Y - 7; y < SCENE_H; y++) {
+                ctx.fillStyle = Math.floor((y - ROAD_Y) / 2) % 2 ? PALETTE.k : PALETTE.y;
+                ctx.fillRect(bx - 2, y, 5, 1);
+            }
+            ctx.fillStyle = PALETTE.Y;
+            ctx.fillRect(bx + 3, ROAD_Y - 7, 1, SCENE_H - ROAD_Y + 7);
+        }
+    }
+
+    /** Los sicarios on the road, riding left: both on the moto (the parrillero's arm out just after a round, and a flash), or the driver alone. */
+    function drawSicarios(time, things) {
+        const m = world.sicarios;
+        if (!m) return;
+        const bob = Math.floor(time / 80) % 2;
+        const shooting = m.riders === 2 && Date.now() - m.fired < 220;
+        const frame = m.riders === 1 ? (bob ? 'soloBob' : 'solo') : shooting ? (bob ? 'shootBob' : 'shoot') : bob ? 'bob' : 'idle';
+        things.push([ROAD_Y + 0.7, sprites.sicarios[frame], Math.round(m.x), ROAD_Y + 1, true]);
+        if (shooting && Date.now() - m.fired < 70) {
+            const at = sicarioMuzzle(m);
+            things.push([ROAD_Y + 0.71, () => blob(at.x - 2, at.y, 2, PALETTE.y)]);
+        }
+    }
+
     /** True if a tap (world px) is on la gallera, its cages or the rival gallero. */
     function galleraAt(x, y) {
         const g = state.gallera;
@@ -983,6 +1010,8 @@ export function createScene(host, sprites, world, { onTap }) {
             things.push([GUARD.y + 0.01, sprites.guard[frame], GUARD.x + face * 4, GUARD.y - 30, face < 0]);
         }
         if (hasDefence(state, 'camaras') || hasDefence(state, 'palanca')) things.push([GATE_POST.y, () => drawGatePost(time)]);
+        if (hasDefence(state, 'policias')) things.push([ROAD_Y - 8, drawBumps]);
+        drawSicarios(time, things);
         // A boost in the yard: it bobs, and blinks in its last seconds.
         const b = world.boost;
         if (b && !(b.life < 5 && Math.floor(time / 150) % 2)) {

@@ -653,6 +653,7 @@ function startGame(audio) {
             if (event.type.startsWith('ladron')) onLadron(event);
             if (event.type.startsWith('apagon')) onApagon(event);
             if (event.type.startsWith('gallera')) onGallera(event);
+            if (event.type.startsWith('sicarios')) onSicarios(event);
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -861,7 +862,7 @@ function startGame(audio) {
      * vacuna man: vehicles going up, sounds and feathers, and David on the
      * worst of it, in the lines of `t`. Returns true if he said anything.
      */
-    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, veganos, viral = [], ladron, gallero, vehicles = [] }, t) {
+    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, veganos, viral = [], ladron, gallero, sicarios, vehicles = [] }, t) {
         vehicles.forEach((v, i) => {
             setTimeout(() => {
                 scene.explode(v.x, v.y);
@@ -874,6 +875,15 @@ function startGame(audio) {
         else if (robot) setTimeout(() => sfx('zap'), 120);
         else if (hens || chicks) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
+        if (sicarios) {
+            // Dead sicarios: what their jackets had, and David on it.
+            const s = TEXT.sicarios;
+            const loot = formatPesos(sicarios.loot);
+            if (sicarios.loot) scene.float(`+${loot}`, x, y - 22, 'gold');
+            const line = vehicles.some((v) => v.kind === 'sicarios') ? s.blown(loot) : sicarios.crashed ? (sicarios.loot ? s.crashed(loot) : s.driver) : s.parrillero(loot);
+            ui.say(line, 'surprised', 10000);
+            return true;
+        }
         if (nephews.length) {
             setTimeout(() => sfx('sad'), 700);
             ui.say(t.nephew(nephews), 'sad', 9000);
@@ -1141,6 +1151,42 @@ function startGame(audio) {
      * and the camera goes over), one goes home unfought while a gallo was
      * ready, and a fight ends: the winnings, or the dead gallo.
      */
+    /**
+     * Los sicarios: the moto coming (the engine, an alarm, the camera over the
+     * yard; the first time David says who sent them), the parrillero's rounds
+     * (a streak, and feathers if a hen fell, or a ding off the tower), the
+     * getaway, and a moto stopped at the checkpoint.
+     */
+    function onSicarios(event) {
+        const t = TEXT.sicarios;
+        if (event.type === 'sicariosComing') {
+            sfx('moto');
+            sfx('warn');
+            scene.centerOn(130);
+            const first = !state.tips.includes('sicarios');
+            if (first) state.tips.push('sicarios'); // the defences against them show from now on
+            ui.say(first ? t.comingFirst(event.gallero) : pick(t.coming), 'surprised', 9000);
+        }
+        if (event.type === 'sicariosShot') {
+            scene.tracer(event.from, event.x, event.y);
+            sfx('crack');
+            if (event.hen) {
+                setTimeout(() => sfx('kill'), 100);
+                for (const dx of [-5, 0, 5]) scene.float('🪶', event.x + dx, event.y - 4, 'small');
+            }
+            if (event.tower && !warned.sicariosBack) {
+                warned.sicariosBack = true;
+                ui.say(t.backAtTower, 'worried', 6000);
+            }
+        }
+        if (event.type === 'sicariosGone') {
+            warned.sicariosBack = false;
+            if (event.riders === 2) ui.say(event.hens ? t.gone(event.hens) : t.goneNone, 'sad', 9000);
+            if (event.hens) setTimeout(() => sfx('sad'), 400);
+        }
+        if (event.type === 'sicariosStopped') ui.say(t.stopped, 'happy', 8000);
+    }
+
     /** A tap on a rival gallero away from the pit, on his way to the cages or back: caught. Returns true if he was there. */
     function catchTramposo(x, y, radius) {
         const spot = sneaking(state.gallera?.rival) && rivalSpot(state);
@@ -1330,6 +1376,7 @@ function startGame(audio) {
             report.inspector && { icon: '🥼', label: t.inspector, value: `−${formatPesos(report.inspector)}`, bad: true },
             report.freed && { icon: '🪧', label: t.freed(report.freed), bad: true },
             report.stolen && { icon: '🥷', label: t.stolen, value: formatNumber(report.stolen), bad: true },
+            report.sicarios && { icon: '🏍️', label: TEXT.sicarios.away(report.sicarios), bad: true },
             report.apagon && { icon: '🕯️', label: t.apagon, value: formatNumber(report.apagon), bad: true },
             report.diesel && { icon: '⛽', label: t.diesel, value: `−${formatPesos(report.diesel)}` },
             report.spoiled && { icon: '🤢', label: t.spoiled, value: n(report.spoiled), bad: true },

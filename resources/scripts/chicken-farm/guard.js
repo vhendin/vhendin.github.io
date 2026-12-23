@@ -24,6 +24,7 @@ import { GUARD, ROAD_Y, THREATS } from './data.js';
 import { shot } from './escopeta.js';
 import { guardGun, guardMode, guardPayday, loseHen, vacunaTakes } from './state.js';
 import { enrage } from './threats.js';
+import { shotAtSicarios, sicariosInReach } from './sicarios.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const HORIZON = 72; // a stray bullet lands no higher than the far edge of the grass
@@ -36,6 +37,8 @@ export const muzzle = (tx) => ({ x: GUARD.x + facing(tx) * 12, y: GUARD.y - 36 }
 /** Where he aims at a target: a threat's body, or the vacuna man's back. */
 export function aimPoint(world, target) {
     if (target === world.vacuna) return { x: target.x, y: ROAD_Y - 9 };
+    // The sicarios: the parrillero first (behind the driver), then the driver.
+    if (target === world.sicarios) return { x: target.x + (target.riders === 2 ? 4 : -3), y: ROAD_Y - 12 };
     return { x: target.x, y: target.y - 4 };
 }
 
@@ -46,8 +49,9 @@ function fairGame(world, v) {
     return guardMode(world.state) === 'shoot' && (v.phase === 'coming' || v.phase === 'here');
 }
 
-/** What he'd aim at now: the threat first, then a vacuna man (fairGame). Each only once. */
+/** What he'd aim at now: the sicarios (as often as it takes), then the threat, then a vacuna man (fairGame). Those only once. */
 function pickTarget(world) {
+    if (sicariosInReach(world)) return world.sicarios;
     const t = world.threat;
     if (t && (t.phase === 'warn' || t.phase === 'hunt') && !t.guardShot) return t;
     const v = world.vacuna;
@@ -57,6 +61,7 @@ function pickTarget(world) {
 
 /** Still worth aiming at: the same threat in the yard or at the fence, or the same man, still fair game. */
 function stillThere(world, target) {
+    if (target === world.sicarios) return sicariosInReach(world);
     if (target === world.threat) return target.phase === 'warn' || target.phase === 'hunt';
     if (target === world.vacuna) return fairGame(world, target);
     return false;
@@ -130,6 +135,7 @@ function fireRound(world, target, gun) {
     const opts = { vehicles: false, gate: true };
     const result = hit ? shot(world, target.x, isVacuna ? ROAD_Y : target.y, GUARD.radius, opts) : shot(world, x, y, GUARD.radius, opts);
     const kind = isVacuna ? 'vacuna' : target.kind;
+    if (kind === 'sicarios') shotAtSicarios(world);
     const event = { type: 'guardShot', ...result, from, hit, target: kind, first, x, y, last: false };
     world.events.push(event);
     return event;

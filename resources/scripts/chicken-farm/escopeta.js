@@ -19,11 +19,12 @@ import { CHANNELS, ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
 import { familyDemand, loseChannel, returnMeat, loseChick, loseHen, losePet, loseWorker, payPolice, policeDemand, threatWait } from './state.js';
 import { roadVisit } from './world.js';
 import { rivalSpot as rivalSpotOf, shootRival } from './gallera.js';
+import { hitSicarios } from './sicarios.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
 // Half-width and height of a body, over its feet.
-const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], gallo: [5, 13], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27], carniceria: [15, 22], frigorifico: [25, 27] };
+const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], gallo: [5, 13], sicarios: [11, 20], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27], carniceria: [15, 22], frigorifico: [25, 27] };
 // Where the police stand: next to la vacuna's spot at the gate. The sister stands on its other side.
 const POLICE_X = VACUNA.gateX + 12;
 const FAMILY_X = VACUNA.gateX - 12;
@@ -71,7 +72,7 @@ export function fire(world, x, y) {
  */
 export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = {}) {
     const { state } = world;
-    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], ladron: false, gallero: null, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
+    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], ladron: false, gallero: null, sicarios: null, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
@@ -87,12 +88,13 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
             result.viral.push(def.id);
         }
     }
-    // The police come once, for the worst of it. A shot official or vegan brings the captain, who takes no mordida.
-    if ((result.neighbour || result.vehicles.length || result.inspector || result.veganos || result.ladron || result.gallero) && !world.police) {
+    // The police come once, for the worst of it. A shot official or vegan brings the captain, who takes no mordida. Dead sicarios bring nobody: un ajuste de cuentas.
+    const wrecked = result.vehicles.filter((v) => v.kind !== 'sicarios');
+    if ((result.neighbour || wrecked.length || result.inspector || result.veganos || result.ladron || result.gallero) && !world.police) {
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
         if (result.ladron) world.policeLater.why = 'ladron';
         if (result.gallero) world.policeLater.why = 'gallero';
-        if (result.vehicles.length) world.policeLater.chiva = result.vehicles[0].kind; // which vehicle: their line, and the bigger fine
+        if (wrecked.length) world.policeLater.chiva = wrecked[0].kind; // which vehicle: their line, and the bigger fine
         if (result.inspector) Object.assign(world.policeLater, { captain: true, why: 'inspector' });
         if (result.veganos) Object.assign(world.policeLater, { captain: true, why: 'vegano' });
     }
@@ -141,6 +143,13 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
         const dead = shootRival(state);
         world.corpses.push({ x: dead.x, y: dead.y, flip: spot.phase === 'go' || spot.phase === 'pour', time: THREATS.corpse, kind: 'gallero' });
         result.gallero = dead.gallero;
+    }
+    // Los sicarios' moto: a bullet kills a rider (the parrillero first); la escopeta (`vehicles`) hits the tank, and it goes up with both.
+    const moto = world.sicarios;
+    if (moto && hit(moto.x, ROAD_Y, BOX.sicarios)) {
+        const mx = moto.x;
+        result.sicarios = hitSicarios(world, vehicles);
+        if (vehicles) result.vehicles.push({ kind: 'sicarios', x: mx, y: BUS_Y - 8 });
     }
     // The vegans at the corral: the one hit dies, the others run.
     const vg = world.veganos;

@@ -318,11 +318,13 @@ export function createUI(root, state, sprites, actions) {
     const defenceRows = DEFENCES.map((def) => shopRow(tabPanel('defensa'), {
         ...def,
         // The ones against la vacuna show once he's been to the gate; the vacunación once the gallinazo has.
-        visible: def.threat === 'vacuna' || def.threat === 'disease' ? () => state.tips.includes(def.threat) || state.defences.includes(def.id) : undefined,
+        visible: def.threat === 'vacuna' || def.threat === 'disease' || def.threat === 'sicarios' ? () => state.tips.includes(def.threat) || state.defences.includes(def.id) : undefined,
         meta: () => {
             const block = defenceBlock(state, def);
             const now = def.id === 'camaras' ? `After a no, ${Math.round(def.cut * 100)}% of the hens go`
                 : def.id === 'palanca' ? `A call at the gate: ${Math.round(def.fee * 100)}% of his demand · he picks up ${Math.round((1 - def.miami) * 100)}% of the time`
+                    : def.id === 'policias' ? `Over the yard they crawl, and the parrillero misses ${Math.round(def.miss * 10)} in 10`
+                    : def.id === 'parrillero' ? `The checkpoint stops ${Math.round(def.stop * 10)} motos in 10${state.stats.retenes ? ` · stopped so far: ${state.stats.retenes}` : ''}`
                     : def.id === 'vacunacion' ? (state.defences.includes(def.id) ? `Vaccinated: ${vaccinatedHens(state)} of ${state.hens} hens · new ones ${formatPesos(def.perHen)} each` : `The whole flock now · new hens ${formatPesos(def.perHen)} each`)
                     : `${def.threat === 'fox' ? 'Foxes' : 'Chuchas'} stopped now: ${Math.round(stopChance(state, def.threat) * 100)}%`;
             return block && block !== 'owned' ? block : now;

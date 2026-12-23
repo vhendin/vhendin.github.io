@@ -423,6 +423,38 @@ export const GALLERA = {
 };
 
 /**
+ * Los sicarios en moto (sicarios.js): somebody at la gallera didn't take a
+ * loss well. From David's first win in the pit, `first` and then every
+ * `every` game seconds, a motorbike with two men rides in along the road
+ * from the right (`speed` px a second). Over the yard (x in `zone`) it slows
+ * to `slow` and the parrillero shoots hens in the open, one every `gap`
+ * game seconds, `kills` of the flock's share (between `min` and `max`);
+ * then they speed off left (`flee`). Shot at by Don Efraín, the parrillero
+ * shoots back at the tower instead, `back` rounds. A hit (Don Efraín, one
+ * rider a hit, the parrillero first) kills him: the parrillero dead, the
+ * driver flees; the driver dead, the moto crashes (`wreck` game seconds on
+ * the road). La escopeta blows the moto up (a fireball like the chiva's), both dead. In a dead
+ * parrillero's jacket: `loot` minutes of income (at least `lootMin`). No
+ * police: "un ajuste de cuentas". Countered by the policías acostados and
+ * the Ley del parrillero (DEFENCES). Away, they come once per absence.
+ */
+export const SICARIOS = {
+    first: [300, 600],
+    every: [900, 1500],
+    speed: 70,
+    slow: 30,
+    flee: 120,
+    zone: [12, 250],
+    gap: 0.3,
+    kills: { share: 0.08, min: 4, max: 16 },
+    back: 2,
+    wreck: 60,
+    loot: 1,
+    lootMin: 500_000,
+    bumps: [70, 196], // where the policías acostados lie across the road
+};
+
+/**
  * Boosts: now and then, while the farm is played, one turns up in the yard
  * for `lies` real seconds; tap it to use it. The first comes `first` game
  * seconds into the game (from `minHens` hens), then one every `every` game
@@ -886,6 +918,9 @@ export const DEFENCES = [
     // Against la vacuna (threats.js): the cameras cut what a no costs, the palanca adds an answer at the gate.
     { id: 'camaras', name: 'Cámaras de seguridad', desc: 'A camera on a pole by the gate, red light blinking. The men who come for the hens after a no work fast on camera: half as many go. Nobody is ever identified. They wear hoodies.', threat: 'vacuna', cut: 0.5, cost: 350_000 },
     { id: 'palanca', name: 'Palanca con el alcalde', desc: 'Palanca: pull, connections. A donation to the mayor\'s campaign and his personal number. At the gate, call him: the vacuna man takes the call, goes pale, and leaves. The campaign wants a share of what he asked. The mayor is sometimes in Miami.', threat: 'vacuna', fee: 0.4, miami: 0.15, cost: 900_000 },
+    // Against los sicarios (sicarios.js): speed bumps slow them over the yard and spoil the parrillero's aim; the decree (through the mayor) stops them at a checkpoint.
+    { id: 'policias', name: 'Policías acostados', desc: 'Policías acostados, "lying policemen": two speed bumps across the road in front of the house, painted yellow and black. A moto over them crawls, and a parrillero bouncing on the back misses one shot in two. It also gives Don Efraín time.', threat: 'sicarios', slow: 0.5, miss: 0.5, cost: 4_000_000 },
+    { id: 'parrillero', name: 'Ley del parrillero', desc: 'A decree from the alcalde, for a donation: no man may ride on the back of a motorbike in the municipio. A police checkpoint at the entrance of the pueblo stops 6 of 10 motos with a parrillero. The other 4 take the back road.', threat: 'sicarios', stop: 0.6, cost: 12_000_000, needs: 'palanca' },
     // Against disease (disease.js): the real vaccine.
     { id: 'vacunacion', name: 'Vacunación (la de verdad)', desc: 'The real vacuna, for once: a vet in rubber boots vaccinates the whole flock against gripe aviar and Newcastle. She comes back now and then for the new hens and charges for each one. Vaccinated hens never get sick.', threat: 'disease', perHen: 1_000, every: 300, cost: 400_000 },
 ];
@@ -1196,6 +1231,8 @@ export const TEXT = {
         michi: 'This is Michi. Nobody bought Michi. Michi just lives here now. Chuchas hate Michi.',
         camaras: 'Cameras by the gate. The red light blinks all night. I feel safer. The hens don\'t care.',
         palanca: 'A photo with el alcalde, his number in my phone, and a sticker of his face on the gate post. Democracy, parce.',
+        policias: 'Two speed bumps across the road, yellow and black: policías acostados. The bus driver hates me already.',
+        parrillero: 'The alcalde signed the Ley del parrillero, with my donation in his pocket. No men on the back of motos in the municipio. The police set up a checkpoint by the pueblo. Most days.',
         vacunacion: 'The vet came in rubber boots and vaccinated every hen. They screamed like I was killing them. Now they\'re fine. I\'m the one with the bill.',
     },
     henKilled: (n) => (n === 1
@@ -1361,6 +1398,7 @@ export const TEXT = {
             fox: 'Don Efraín missed, and the zorro took it personally. It jumped straight in and went for a hen.',
             chucha: 'Don Efraín missed. The chucha grabbed every egg in reach and ran. I think she was laughing.',
             vacuna: 'Don Efraín missed. The vacuna man pulled a pistol and started shooting hens. ¡Al suelo!',
+            sicarios: 'Don Efraín missed the moto. "They\'re moving, patrón! In the army they stood still!"',
         },
         shotBack: (n) => `He shot ${n === 1 ? 'a hen' : `${n} hens`} and ran off down the road. Don Efraín says the sun was in his eyes. At least nobody's coming back for more.`,
         hen: (n) => (n === 1 ? 'Don Efraín\'s bullet missed and hit a hen. He says she moved.' : `Don Efraín\'s bullet went through ${n} hens. He says that's a skill.`),
@@ -1601,6 +1639,20 @@ export const TEXT = {
         shot: 'I shot the meat thief. Hoodie and all. The sack is back in the cold room. The police will come, thief or no thief.',
         bought: 'A padlock on the cold room door, a chain through the handles. Let them try now.',
         meta: (n) => (n ? `Thieves it stopped: ${n}` : 'Nobody has tried it yet'),
+    },
+    // Los sicarios en moto (sicarios.js, main.js).
+    sicarios: {
+        comingFirst: (gallero) => `A moto on the road, two men, black helmets. The one on the back has his hand in his jacket. Sicarios, parce. ${gallero ? `${gallero} didn't take his loss at la gallera well.` : 'Somebody at la gallera didn\'t take a loss well.'} The hens! Don Efraín, la escopeta, anything!`,
+        coming: ['Sicarios! A moto with a parrillero, coming along the road. The hens!', 'That moto again. Two men, black helmets. ¡Al suelo!', 'Moto with a parrillero on the road. Don Efraín, ¡despierte!'],
+        gone: (n) => `They shot ${n === 1 ? 'a hen' : `${n} hens`} and roared off down the road. Nobody saw anything. Nobody ever sees anything.`,
+        goneNone: 'They shot at the yard and missed everything, and roared off. The speed bumps, parce: he couldn\'t aim.',
+        stopped: 'The police stopped a moto with a parrillero at the checkpoint by the pueblo: Ley del parrillero. Two pistols. They let them go, but they turned back.',
+        parrillero: (pesos) => `¡Le dio! The parrillero is down on the road, and the driver gunned it out of here alone. In the dead man's jacket: ${pesos} and a photo of our house. I don't want to think about that photo.`,
+        driver: 'The driver is down and the moto went into the ditch. If the parrillero was still on it, he isn\'t now.',
+        crashed: (pesos) => `The moto went down with both of them. Don Efraín says he's "done this before". In a jacket: ${pesos}. I'm going to need a tinto.`,
+        blown: (pesos) => `La escopeta hit the moto's tank and it went up with both of them. ¡BUUUM! In what was left of a jacket: ${pesos}. The police came, looked, said "ajuste de cuentas", score-settling, and left.`,
+        backAtTower: 'The parrillero is shooting at the tower! Don Efraín ducked. He\'s shouting things about the army.',
+        away: (n) => `Sicarios on a moto shot ${n === 1 ? 'a hen' : `${n} hens`}`,
     },
     // El apagón (potrero.js, main.js).
     apagon: {

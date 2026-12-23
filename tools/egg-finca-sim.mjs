@@ -172,6 +172,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         ruletaPesos: 0, // pesos won minus pesos the DIAN took
         churned: 0, // hens bought to go straight to la planta (nuggets)
         tramposos: 0, // rivals who went for the cages
+        sicarioHens: 0, // hens the sicarios shot, live
         galloSpent: 0, // pesos on gallos for la gallera's cages
         galloStops: 0, // zorros and chuchas the gallo de patio stopped
         potrero: { inspector: 0, sealed: 0, veganos: 0, empanadas: 0, freed: 0, thieves: 0, stolen: 0, stolenPesos: 0, apagones: 0, lost: 0, lostPesos: 0, diesel: 0 }, // la planta's threats: pesos to the inspector, seals; vegan protests, pesos on empanadas, hens freed; meat thieves, pieces and pesos they got away with
@@ -435,6 +436,13 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             // A thief got away with meat: the Candado.
             if (m.potrero.stolen && !state.planta.candado && !S.candadoBlock(state)) list.push({ label: 'candado', cost: D.PLANTA.candado.cost, run: () => S.buyCandado(state) });
         }
+        // Sicarios came: the policías acostados, and the decree once the mayor takes calls.
+        if (state.stats.sicarios) {
+            for (const id of ['policias', 'parrillero']) {
+                const def = D.DEFENCES.find((d) => d.id === id);
+                if (!S.defenceBlock(state, def)) list.push({ label: id, cost: def.cost, run: () => S.buyDefence(state, id) });
+            }
+        }
         // A tramposo poisoned a gallo: Brayan.
         if (state.gallera && state.stats.envenenados && !GA.cuidadorBlock(state)) list.push({ label: 'cuidador', cost: D.GALLERA.cuidador.cost, run: () => GA.buyCuidador(state) });
         // La gallera: a gallo for every empty cage.
@@ -620,6 +628,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                         if (th) PO.shooLadron(world, th.x, th.y - 2, 10);
                     });
                 }
+            } else if (e.type === 'sicariosGone') {
+                m.sicarioHens += e.hens;
             } else if (e.type === 'galleraCaught') {
                 m.tramposos += 1; // Brayan caught him at the cages
             } else if (e.type === 'galleraSneak') {
@@ -810,6 +820,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         apagonShare: s.earned ? (m.potrero.lostPesos + m.potrero.diesel) / s.earned : 0,
         gallera: { level: state.gallera?.level ?? -1, peleas: s.peleas, won: s.peleasWon, lost: s.gallosLost, net: s.galleraNet, stops: m.galloStops, tramposos: m.tramposos, poisoned: s.envenenados, caught: s.tramposos, cuidador: state.gallera?.cuidador ? 1 : 0 },
         galleraShare: s.earned ? s.galleraNet / s.earned : 0,
+        sicarios: { visits: s.sicarios, hens: m.sicarioHens, stopped: s.retenes, policias: state.defences.includes('policias') ? 1 : 0, parrillero: state.defences.includes('parrillero') ? 1 : 0 },
         galloShare: s.earned ? m.galloSpent / s.earned : 0,
         almohadas: s.almohadas,
         almohadaShare: s.earned ? s.almohadaEarned / s.earned : 0,
@@ -909,7 +920,9 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'  vegan protests per run'.padEnd(36)} ${po('veganos').toFixed(1)} ${DIM(`(empanadas ${fmtPct(avg('empanadaShare'))} of income; hens freed ${po('freed').toFixed(1)})`)}`);
     out.push(`  ${'La abuela: pillows sold per run'.padEnd(36)} ${(runs.reduce((sum, r) => sum + r.almohadas, 0) / n).toFixed(1)} ${DIM(`(${fmtPct(avg('almohadaShare'))} of income)`)}`);
     const ga = (k) => runs.reduce((sum, r) => sum + r.gallera[k], 0) / n;
+    const si = (k) => runs.reduce((sum, r) => sum + r.sicarios[k], 0) / n;
     out.push(`  ${'La gallera: fights per run'.padEnd(36)} ${ga('peleas').toFixed(1)} ${DIM(`(won ${ga('won').toFixed(1)}, gallos lost ${ga('lost').toFixed(1)}; net bets ${fmtPct(avg('galleraShare'))} of income, gallos bought ${fmtPct(avg('galloShare'))}; level at the end ${ga('level').toFixed(1)}; threats the gallo de patio stopped ${ga('stops').toFixed(1)}; tramposos at the cages ${ga('tramposos').toFixed(1)}, caught by Brayan or a tap ${ga('caught').toFixed(1)}, gallos poisoned ${ga('poisoned').toFixed(1)}, Brayan hired in ${fmtPct(ga('cuidador'))} of runs)`)}`);
+    out.push(`  ${'Sicarios: visits per run'.padEnd(36)} ${si('visits').toFixed(1)} ${DIM(`(hens shot live ${si('hens').toFixed(1)}; stopped at the checkpoint ${si('stopped').toFixed(1)}; policías acostados in ${fmtPct(si('policias'))} of runs, the Ley del parrillero in ${fmtPct(si('parrillero'))})`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
     out.push('\nAt the end (medians)');

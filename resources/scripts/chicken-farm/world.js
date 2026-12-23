@@ -17,6 +17,7 @@ import { stepGuard } from './guard.js';
 import { stepPlanta } from './planta.js';
 import { stepGallera } from './gallera.js';
 import { pendingPotrero, picketing, restorePotrero, stepPotrero } from './potrero.js';
+import { pendingSicarios, sendSicarios, stepSicarios } from './sicarios.js';
 import {
     addToBasket, ageBasket, powerOut, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
@@ -33,7 +34,7 @@ export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
     // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js. `disease`: see disease.js. `toPlanta`: see planta.js. `inspector`, `veganos`, `runaways`: see potrero.js.
-    const world = { hens: [], workers: [], chicks: [], toPlanta: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, inspector: null, inspectorLater: null, veganos: null, runaways: [], wrecks: [], visitSeen: {}, state, events: [] };
+    const world = { hens: [], workers: [], chicks: [], toPlanta: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, inspector: null, inspectorLater: null, sicarios: null, veganos: null, runaways: [], wrecks: [], visitSeen: {}, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -65,6 +66,7 @@ export function pendingVisits(world) {
     if (disease) pending.disease = disease;
     const potrero = pendingPotrero(world);
     if (potrero) pending.potrero = potrero;
+    if (pendingSicarios(world)) pending.sicarios = true;
     return Object.keys(pending).length ? pending : null;
 }
 
@@ -78,6 +80,7 @@ function restoreVisits(world, pending) {
     if (pending.threat && world.hens.length) spawn(world, pending.threat); // its threatWarn goes out with the first frame's events
     restoreDisease(world, pending.disease);
     restorePotrero(world, pending.potrero);
+    if (pending.sicarios) sendSicarios(world, true);
 }
 
 /**
@@ -296,6 +299,7 @@ export function stepWorld(world, dt) {
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
     stepDisease(world, dt, dt / state.speed);
+    stepSicarios(world, dt);
     stepGuard(world, dt);
     stepPolice(world, dt, dt / state.speed);
     stepFamily(world, dt, dt / state.speed);

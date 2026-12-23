@@ -19,11 +19,13 @@
  *     placed and shown when `t` (game seconds) runs out,
  *   named: how many gallos David has named (the next name in GALLERA.names),
  *   cuidador: Brayan sleeps by the cages (bought), caught: how many he caught,
+ *   beat: the gallero David beat last (the sicarios' sender),
  * }
  */
 
 import { GALLERA } from './data.js';
 import { addGallo, areaDef, hasArea, spend } from './state.js';
+import { startSicarios } from './sicarios.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const randInt = (min, max) => Math.floor(rand(min, max + 1));
@@ -200,6 +202,9 @@ function endFight(state) {
         gallo.wins += 1;
         gallo.fuerza = Math.min(GALLERA.maxFuerza, gallo.fuerza + GALLERA.grow);
         gallo.rest = GALLERA.rest;
+        // Somebody won't take it well.
+        g.beat = rival.gallero;
+        startSicarios(state);
         return { won: true, name: gallo.name, wins: gallo.wins, rival, pesos, poisoned };
     }
     g.gallos.splice(i, 1);
