@@ -59,8 +59,8 @@ export function pendingVisits(world) {
     if (revenge) pending.revenge = revenge.timer;
     if (waiting(police)) pending.police = { timer: 0, captain: police.captain, chiva: police.chiva, why: police.why };
     else if (policeLater) pending.police = { ...policeLater };
-    if (waiting(family)) pending.family = { timer: 0, names: [...family.names, ...(familyLater?.names || [])] };
-    else if (familyLater) pending.family = { timer: familyLater.timer, names: [...familyLater.names] };
+    if (waiting(family)) pending.family = { timer: 0, names: [...family.names, ...(familyLater?.names || [])], colecta: !!family.colecta && (!familyLater || !!familyLater.colecta) };
+    else if (familyLater) pending.family = { timer: familyLater.timer, names: [...familyLater.names], colecta: !!familyLater.colecta };
     if (threat && threat.phase !== 'flee') pending.threat = threat.kind;
     const disease = pendingDisease(world);
     if (disease) pending.disease = disease;
@@ -76,7 +76,7 @@ function restoreVisits(world, pending) {
     if (pending.vacuna) world.vacuna = { x: -12, phase: 'coming', demand: 0 };
     if (pending.revenge !== undefined) world.revenge = { timer: pending.revenge };
     if (pending.police) world.policeLater = { ...pending.police };
-    if (pending.family?.names?.length) world.familyLater = { timer: pending.family.timer, names: [...pending.family.names] };
+    if (pending.family?.names?.length) world.familyLater = { timer: pending.family.timer, names: [...pending.family.names], colecta: !!pending.family.colecta };
     if (pending.threat && world.hens.length) spawn(world, pending.threat); // its threatWarn goes out with the first frame's events
     restoreDisease(world, pending.disease);
     restorePotrero(world, pending.potrero);

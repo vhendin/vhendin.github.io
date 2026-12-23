@@ -429,6 +429,9 @@ export const GALLERA = {
  * from the right (`speed` px a second). Over the yard (x in `zone`) it slows
  * to `slow` and the parrillero shoots hens in the open, one every `gap`
  * game seconds, `kills` of the flock's share (between `min` and `max`);
+ * with chance `people` a round goes at a nephew or the neighbour near the
+ * moto instead (his mother comes for a colecta, not a demand; the
+ * neighbour runs and stays away; no police);
  * then they speed off left (`flee`). Shot at by Don Efraín, the parrillero
  * shoots back at the tower instead, `back` rounds. A hit (Don Efraín, one
  * rider a hit, the parrillero first) kills him: the parrillero dead, the
@@ -446,7 +449,8 @@ export const SICARIOS = {
     flee: 120,
     zone: [12, 250],
     gap: 0.3,
-    kills: { share: 0.08, min: 4, max: 16 },
+    kills: { share: 0.08, min: 4, max: 28 },
+    people: 0.15, // a round goes at a person in reach instead (a nephew in the yard, the neighbour on the road)
     back: 2,
     wreck: 60,
     loot: 1,
@@ -967,7 +971,7 @@ export const ESCOPETA = {
     peace: 2,
     scared: 240,
     police: { after: [40, 90], share: 0.1, min: 50_000, bribe: 0.5, comeback: 0.3, back: [120, 240], wait: 20 },
-    family: { after: [8, 15], share: 0.15, min: 30_000, refuse: 1.5, wait: 20 },
+    family: { after: [8, 15], share: 0.15, min: 30_000, refuse: 1.5, wait: 20, colecta: 0.25 }, // colecta: the share she asks for when the sicarios killed him
     repair: 0.3,
     chiva: { radius: 30, wreck: 60, fine: 2 },
 };
@@ -1332,6 +1336,12 @@ export const TEXT = {
             refuse: 'No pago: refuse',
             paid: (pesos) => `${pesos} for the funeral. She took it without looking at me. Christmas is going to be awkward.`,
             took: (pesos) => `She went straight to the coffee tin and took ${pesos}. "¡Y la corona, desgraciado!" The wreath too, you wretch. Fair.`,
+            // After the sicarios: she doesn't blame David, she asks for a colecta toward the funeral.
+            colecta: (names, pesos) => `My sister at the gate, all in black, her eyes red. "They shot ${names.map((n) => (n === 'El sobrino' ? 'mijito' : n)).join(' y ')} from a moto, hermano. On your road." She's collecting for the funeral: whatever you can, ${pesos} would cover the flowers.`,
+            give: (pesos) => `Give ${pesos}`,
+            decline: 'Not now',
+            gave: (pesos) => `${pesos} for the colecta. She hugged me. She smelled of candles. I'm going to the funeral; Don Efraín is coming, armed.`,
+            declined: 'She nodded and walked back down the road without a word. That was worse than the coffee tin.',
         },
         police: {
             here: (pesos) => `A policeman at the gate. "Buenas. A neighbour says she was shot from this finca." The fine: ${pesos}.`,
@@ -1651,6 +1661,8 @@ export const TEXT = {
         driver: 'The driver is down and the moto went into the ditch. If the parrillero was still on it, he isn\'t now.',
         crashed: (pesos) => `The moto went down with both of them. Don Efraín says he's "done this before". In a jacket: ${pesos}. I'm going to need a tinto.`,
         blown: (pesos) => `La escopeta hit the moto's tank and it went up with both of them. ¡BUUUM! In what was left of a jacket: ${pesos}. The police came, looked, said "ajuste de cuentas", score-settling, and left.`,
+        nephew: (name) => `They shot ${name === 'El sobrino' ? 'the sobrino' : name}. From the moto, like he was a hen. The police came later, took a statement, and left. My sister is going to come.`,
+        neighbour: (name) => `They shot at ${name} on the road! She ran, bleeding from the arm. She'll live. She won't come for eggs for a while. The police took a statement and left.`,
         backAtTower: 'The parrillero is shooting at the tower! Don Efraín ducked. He\'s shouting things about the army.',
         away: (n) => `Sicarios on a moto shot ${n === 1 ? 'a hen' : `${n} hens`}`,
     },

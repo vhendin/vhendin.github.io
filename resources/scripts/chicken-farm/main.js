@@ -646,7 +646,7 @@ function startGame(audio) {
             }
             if (event.type === 'familyTook') {
                 closeFamily?.();
-                ui.say(TEXT.escopeta.family.took(formatPesos(event.pesos)), 'worried', 7000);
+                ui.say(event.pesos || !event.colecta ? TEXT.escopeta.family.took(formatPesos(event.pesos)) : TEXT.escopeta.family.declined, 'sad', 7000);
             }
             if (event.type.startsWith('inspector') || event.type === 'plantaReopened') onInspector(event);
             if (event.type.startsWith('vegan')) onVeganos(event);
@@ -951,17 +951,18 @@ function startGame(audio) {
     let closeFamily = null;
 
     /** The sister at the gate after a shot nephew: pay the funeral, or she takes more. The bar is her patience. */
-    function askFamily({ names, demand }) {
+    function askFamily({ names, demand, colecta }) {
         const t = TEXT.escopeta.family;
         const pesos = formatPesos(demand);
-        closeFamily = ui.ask(t.here(names, pesos), [
-            { label: t.pay(pesos), primary: true, run: () => {
+        // After the sicarios it's a colecta, not a demand: giving is up to David, and a no costs nothing.
+        closeFamily = ui.ask((colecta ? t.colecta : t.here)(names, pesos), [
+            { label: (colecta ? t.give : t.pay)(pesos), primary: true, run: () => {
                 const paid = answerFamily(world, true);
-                if (paid !== null) ui.say(t.paid(formatPesos(paid)), 'sad', 7000);
+                if (paid !== null) ui.say((colecta ? t.gave : t.paid)(formatPesos(paid)), 'sad', 7000);
             } },
-            { label: t.refuse, run: () => {
+            { label: colecta ? t.decline : t.refuse, run: () => {
                 const took = answerFamily(world, false);
-                if (took !== null) ui.say(t.took(formatPesos(took)), 'worried', 7000);
+                if (took !== null) ui.say(colecta ? t.declined : t.took(formatPesos(took)), colecta ? 'sad' : 'worried', 7000);
             } },
         ], 'sad', () => (world.family?.phase === 'here' ? world.family.wait / world.family.waitFull : 0));
     }
@@ -1174,6 +1175,11 @@ function startGame(audio) {
                 setTimeout(() => sfx('kill'), 100);
                 for (const dx of [-5, 0, 5]) scene.float('🪶', event.x + dx, event.y - 4, 'small');
             }
+            if (event.nephew || event.neighbour) {
+                setTimeout(() => sfx('yelp'), 100);
+                if (event.nephew) setTimeout(() => sfx('sad'), 700);
+                ui.say(event.nephew ? t.nephew(event.nephew) : t.neighbour(event.neighbour), 'sad', 10000);
+            }
             if (event.tower && !warned.sicariosBack) {
                 warned.sicariosBack = true;
                 ui.say(t.backAtTower, 'worried', 6000);
@@ -1181,7 +1187,7 @@ function startGame(audio) {
         }
         if (event.type === 'sicariosGone') {
             warned.sicariosBack = false;
-            if (event.riders === 2) ui.say(event.hens ? t.gone(event.hens) : t.goneNone, 'sad', 9000);
+            if (event.riders === 2 && !event.people) ui.say(event.hens ? t.gone(event.hens) : t.goneNone, 'sad', 9000); // after a shot nephew or neighbour, David's line about them stays up
             if (event.hens) setTimeout(() => sfx('sad'), 400);
         }
         if (event.type === 'sicariosStopped') ui.say(t.stopped, 'happy', 8000);

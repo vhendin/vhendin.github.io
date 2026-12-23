@@ -12,12 +12,14 @@
  *     the yard), 'fleeing' (off to the left, fast);
  *   riders: 2 (driver and parrillero), 1 (the driver, fleeing);
  *   shots: rounds the parrillero has left for the hens; hit: hens he killed;
+ *     people: rounds that went at a nephew or the neighbour;
  *   back: rounds he owes the tower (Don Efraín shot at them); fired: real ms
  *     stamp of his last round, for the scene's shooting frame.
  */
 
 import { AREA_W, AREAS, DEFENCES, GUARD, ROAD_Y, SICARIOS, THREATS } from './data.js';
-import { hasDefence, loseHen, ruletaIncome } from './state.js';
+import { hasDefence, loseHen, loseWorker, ruletaIncome } from './state.js';
+import { mournNephews } from './escopeta.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -57,7 +59,7 @@ export function sicariosDue(state, dt) {
 /** They ride in from the right (`again`: back after a reload, not a new visit). Pushes 'sicariosComing' (with the gallero David beat last). */
 export function sendSicarios(world, again = false) {
     const { state } = world;
-    world.sicarios = { kind: 'sicarios', x: WORLD_W + 16, y: ROAD_Y, phase: 'coming', riders: 2, shots: sicariosKills(state), timer: 0, hit: 0, back: 0, fired: 0 };
+    world.sicarios = { kind: 'sicarios', x: WORLD_W + 16, y: ROAD_Y, phase: 'coming', riders: 2, shots: sicariosKills(state), timer: 0, hit: 0, people: 0, back: 0, fired: 0 };
     if (!again) state.stats.sicarios += 1;
     world.events.push({ type: 'sicariosComing', gallero: state.gallera?.beat || null });
 }
@@ -105,10 +107,12 @@ export function stepSicarios(world, dt) {
     m.timer = SICARIOS.gap;
     m.shots -= 1;
     m.fired = Date.now();
+    const bouncing = bumps && Math.random() < defence('policias').miss;
+    if (Math.random() < SICARIOS.people && !bouncing && shootPerson(world, from)) return;
     const open = state.hens > 1 ? world.hens.filter((h) => h.mode !== 'inside' && Math.abs(h.x - m.x) < 100) : [];
     const hen = open.length ? pick(open) : null;
     // Over the policías acostados he bounces, and misses one in two.
-    if (!hen || (bumps && Math.random() < defence('policias').miss)) {
+    if (!hen || bouncing) {
         const x = hen ? hen.x + rand(-14, 14) : m.x + rand(-40, 40);
         const y = hen ? hen.y + rand(-6, 3) : rand(110, 150);
         world.events.push({ type: 'sicariosShot', from, x, y, tower: false, hen: false });
@@ -122,12 +126,42 @@ export function stepSicarios(world, dt) {
     world.events.push({ type: 'sicariosShot', from, x: hen.x, y: hen.y - 4, tower: false, hen: true });
 }
 
+/**
+ * A round at a person near the moto: a nephew in the yard (he dies; his
+ * mother comes for a colecta), or the neighbour on the road (she runs, and
+ * stays away a while). Never the robot. Pushes 'sicariosShot' with `nephew`
+ * or `neighbour`; returns false if nobody was in reach.
+ */
+function shootPerson(world, from) {
+    const m = world.sicarios;
+    const { state } = world;
+    const near = (x) => Math.abs(x - m.x) < 100;
+    const nephews = world.workers.filter((w) => w.id !== 'robot' && near(w.x));
+    const buyer = state.buyer;
+    const neighbour = buyer.phase !== 'away' && !buyer.hurt && near(buyer.x);
+    if (!nephews.length && !neighbour) return false;
+    m.people += 1;
+    if (nephews.length && (!neighbour || Math.random() < 0.5)) {
+        const w = pick(nephews);
+        world.workers.splice(world.workers.indexOf(w), 1);
+        loseWorker(state, w.id);
+        world.corpses.push({ x: w.x, y: w.y, flip: w.flip, time: THREATS.corpse, kind: w.sprite });
+        mournNephews(world, [w.name], true);
+        world.events.push({ type: 'sicariosShot', from, x: w.x, y: w.y - 8, tower: false, hen: false, nephew: w.name });
+        return true;
+    }
+    buyer.phase = 'leaving';
+    buyer.hurt = true; // she runs, and stays away (world.js)
+    world.events.push({ type: 'sicariosShot', from, x: buyer.x, y: ROAD_Y - 10, tower: false, hen: false, neighbour: buyer.name });
+    return true;
+}
+
 /** They gun it off to the left. Pushes 'sicariosGone' once. */
 function flee(world) {
     const m = world.sicarios;
     if (m.phase === 'fleeing') return;
     m.phase = 'fleeing';
-    world.events.push({ type: 'sicariosGone', hens: m.hit, riders: m.riders });
+    world.events.push({ type: 'sicariosGone', hens: m.hit, riders: m.riders, people: m.people });
 }
 
 /** Is the moto where Don Efraín would shoot at it: on the road in reach of the tower, someone on it? */

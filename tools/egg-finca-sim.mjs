@@ -436,9 +436,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             // A thief got away with meat: the Candado.
             if (m.potrero.stolen && !state.planta.candado && !S.candadoBlock(state)) list.push({ label: 'candado', cost: D.PLANTA.candado.cost, run: () => S.buyCandado(state) });
         }
-        // Sicarios came: the policías acostados, and the decree once the mayor takes calls.
+        // Sicarios came: the policías acostados, the palanca with the mayor, and his decree.
         if (state.stats.sicarios) {
-            for (const id of ['policias', 'parrillero']) {
+            for (const id of ['policias', 'palanca', 'parrillero']) {
                 const def = D.DEFENCES.find((d) => d.id === id);
                 if (!S.defenceBlock(state, def)) list.push({ label: id, cost: def.cost, run: () => S.buyDefence(state, id) });
             }

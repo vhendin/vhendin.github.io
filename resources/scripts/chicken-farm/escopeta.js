@@ -75,11 +75,7 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
     const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], ladron: false, gallero: null, sicarios: null, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
-    if (result.nephews.length) {
-        if (world.family?.phase === 'coming') world.family.names.push(...result.nephews);
-        else if (world.familyLater) world.familyLater.names.push(...result.nephews);
-        else world.familyLater = { timer: rand(...ESCOPETA.family.after), names: [...result.nephews] };
-    }
+    if (result.nephews.length) mournNephews(world, result.nephews);
     // A shot vegan is on every phone: the meat buyers drop la planta.
     if (result.veganos) {
         for (const def of CHANNELS) {
@@ -244,7 +240,7 @@ export function stepFamily(world, dt, real) {
     const later = world.familyLater;
     if (later && !world.family && (later.timer -= dt) <= 0) {
         world.familyLater = null;
-        world.family = { x: -12, phase: 'coming', names: later.names, flip: false };
+        world.family = { x: -12, phase: 'coming', names: later.names, colecta: !!later.colecta, flip: false };
     }
     const f = world.family;
     if (!f) return;
@@ -254,13 +250,13 @@ export function stepFamily(world, dt, real) {
         if (f.x < FAMILY_X) return;
         f.x = FAMILY_X;
         f.phase = 'here';
-        f.demand = familyDemand(world.state, f.names.length);
+        f.demand = Math.ceil((familyDemand(world.state, f.names.length) * (f.colecta ? ESCOPETA.family.colecta : 1)) / 1_000) * 1_000;
         f.wait = f.waitFull = ESCOPETA.family.wait;
-        world.events.push({ type: 'familyHere', names: f.names, demand: f.demand });
+        world.events.push({ type: 'familyHere', names: f.names, demand: f.demand, colecta: f.colecta });
     } else if (f.phase === 'here') {
         if ((f.wait -= real) > 0) return;
         const took = answerFamily(world, false);
-        if (took !== null) world.events.push({ type: 'familyTook', pesos: took });
+        if (took !== null) world.events.push({ type: 'familyTook', pesos: took, colecta: f.colecta });
     } else {
         f.flip = true;
         f.x -= step;
@@ -268,12 +264,28 @@ export function stepFamily(world, dt, real) {
     }
 }
 
-/** Pay the funeral (true) or not (false: she takes `refuse` × as much). Returns the pesos gone, or null if she isn't waiting. */
+/**
+ * A nephew died: his mother comes ESCOPETA.family.after game seconds later
+ * (with the others, if she's already on her way). `colecta`: the sicarios
+ * shot him, not David; she only asks for a colecta toward the funeral, and
+ * leaves with nothing if he won't give. A death by David's own hand makes
+ * it a demand again.
+ */
+export function mournNephews(world, names, colecta = false) {
+    const visit = world.family?.phase === 'coming' ? world.family : world.familyLater;
+    if (visit) {
+        visit.names.push(...names);
+        visit.colecta = !!visit.colecta && colecta;
+    } else world.familyLater = { timer: rand(...ESCOPETA.family.after), names: [...names], colecta };
+}
+
+/** Pay the funeral (true) or not (false: she takes `refuse` × as much; for a colecta, nothing). Returns the pesos gone, or null if she isn't waiting. */
 export function answerFamily(world, pay) {
     const f = world.family;
     if (f?.phase !== 'here') return null;
     f.phase = 'leaving';
     const { state } = world;
+    if (!pay && f.colecta) return 0;
     const paid = Math.min(state.pesos, pay ? f.demand : Math.round((f.demand * ESCOPETA.family.refuse) / 1_000) * 1_000);
     state.pesos -= paid;
     return paid;
