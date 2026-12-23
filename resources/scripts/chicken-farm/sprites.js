@@ -1498,6 +1498,158 @@ const bottleShine = bottle.map((r, i) => (i === 3 || i === 4 ? 'sWss' : r));
 /** A red "!" over a threat behind the fence (3×8). */
 const alert = ['.r.', 'rrr', 'rrr', 'rrr', '.r.', '.r.', '...', '.r.'];
 
+/* ---------- la gallera (El Monte) ---------- */
+
+/**
+ * A gallo fino (14×16, facing right): upright, long yellow legs, the comb cut
+ * down to a nub, gold hackles, a red-brown body and a black sickle tail with
+ * a green sheen. `jump`: up in the air, spurs forward, wings out.
+ * `rival` swaps him to a white-and-grey gallo giro.
+ */
+const GALLO_TOP = [
+    '..........r...',
+    '.........rOO..',
+    '.........OkOy.',
+    '.........OOOY.',
+    'kk.......oOr..',
+    'kGk.....oOO...',
+    'kkGk...oOOO...',
+    '.kGkRRRRROO...',
+    '.kkRRRRRRRO...',
+    '..kRRrrrRRR...',
+    '...RRRrrRRR...',
+    '....RRRRRR....',
+];
+function gallo({ jump = false, rival = false } = {}) {
+    const p = paint(14, 16);
+    if (jump) {
+        p.blit(0, 0, GALLO_TOP.map((r, i) => (i === 7 || i === 8 ? r.replace('RRRRR', 'RkkRR') : r)));
+        p.blit(0, 6, ['...rr.........', '..rRr.........']); // a wing flung up
+        p.blit(0, 12, ['......Y..Y....', '.......Y..YY..', '........YY..Y.', '..............']);
+    } else {
+        p.blit(0, 0, GALLO_TOP);
+        p.blit(0, 12, ['.....Y..Y.....', '.....Y..Y.....', '.....Y..Y.....', '....YY.YY.....']);
+    }
+    const rows = p.rows();
+    // The rival: grey body, white hackles; his comb and wattle stay red.
+    return rival ? rows.map((r, y) => r.replace(/R/g, 'a').replace(/r/g, y > 6 ? 'W' : 'r').replace(/O/g, 'W').replace(/o/g, 'e').replace(/G/g, 'A')) : rows;
+}
+
+/**
+ * A cage for a gallo (12×11): a crate of slats, its inside in shadow; `full`
+ * with a gallo behind the slats, `rest` with one sitting, a bandage on his head.
+ */
+function jaula(look = 'empty') {
+    const p = paint(12, 11);
+    p.rect(0, 0, 12, 11, 'n').rect(1, 1, 10, 9, 'U');
+    if (look === 'full') p.blit(1, 1, ['.......rr.', '......rOOy', '......OOO.', '.kk..oOO..', 'kGRRRRRO..', '.kRRRRRR..', '..RRRRRR..', '...Y..Y...', '...Y..Y...']);
+    if (look === 'rest') p.blit(1, 1, ['..........', '......WWW.', '......OkOy', '.kk..oOOO.', 'kGRRRRRO..', '.kRRRRRR..', '..RRRRRR..', '..RRRRRR..', '..........']);
+    for (let x = 3; x < 11; x += 3) p.rect(x, 1, 1, 9, 'n');
+    p.rect(0, 0, 12, 1, 'L');
+    return p.rows();
+}
+
+/** The pit (shared by every level): sand in an oval, `w` wide, its bottom on the sprite's last row; the back plank wall over its far edge. */
+function pit(p, w, h) {
+    const left = Math.round((w - 48) / 2);
+    p.rect(left + 2, h - 9, 44, 9, 'w').rect(left, h - 7, 48, 7, 'w');
+    p.rect(left + 4, h - 3, 6, 1, 'e').rect(left + 30, h - 5, 8, 1, 'e').rect(left + 16, h - 2, 5, 1, 'e').px(left + 24, h - 6, 'R').px(left + 25, h - 6, 'R'); // footprints, a little blood
+    p.rect(left + 1, h - 14, 46, 5, 'l').rect(left + 1, h - 14, 46, 1, 'L');
+    for (let x = left + 4; x < left + 46; x += 5) p.rect(x, h - 13, 1, 4, 'n');
+}
+
+/** Spectators: a head (hat `hat`), a shirt, at x (centre) with the head's top at y; `cheer` raises the arms, cash in a fist. */
+function fan(p, x, y, hat, shirt, cheer) {
+    if (hat === 'v') p.rect(x - 3, y + 1, 7, 1, 'w').rect(x - 1, y, 3, 1, 'w').px(x - 2, y + 1, 'k').px(x + 2, y + 1, 'k'); // a sombrero vueltiao
+    else p.rect(x - 1, y, 3, 2, hat);
+    p.rect(x - 1, y + 2, 3, 2, 'p').px(x, y + 3, 'P');
+    p.rect(x - 2, y + 4, 5, 3, shirt);
+    if (cheer) p.px(x - 3, y + 1, 'p').px(x - 3, y + 2, 'p').px(x + 3, y + 1, 'p').px(x + 3, y, 'h');
+    else p.px(x - 3, y + 5, 'p').px(x + 3, y + 5, 'p');
+}
+
+/**
+ * La gallera, one sprite per level, with the pit at the bottom (its feet);
+ * the `b` frame is the crowd at a fight, arms up.
+ * - patio (56×26): the plank ring in the scrub, four men standing behind it.
+ * - gradería (64×40): three tiers of bleachers full of men, a zinc roof on poles.
+ * - coliseo (80×50): a round whitewashed coliseo with a red cone roof and a
+ *   rooster on its flag, floodlights, the bleachers inside the open front.
+ */
+const FANS = [['v', 'r'], ['k', 'W'], ['v', 'b'], ['n', 'y'], ['v', 'W'], ['k', 'h'], ['v', 'r'], ['n', 'b']];
+function galleraPatio(cheer) {
+    const p = paint(56, 26);
+    p.rect(2, 16, 4, 4, 'l').rect(2, 16, 4, 1, 'L'); // a crate to stand on
+    [10, 22, 34, 46].forEach((x, i) => fan(p, x, 6 + (i % 2), ...FANS[i], cheer && i !== 1));
+    pit(p, 56, 26);
+    return p.rows();
+}
+function galleraGraderia(cheer) {
+    const p = paint(64, 40);
+    // The zinc roof on four poles.
+    for (let x = 0; x < 64; x++) p.rect(x, 0, 1, 3, x % 2 ? 'a' : 'A');
+    p.rect(0, 3, 64, 1, 'k');
+    for (const x of [1, 21, 42, 62]) p.rect(x, 4, 1, 22, 'n');
+    // Three tiers, the back one highest, a row of men on each.
+    for (let t = 0; t < 3; t++) {
+        const y = 11 + t * 5;
+        p.rect(3, y + 4, 58, 1, 'n').rect(3, y + 5, 58, 1, 'l');
+        for (let k = 0; k < 7; k++) {
+            const [hat, shirt] = FANS[(k + t * 3) % FANS.length];
+            fan(p, 7 + k * 8 + (t % 2) * 4, y - 3, hat, shirt, cheer && (k + t) % 3 !== 0);
+        }
+    }
+    pit(p, 64, 40);
+    return p.rows();
+}
+function galleraColiseo(cheer) {
+    const p = paint(80, 50);
+    // The cone roof and its flag: a red gallo on white.
+    for (let y = 0; y < 12; y++) {
+        const half = 8 + y * 3;
+        p.rect(40 - half, 6 + y, half * 2, 1, y % 3 === 2 ? 'T' : 't');
+    }
+    p.rect(39, 0, 1, 7, 'n').rect(40, 0, 7, 5, 'W').rect(42, 1, 3, 3, 'r').px(44, 0, 'r');
+    // Whitewashed round walls; the open front shows the bleachers inside.
+    p.rect(4, 18, 72, 22, 'c').rect(4, 18, 72, 1, 'e').rect(4, 38, 72, 2, 'e');
+    p.rect(12, 20, 56, 18, 'd');
+    for (let t = 0; t < 3; t++) {
+        const y = 22 + t * 5;
+        p.rect(12, y + 4, 56, 1, 'n');
+        for (let k = 0; k < 7; k++) {
+            const [hat, shirt] = FANS[(k * 3 + t) % FANS.length];
+            fan(p, 15 + k * 8 + (t % 2) * 3, y - 2, hat, shirt, cheer && (k + t) % 3 !== 1);
+        }
+    }
+    // Floodlights on poles at both sides, lit at a fight.
+    for (const x of [1, 77]) p.rect(x, 8, 1, 32, 'A').rect(x - 1, 6, 3, 2, cheer ? 'o' : 'e').rect(x - 1, 8, 3, 1, 'k');
+    // A sign over the opening: red, a white band (too small to read).
+    p.rect(26, 17, 28, 4, 'r').rect(28, 18, 24, 1, 'W').rect(30, 20, 20, 1, 'W');
+    pit(p, 80, 50);
+    return p.rows();
+}
+/** The pit's front wall (50×6), drawn in front of the gallos fighting. */
+const galleraFront = (() => {
+    const p = paint(50, 6);
+    p.rect(0, 0, 50, 6, 'l').rect(0, 0, 50, 1, 'L').rect(0, 5, 50, 1, 'n');
+    for (let x = 3; x < 50; x += 5) p.rect(x, 1, 1, 4, 'n');
+    return p.rows();
+})();
+
+/** A rival gallero (14×19): a sombrero vueltiao, a moustache, a white guayabera; his gallo under his arm (`gallo`), or both arms up at the fight (`cheer`). */
+function gallero({ gallo: holding = true, cheer = false } = {}) {
+    const p = paint(14, 19);
+    // The sombrero vueltiao: a cream crown and a wide brim, both with black bands.
+    p.rect(5, 0, 4, 2, 'w').rect(5, 1, 4, 1, 'k').rect(1, 2, 12, 1, 'w').px(2, 2, 'k').px(4, 2, 'k').px(9, 2, 'k').px(11, 2, 'k');
+    p.rect(5, 3, 4, 3, 'p').px(6, 3, 'k').px(8, 3, 'k').rect(5, 4, 4, 1, 'd').px(7, 5, 'P');
+    p.rect(4, 6, 6, 7, 'W').rect(4, 12, 6, 1, 'e').px(5, 8, 'e').px(5, 10, 'e');
+    p.rect(5, 13, 2, 4, 'B').rect(8, 13, 2, 4, 'B').rect(4, 17, 3, 2, 'k').rect(8, 17, 3, 2, 'k');
+    if (cheer) p.rect(2, 3, 1, 4, 'p').rect(11, 3, 1, 4, 'p').px(11, 2, 'h').px(2, 2, 'h');
+    else p.rect(3, 7, 1, 5, 'p').rect(10, 7, 1, 5, 'p');
+    if (holding) p.blit(8, 6, ['...r.', '..WWy', '..Wr.', 'aWWW.', 'aaWW.', '.aaa.']); // the gallo giro under his arm
+    return p.rows();
+}
+
 /* ---------- registry ---------- */
 
 export const SPRITES = {
@@ -1615,6 +1767,17 @@ export const SPRITES = {
     planta4: { outline: true, frames: { idle: plantaBuilding({ sign: 'nuggets' }), b: plantaBuilding({ work: true, sign: 'nuggets' }) } },
     corralBack: { outline: false, frames: { idle: corralBack } },
     generador: { outline: true, frames: { idle: generador(false), run: generador(true) } },
+    // La gallera on El Monte, by level (`b`: the crowd at a fight), its pit's front wall, the gallos, their cages and a rival gallero.
+    gallera0: { outline: true, frames: { idle: galleraPatio(false), b: galleraPatio(true) } },
+    gallera1: { outline: true, frames: { idle: galleraGraderia(false), b: galleraGraderia(true) } },
+    gallera2: { outline: true, frames: { idle: galleraColiseo(false), b: galleraColiseo(true) } },
+    galleraFront: { outline: true, frames: { idle: galleraFront } },
+    gallo: { outline: true, frames: { idle: gallo(), jump: gallo({ jump: true }) } },
+    galloRival: { outline: true, frames: { idle: gallo({ rival: true }), jump: gallo({ jump: true, rival: true }) } },
+    galloDead: { outline: true, frames: { idle: upsideDown(gallo()) } },
+    galloRivalDead: { outline: true, frames: { idle: upsideDown(gallo({ rival: true })) } },
+    jaula: { outline: true, frames: { empty: jaula(), full: jaula('full'), rest: jaula('rest') } },
+    gallero: { outline: true, frames: { idle: gallero(), stand: gallero({ gallo: false }), cheer: gallero({ gallo: false, cheer: true }) } },
     corralFront: { outline: false, frames: { idle: corralFront } },
     fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },

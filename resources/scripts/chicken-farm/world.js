@@ -15,6 +15,7 @@ import { pendingDisease, restoreDisease, stepDisease } from './disease.js';
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import { stepGuard } from './guard.js';
 import { stepPlanta } from './planta.js';
+import { stepGallera } from './gallera.js';
 import { pendingPotrero, picketing, restorePotrero, stepPotrero } from './potrero.js';
 import {
     addToBasket, ageBasket, powerOut, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
@@ -291,6 +292,7 @@ export function stepWorld(world, dt) {
     stepIncubator(world, dt);
     stepPlanta(world, dt);
     stepPotrero(world, dt, dt / state.speed);
+    stepGallera(state, dt, world.events);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
     stepDisease(world, dt, dt / state.speed);

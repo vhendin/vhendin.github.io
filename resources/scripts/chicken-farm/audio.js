@@ -296,6 +296,9 @@ export function createAudio() {
         shoo: [() => noise(0, { dur: 0.3, vol: 0.16, filter: 'bandpass', freq: 400, to: 3000, q: 2 }), 0.3],
         bark: [() => { tone(0, { freq: 420, to: 260, dur: 0.09, vol: 0.18, type: 'sawtooth' }); tone(0.14, { freq: 440, to: 250, dur: 0.1, vol: 0.18, type: 'sawtooth' }); }, 0.5],
         zap: [() => noise(0, { dur: 0.35, vol: 0.16, filter: 'bandpass', freq: 5000, q: 8 }), 0.5],
+        // La gallera: a rooster's kikirikí (a rival at the pit), and the crowd roaring at a fight.
+        crow: [() => { tone(0, { freq: 700, to: 900, dur: 0.12, type: 'sawtooth', vol: 0.1 }); tone(0.14, { freq: 950, to: 1100, dur: 0.14, type: 'sawtooth', vol: 0.1 }); tone(0.3, { freq: 1150, to: 700, dur: 0.5, type: 'sawtooth', vol: 0.1, vibrato: 30 }); }, 2],
+        crowd: [() => { noise(0, { dur: 1.4, vol: 0.14, filter: 'bandpass', freq: 900, to: 1500, q: 0.7, attack: 0.25 }); noise(0.5, { dur: 0.9, vol: 0.1, filter: 'bandpass', freq: 1400, to: 700, q: 0.8, attack: 0.1 }); }, 1.5],
         // A hen killed: a thud and a cut-off squawk.
         kill: [() => { noise(0, { dur: 0.12, vol: 0.2, freq: 300 }); tone(0, { freq: 900, to: 300, dur: 0.15, vol: 0.12 }); }, 0.2],
         sad: [() => tune([[0, 0.3], [-4, 0.3], [-9, 0.7]], { type: 'triangle', vol: 0.28, gap: 0.04 }), 2],

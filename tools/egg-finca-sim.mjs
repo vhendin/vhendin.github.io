@@ -129,6 +129,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     const X = await import(`${GAME}disease.js`);
     const PL = await import(`${GAME}planta.js`);
     const PO = await import(`${GAME}potrero.js`);
+    const GA = await import(`${GAME}gallera.js`);
 
     const P = PROFILES[profileId];
     const state = S.createState();
@@ -170,6 +171,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         disease: { omens: 0, stopped: 0, dead: 0, culled: 0, away: 0, cal: 0, vet: 0 },
         ruletaPesos: 0, // pesos won minus pesos the DIAN took
         churned: 0, // hens bought to go straight to la planta (nuggets)
+        galloSpent: 0, // pesos on gallos for la gallera's cages
         potrero: { inspector: 0, sealed: 0, veganos: 0, empanadas: 0, freed: 0, thieves: 0, stolen: 0, stolenPesos: 0, apagones: 0, lost: 0, lostPesos: 0, diesel: 0 }, // la planta's threats: pesos to the inspector, seals; vegan protests, pesos on empanadas, hens freed; meat thieves, pieces and pesos they got away with
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
@@ -270,6 +272,22 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         };
     }
 
+    /** La gallera up to level `n` (El Monte first). */
+    function galleraOption(n = Infinity) {
+        if (GA.galleraBlock(state)) return areaOption();
+        const next = GA.nextGallera(state);
+        if (!next || (state.gallera?.level ?? -1) >= n) return null;
+        return { label: `gallera ${next.name}`, cost: next.cost, run: () => GA.buyGallera(state) };
+    }
+
+    /** A pair of espuelas (la gallera, or its level, first). */
+    function espuelaOption(id) {
+        const def = GA.espuelaDef(id);
+        if (!state.gallera) return galleraOption(0);
+        if (GA.espuelaBlock(state, def)) return galleraOption(def.needs);
+        return GA.hasEspuela(state, id) ? null : { label: `espuelas ${id}`, cost: def.cost, run: () => GA.buyEspuela(state, id) };
+    }
+
     /** La abuela's pillows (the desplumadora first). The player starts plucking the hens alive as soon as she sews. */
     function almohadasOption() {
         if (!S.almohadasOpen(state)) return plantaOption(D.PLANTA.almohadas.from);
@@ -317,6 +335,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             case 'incubator': return incubatorOption();
             case 'planta': return plantaOption(goal.n);
             case 'almohadas': return almohadasOption();
+            case 'gallera': return galleraOption(goal.n);
+            case 'espuelas': return espuelaOption(goal.id);
             case 'ruanas': return state.planta?.almohadas ? { label: 'ruanas', cost: D.PLANTA.ruanas.cost, run: () => S.buyRuanas(state) } : almohadasOption();
             default: return null;
         }
@@ -413,7 +433,25 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             // A thief got away with meat: the Candado.
             if (m.potrero.stolen && !state.planta.candado && !S.candadoBlock(state)) list.push({ label: 'candado', cost: D.PLANTA.candado.cost, run: () => S.buyCandado(state) });
         }
+        // La gallera: a gallo for every empty cage.
+        if (state.gallera && !GA.galloBlock(state)) {
+            const cost = GA.galloCost(state);
+            list.push({ label: 'gallo', cost, run: () => { if (!GA.buyGallo(state)) return false; m.galloSpent += cost; return true; } });
+        }
         return list.filter(Boolean);
+    }
+
+    /**
+     * A rival at la gallera and a gallo rested: the player bets when the
+     * chance is at least even, the biggest bet that's at most a quarter of
+     * the cash (the smallest, if that's at most half of it).
+     */
+    function bet() {
+        if (GA.betBlock(state) || GA.winChance(state) < 0.5) return;
+        const cash = state.pesos - feedReserve();
+        const bets = GA.galleraDef(state).bets;
+        const pick = [...bets].reverse().find((b) => b <= cash / 4) || (bets[0] <= cash / 2 ? bets[0] : 0);
+        if (pick && GA.placeBet(state, pick)) note(`bet ${pick.toLocaleString('es-CO')} at ${Math.round(state.gallera.fight.chance * 100)}%`);
     }
 
     /** Feed for the next few minutes: kept aside before anything else is bought. */
@@ -700,6 +738,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             checkGoals();
             shop();
             churn();
+            bet();
         }
         if (active >= nextSample) {
             nextSample += 600;
@@ -749,6 +788,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         empanadaShare: s.earned ? m.potrero.empanadas / s.earned : 0,
         stolenShare: s.earned ? m.potrero.stolenPesos / s.earned : 0,
         apagonShare: s.earned ? (m.potrero.lostPesos + m.potrero.diesel) / s.earned : 0,
+        gallera: { level: state.gallera?.level ?? -1, peleas: s.peleas, won: s.peleasWon, lost: s.gallosLost, net: s.galleraNet },
+        galleraShare: s.earned ? s.galleraNet / s.earned : 0,
+        galloShare: s.earned ? m.galloSpent / s.earned : 0,
         almohadas: s.almohadas,
         almohadaShare: s.earned ? s.almohadaEarned / s.earned : 0,
         diseaseShare: s.earned ? ((m.disease.dead + m.disease.culled + m.disease.away) * S.henCost(state) + m.disease.cal + m.disease.vet) / s.earned : 0,
@@ -846,6 +888,8 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'  apagones per run'.padEnd(36)} ${po('apagones').toFixed(1)} ${DIM(`(pieces gone off ${po('lost').toFixed(1)}; lost and diesel ${fmtPct(avg('apagonShare'))} of income live)`)}`);
     out.push(`  ${'  vegan protests per run'.padEnd(36)} ${po('veganos').toFixed(1)} ${DIM(`(empanadas ${fmtPct(avg('empanadaShare'))} of income; hens freed ${po('freed').toFixed(1)})`)}`);
     out.push(`  ${'La abuela: pillows sold per run'.padEnd(36)} ${(runs.reduce((sum, r) => sum + r.almohadas, 0) / n).toFixed(1)} ${DIM(`(${fmtPct(avg('almohadaShare'))} of income)`)}`);
+    const ga = (k) => runs.reduce((sum, r) => sum + r.gallera[k], 0) / n;
+    out.push(`  ${'La gallera: fights per run'.padEnd(36)} ${ga('peleas').toFixed(1)} ${DIM(`(won ${ga('won').toFixed(1)}, gallos lost ${ga('lost').toFixed(1)}; net bets ${fmtPct(avg('galleraShare'))} of income, gallos bought ${fmtPct(avg('galloShare'))}; level at the end ${ga('level').toFixed(1)})`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
     out.push('\nAt the end (medians)');

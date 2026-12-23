@@ -26,6 +26,9 @@ export function goalMet(state, g) {
         case 'planta': return (state.planta?.level ?? -1) >= g.n;
         case 'almohadas': return !!state.planta?.almohadas;
         case 'ruanas': return !!state.planta?.ruanas;
+        case 'gallera': return (state.gallera?.level ?? -1) >= g.n;
+        case 'peleas': return state.stats.peleasWon >= g.n;
+        case 'espuelas': return !!state.gallera?.espuelas.includes(g.id);
         default: return false;
     }
 }
@@ -36,6 +39,7 @@ export const currentGoal = (state) => GOALS[state.goal] || null;
 export function goalProgress(state, g) {
     if (g.kind === 'hens') return [state.hens, g.n];
     if (g.kind === 'sold') return [state.stats.sold, g.n];
+    if (g.kind === 'peleas' && g.n > 1) return [state.stats.peleasWon, g.n];
     return null;
 }
 

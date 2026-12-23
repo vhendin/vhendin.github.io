@@ -8,7 +8,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GUARD, INSPECTOR, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, VEGANOS, YARD } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, INSPECTOR, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, VEGANOS, YARD } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -25,6 +25,7 @@ import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
 import { answerInspector, feedVeganos, shooLadron } from './potrero.js';
+import { buyEspuela, buyGallera, buyGallo, fighter, placeBet } from './gallera.js';
 import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost, workerAt } from './world.js';
 
 const root = document.getElementById('app');
@@ -196,6 +197,30 @@ function startGame(audio) {
             sfx('buy');
             ui.say(TEXT.ladron.bought, 'happy', 6000);
         },
+        buyGallera() {
+            if (!buyGallera(state)) return;
+            sfx('fanfare');
+            scene.centerOn(GALLERA.x - 40);
+            ui.say(TEXT.gallera.bought[state.gallera.level], 'surprised', 9000);
+        },
+        buyGallo() {
+            const gallo = buyGallo(state);
+            if (!gallo) return;
+            sfx('crow');
+            ui.say(TEXT.gallera.galloBought(gallo.name, gallo.fuerza), 'happy', 6000);
+        },
+        buyEspuela(id) {
+            if (!buyEspuela(state, id)) return;
+            sfx('fanfare');
+            ui.say(TEXT.gallera.espuelas[id], 'worried', 8000);
+        },
+        /** Bet `pesos` on the gallo who'd fight now: the panel closes and the camera goes to the pit. */
+        bet(pesos) {
+            if (!placeBet(state, pesos)) return;
+            sfx('crowd');
+            ui.closePanel();
+            scene.centerOn(GALLERA.x);
+        },
         buyIncubator() {
             if (!S.buyIncubator(state)) return;
             sfx('fanfare');
@@ -341,7 +366,7 @@ function startGame(audio) {
      * buys (FANFARE), which play a fanfare of their own when they go through.
      */
     function withSounds(actions) {
-        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop', 'buyPlanta']); // these play their own sound (buyCoop: when the coop is placed)
+        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop', 'buyPlanta', 'buyGallera', 'buyGallo', 'buyEspuela', 'bet']); // these play their own sound (buyCoop: when the coop is placed)
         for (const [name, run] of Object.entries(actions)) {
             if (typeof run !== 'function' || name === 'sound') continue;
             actions[name] = (...args) => {
@@ -516,6 +541,7 @@ function startGame(audio) {
         if (worker) return ui.openWorker(worker.id);
         if (scene.towerAt(x, y)) return ui.openTower();
         if (scene.plantaAt(x, y)) return ui.openPlanta();
+        if (scene.galleraAt(x, y)) return ui.openGallera();
         if (scene.incubatorAt(x, y)) return ui.openIncubator();
         if (scene.basketAt(x, y)) return ui.openBasket();
         const coop = scene.coopAt(x, y);
@@ -605,6 +631,7 @@ function startGame(audio) {
             if (event.type.startsWith('vegan')) onVeganos(event);
             if (event.type.startsWith('ladron')) onLadron(event);
             if (event.type.startsWith('apagon')) onApagon(event);
+            if (event.type.startsWith('gallera')) onGallera(event);
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -1084,6 +1111,43 @@ function startGame(audio) {
             scene.float(`+${formatPesos(result.done.reward)}`, scene.centerX(), 60, 'gold');
             persist();
         });
+    }
+
+    /**
+     * La gallera: a rival comes up the hill (the first time David explains,
+     * and the camera goes over), one goes home unfought while a gallo was
+     * ready, and a fight ends: the winnings, or the dead gallo.
+     */
+    function onGallera(event) {
+        const t = TEXT.gallera;
+        const r = GALLERA.rival;
+        if (event.type === 'galleraRival') {
+            sfx('crow');
+            if (scene.onScreen(r.x)) scene.float('¡Pelea!', r.x, r.y - 24, 'small');
+            if (!state.tips.includes('galleraFirst')) {
+                state.tips.push('galleraFirst');
+                scene.centerOn(GALLERA.x);
+                ui.say(t.rivalFirst(event.gallero, event.name, event.fuerza), 'surprised', 10000);
+                ui.highlight('gallera');
+            } else {
+                ui.say(t.rivalCame(event.gallero, event.name, event.fuerza), 'surprised', 5000);
+            }
+        }
+        if (event.type === 'galleraRivalLeft' && fighter(state) >= 0) ui.say(t.rivalLeft(event.gallero), 'worried', 5000);
+        if (event.type === 'galleraFight') {
+            scene.galleraDone(event.won);
+            if (event.won) {
+                sfx('fanfare');
+                scene.float(`+${formatPesos(event.pesos)}`, GALLERA.x, GALLERA.y - 24, 'gold');
+                ui.say(t.won(event.name, event.rival.name, formatPesos(event.pesos), event.wins), 'surprised', 7000);
+                return;
+            }
+            sfx('sad');
+            scene.float('✝', GALLERA.x - 8, GALLERA.y - 14, 'small');
+            const first = event.planta && !state.tips.includes('galleraLoss');
+            if (first) state.tips.push('galleraLoss');
+            ui.say(`${t.lost(event.name, event.rival.name, formatPesos(event.pesos), event.planta)}${first ? ` ${t.firstLoss}` : ''}`, 'sad', 8000);
+        }
     }
 
     /**

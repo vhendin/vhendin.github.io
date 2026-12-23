@@ -359,6 +359,8 @@ docs/CHICKEN-FARM.md
   - [x] Ladrones de carne (from the line): over the fence behind la planta for a quarter of its cold room; tap to chase him off (he drops the sack); the Candado (3 M) stops 3 in 4; shot, the police come
   - [x] El apagón (from the line): la planta and la incubadora stop, the cold rooms warm (meat spoils after 20 s, eggs age 5×); the Planta eléctrica (8 M) runs through it on diesel
 - [ ] La Gallera on El Monte: fighting roosters, espuelas, bets; losers to the planta; gallos as yard guards
+  - [x] El Monte (50 M) and la gallera (`gallera.js`) in three levels (patio 20 M, gradería 60 M, coliseo 150 M): gallos finos in cages with a fuerza, a rival gallero every 1–2 min with a matched gallo, three bets a level (a win pays 1,9×), the fight in the pit, the winner grows and rests, the loser goes to la planta; espuelas de carey (×1,4) and navajas (×1,8, needs the gradería); eight goals. Sim (Attentive, 600 min): El Monte ≈ 370 min, the coliseo ≈ 465, ≈ 110 fights a run, net bets 26% of income against 10% on gallos (first try: gallos at 2–12 M cost more than the bets made)
+  - [ ] Gallos as yard guards
 - [ ] Escalating protection: Dóbermans, the double barrel and the pawn-shop gun, high voltage, Los Muchachos (who end up charging their own vacuna)
 - [ ] The darkness shows: David's portrait wears down per act, the radio turns melancholic, the sky desaturates
 - [ ] A later plot: the narco turn

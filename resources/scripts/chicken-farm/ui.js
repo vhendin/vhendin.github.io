@@ -4,8 +4,9 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GALLERA, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
+import { betBlock, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     almohadasOpen, candadoBlock, generadorBlock, powerOut, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
@@ -236,6 +237,16 @@ export function createUI(root, state, sprites, actions) {
             price: () => nextPlanta(state)?.cost ?? 0,
             buy: actions.buyPlanta,
         },
+        {
+            // La gallera (shown once El Monte is bought), until it's built: then its next levels are in its panel.
+            name: '',
+            desc: '',
+            visible: () => hasArea(state, GALLERA.needsArea) && !state.gallera,
+            dynamic: () => nextGallera(state),
+            meta: () => galleraBlock(state),
+            price: () => nextGallera(state)?.cost ?? 0,
+            buy: actions.buyGallera,
+        },
     ].map((item) => shopRow(tabPanel('granja'), item));
 
     // Sales channels: buy once, then pause/resume with the same button.
@@ -364,13 +375,16 @@ export function createUI(root, state, sprites, actions) {
     };
     const basketChip = chip(() => openBasket());
     const plantaChip = chip(() => openPlanta());
-    coopList.append(coopChips, basketChip, plantaChip);
+    const galleraChip = chip(() => openGallera());
+    coopList.append(coopChips, basketChip, plantaChip, galleraChip);
     items[1].row.after(coopList);
     let coopButtons = '';
     function updateCoopList() {
         setText(basketChip, `${BASKETS[state.basket].name} ›`);
         plantaChip.hidden = !state.planta;
         if (state.planta) setText(plantaChip, `${plantaDef(state).name} ›`);
+        galleraChip.hidden = !state.gallera;
+        if (state.gallera) setText(galleraChip, `${galleraDef(state).name} ›`);
         const key = state.coops.map((c) => c.level).join();
         if (key === coopButtons) return;
         coopButtons = key;
@@ -1041,6 +1055,89 @@ export function createUI(root, state, sprites, actions) {
         });
     }
 
+    /* La gallera: its next level, the fight (the rival, the chance, the bets), the gallos in their cages, the espuelas. */
+    function openGallera() {
+        if (!state.gallera) return;
+        const t = TEXT.gallera;
+        openPanel(({ pic, title, info, rows }) => {
+            const upgradeRow = shopRow(rows, {
+                name: '',
+                desc: '',
+                dynamic: () => nextGallera(state),
+                meta: () => '',
+                price: () => nextGallera(state)?.cost ?? 0,
+                buy: actions.buyGallera,
+            });
+            upgradeRow.row.classList.add('lead');
+            // ¡Pelea!: who's in the pit, the chance, one button per bet.
+            const fightRow = el('div', 'shop-item flock lead');
+            const fightText = el('div', 'shop-text');
+            const fightDesc = el('p', 'desc');
+            const fightMeta = el('p', 'meta');
+            fightText.append(el('h3', '', t.fightName), fightDesc, fightMeta);
+            const betBtns = el('div', 'flock-btns');
+            let bets = [];
+            fightRow.append(fightText, betBtns);
+            rows.append(fightRow);
+            const galloRow = shopRow(rows, {
+                name: t.galloName,
+                desc: t.galloDesc,
+                meta: () => state.gallera.gallos.map((x) => t.gallo(x.name, x.fuerza, x.wins, x.rest > 0 ? clock(x.rest, state.speed) : '')).join(' · ') || t.empty,
+                price: () => galloCost(state),
+                blocked: () => galloBlock(state),
+                buy: actions.buyGallo,
+            });
+            const espuelaRows = GALLERA.espuelas.map((def) => shopRow(rows, {
+                ...def,
+                meta: () => espuelaBlock(state, def),
+                price: () => def.cost,
+                blocked: () => (hasEspuela(state, def.id) ? '✓ Tied on' : espuelaBlock(state, def) ? 'Locked' : ''),
+                buy: () => actions.buyEspuela(def.id),
+            }));
+
+            let shownLevel = -1;
+            return () => {
+                const g = state.gallera;
+                if (!g) return false;
+                const def = galleraDef(state);
+                if (shownLevel !== g.level) {
+                    shownLevel = g.level;
+                    const img = sprites[`gallera${g.level}`].idle;
+                    drawPic(pic, img, img.width > 60 ? 2 : 3);
+                    // The bet buttons, for this level's bets.
+                    bets = def.bets.map((bet) => {
+                        const btn = el('button', 'btn price', `💰 ${formatShort(bet)}`);
+                        btn.type = 'button';
+                        btn.addEventListener('click', () => actions.bet(bet));
+                        return { bet, btn };
+                    });
+                    betBtns.replaceChildren(...bets.map((b) => b.btn));
+                }
+                setText(title, def.name);
+                const net = state.stats.galleraNet;
+                setText(info, t.info(g.gallos.length, def.cages, state.stats.peleasWon, state.stats.peleas, `${net < 0 ? '−' : '+'}${formatShort(Math.abs(net))}`));
+                upgradeRow.update();
+                const block = betBlock(state);
+                if (g.fight) setText(fightDesc, t.fighting(g.gallos[g.fight.gallo].name, g.fight.rival.name, formatPesos(g.fight.bet)));
+                else if (block === 'rival') setText(fightDesc, t.noRival);
+                else if (block === 'gallos') setText(fightDesc, t.noGallos(g.rival));
+                else if (block === 'resting') setText(fightDesc, t.allResting(g.rival, clock(restedIn(state), state.speed)));
+                else {
+                    const mine = g.gallos[fighter(state)];
+                    setText(fightDesc, t.matchup(g.rival, mine));
+                }
+                setText(fightMeta, block ? '' : t.chance(Math.round(winChance(state) * 100), Math.round((1 - GALLERA.cut) * 100), clock(g.rival.stays, state.speed)));
+                fightMeta.hidden = !fightMeta.textContent;
+                for (const { bet, btn } of bets) {
+                    btn.disabled = !!block || state.pesos < bet;
+                    btn.title = block ? '' : t.betTitle(formatPesos(bet), formatPesos(bet + winnings(bet)));
+                }
+                galloRow.update();
+                for (const row of espuelaRows) row.update();
+            };
+        });
+    }
+
     /*
      * A worker with perks: the sobrino (his perks count for the primos too, so
      * a tapped primo opens his panel) or the Recogetrón, with his repair once shot.
@@ -1151,6 +1248,7 @@ export function createUI(root, state, sprites, actions) {
         belt: beltRow.row,
         tienda: channelRows[0].row,
         planta: plantaChip,
+        gallera: galleraChip,
         carniceria: channelRows[CHANNELS.findIndex((c) => c.id === 'carniceria')].row,
         sell: sellBtn,
         speed: speedBtn,
@@ -1597,5 +1695,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, closePanel: () => panel?.close(), openTower, openPlanta, openWorker, openIncubator, openBasket, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, closePanel: () => panel?.close(), openTower, openPlanta, openGallera, openWorker, openIncubator, openBasket, highlight };
 }

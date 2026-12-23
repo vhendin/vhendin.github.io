@@ -12,8 +12,9 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, PLANTA, ROAD_Y, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, PLANTA, ROAD_Y, THREATS, YARD } from './data.js';
 import { corralHens } from './planta.js';
+import { galleraDef } from './gallera.js';
 import { COLD_DOOR, veganSpots } from './potrero.js';
 import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
@@ -675,6 +676,72 @@ export function createScene(host, sprites, world, { onTap }) {
         }
     }
 
+    /**
+     * La gallera on El Monte: its building with the pit, the gallos in their
+     * cages (empty, waiting, or resting with a bandage), the rival gallero
+     * with his gallo under his arm, and a fight: the two gallos in the pit,
+     * jumping at each other in turns, feathers flying, the crowd on its feet;
+     * in its last moment the loser lies in the sand.
+     */
+    let galleraOver = null; // { won, until }: the moment after a fight, the winner over the body (`until`: the farm's clock, ms, set at its first frame)
+    function drawGallera(time, things) {
+        const g = state.gallera;
+        if (!g) return;
+        const fight = g.fight;
+        if (galleraOver && galleraOver.until === null) galleraOver.until = time + 2500;
+        if (galleraOver && (fight || time > galleraOver.until)) galleraOver = null;
+        const img = sprites[`gallera${g.level}`][fight && Math.floor(time / 220) % 2 ? 'b' : 'idle'];
+        things.push([GALLERA.y, img, GALLERA.x, GALLERA.y, false]);
+        things.push([GALLERA.y + 0.02, sprites.galleraFront.idle, GALLERA.x, GALLERA.y + 1, false]);
+        const { x: cx, y: cy, cols, w, h } = GALLERA.cageAt;
+        for (let k = 0; k < galleraDef(state).cages; k++) {
+            const gallo = g.gallos[k];
+            const look = !gallo || (fight && fight.gallo === k) ? 'empty' : gallo.rest > 0 ? 'rest' : 'full';
+            const y = cy - Math.floor(k / cols) * h;
+            things.push([cy + (k < cols ? 0 : -0.01), sprites.jaula[look], cx + (k % cols) * w, y, false]);
+        }
+        const r = GALLERA.rival;
+        if (g.rival) things.push([r.y, sprites.gallero.idle, r.x, r.y, true]);
+        if (!fight && galleraOver) {
+            // The fight's over: the winner stands over the loser a moment, then the pit is raked.
+            const { won } = galleraOver;
+            things.push([GALLERA.y + 0.01, won ? sprites.gallo.idle : sprites.galloDead.idle, GALLERA.x - 8, GALLERA.y - 3, false]);
+            things.push([GALLERA.y + 0.011, won ? sprites.galloRivalDead.idle : sprites.galloRival.idle, GALLERA.x + 8, GALLERA.y - 3, true]);
+            if (!g.rival) things.push([r.y, sprites.gallero[won ? 'stand' : 'cheer'], r.x, r.y, true]);
+        }
+        if (!fight) return;
+        things.push([r.y, sprites.gallero[Math.floor(time / 300) % 2 ? 'cheer' : 'stand'], r.x, r.y, true]);
+        // In the pit: David's gallo on the left facing right, the rival's on the right. They take turns in the air.
+        const feet = GALLERA.y - 3;
+        const over = fight.t < GALLERA.fight * 0.2;
+        const beat = Math.floor(time / 260) % 4;
+        const sway = Math.round(Math.sin(time / 180) * 2);
+        const mine = over && !fight.win ? sprites.galloDead.idle : sprites.gallo[!over && beat === 1 ? 'jump' : 'idle'];
+        const his = over && fight.win ? sprites.galloRivalDead.idle : sprites.galloRival[!over && beat === 3 ? 'jump' : 'idle'];
+        const up = (b) => (!over && beat === b ? 4 : 0);
+        things.push([GALLERA.y + 0.01, mine, GALLERA.x - 8 + (over ? 0 : sway), feet - up(1), false]);
+        things.push([GALLERA.y + 0.011, his, GALLERA.x + 8 - (over ? 0 : sway), feet - up(3), true]);
+        if (!over && beat % 2 && Math.floor(time / 130) % 3 === 0) {
+            things.push([GALLERA.y + 0.012, () => {
+                ctx.fillStyle = Math.floor(time / 90) % 2 ? PALETTE.R : PALETTE.O;
+                ctx.fillRect(GALLERA.x + ((Math.floor(time / 70) * 7) % 13) - 6, feet - 12 - (Math.floor(time / 50) % 6), 1, 1);
+            }]);
+        }
+    }
+
+    /** True if a tap (world px) is on la gallera, its cages or the rival gallero. */
+    function galleraAt(x, y) {
+        const g = state.gallera;
+        if (!g) return false;
+        const img = sprites[`gallera${g.level}`].idle;
+        if (Math.abs(x - GALLERA.x) <= img.width / 2 + 2 && y <= GALLERA.y + 4 && y >= GALLERA.y - img.height) return true;
+        const { x: cx, y: cy, cols, w, h } = GALLERA.cageAt;
+        const rows = Math.ceil(galleraDef(state).cages / cols);
+        if (x >= cx - w / 2 - 2 && x <= cx + (cols - 0.5) * w + 2 && y <= cy + 3 && y >= cy - rows * h - 2) return true;
+        const r = GALLERA.rival;
+        return (!!g.rival || !!g.fight) && Math.abs(x - r.x) <= 9 && y <= r.y + 3 && y >= r.y - 21;
+    }
+
     /** A sprite in the dark (an apagón): a darkened copy, made once. */
     const darkCopies = new WeakMap();
     function darkened(img) {
@@ -821,6 +888,7 @@ export function createScene(host, sprites, world, { onTap }) {
         });
         drawMoto(time, things);
         drawPlanta(time, cam, things);
+        drawGallera(time, things);
         const homes = housing(state);
         const old = oldHens(state);
         const plucked = !!state.planta?.desplume;
@@ -1246,7 +1314,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, galleraAt, galleraDone: (won) => { galleraOver = { won, until: null }; }, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */
@@ -1373,6 +1441,8 @@ function buildGround(sprites, state) {
         if (hasArea(state, area.id)) {
             // Fence along the back of the yard.
             for (let x = x0; x < x0 + AREA_W; x += 16) ctx.drawImage(sprites.fence.idle, x, YARD.top - 18);
+            // El Monte: scrub growing up against the fence and at the far end.
+            if (area.id === 'monte') for (const [bx, by] of [[8, 98], [64, 97], [196, 98], [226, 120], [232, 146]]) drawSprite(ctx, sprites.bush.idle, x0 + bx, by);
             return;
         }
         // Locked: overgrown, dimmed, with a sign in the middle.

@@ -27,6 +27,8 @@
  * Candado stops him), and the power goes out (the Planta eléctrica runs on
  * diesel; without it la planta stops and its cold room spoils, as live).
  * La abuela keeps sewing pillows (and the hens keep being plucked, if they are).
+ * La gallera rests: its gallos heal, no rival comes, and one waiting goes
+ * home once his time is up (galleraAway); a fight in the pit ends live.
  *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
  * helpers slack (OFFLINE.work) and he spends whatever the farm made beyond
@@ -37,6 +39,7 @@
  */
 
 import { AREA_W, CHANNELS, DISEASE, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
+import { galleraAway } from './gallera.js';
 import {
     candadoStops, startApagon, diseaseDue, freeCorral, meatStolen, stealMeat, inspectorDemand, inspectorFails, loseSickHen, payInspector, plantaThreatDue, processPlanta, tickPlanta, stepDown, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
@@ -171,6 +174,7 @@ export function catchUp(state, seconds) {
         stepChannels(state, report);
     }
 
+    galleraAway(state, total);
     state.buyer.phase = 'away';
     state.buyer.timer = Math.min(state.buyer.timer, NEIGHBOUR.every[0]);
     state.buyer.x = -12;

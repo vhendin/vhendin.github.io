@@ -339,6 +339,76 @@ export const APAGON = {
 };
 
 /**
+ * La Gallera on El Monte (gallera.js): a cockfighting pit. Gallos finos live
+ * in cages beside it (`cages` of them per level, bought at the level's
+ * `gallo.cost`, with a fuerza between `gallo.fuerza`); the first comes with
+ * the gallera. A rival gallero turns up with his gallo `first`, then `every`
+ * game seconds after the last one left, and waits `stays` game seconds. The
+ * fight is casada (matched): his gallo's fuerza is yours ± `match`. Pick a
+ * bet from the level's `bets`: your gallo wins with chance
+ * fuerza × espuelas / (that + his fuerza), and a win pays the bet back plus
+ * the bet less the house's `cut`. The winner gets `grow` fuerza (up to
+ * `maxFuerza`) and rests `rest` game seconds; the loser dies, and goes to la
+ * planta (one piece at its price) if it's built. The fight lasts `fight` game
+ * seconds in the pit. Live only: no rivals come while David is away.
+ * Espuelas (spurs, tied on every gallo) multiply the fuerza in the fight:
+ * the crowd bets on the fuerza it sees. `x`/`y` are the gallera's feet (the
+ * pit's front wall), `cages` the bottom-left cage, `rival` where the gallero
+ * stands (world px).
+ */
+export const GALLERA = {
+    name: 'La Gallera',
+    needsArea: 'monte',
+    x: 856,
+    y: 106,
+    cageAt: { x: 748, y: 108, cols: 5, w: 12, h: 11 },
+    rival: { x: 908, y: 112 },
+    first: [20, 40],
+    every: [60, 120],
+    stays: 150,
+    match: 2,
+    cut: 0.1,
+    grow: 1,
+    maxFuerza: 15,
+    rest: 240,
+    fight: 6,
+    levels: [
+        {
+            name: 'Gallera de patio',
+            desc: 'A ring of planks in the scrub, sand inside, and a crate to stand on. Gallos finos fight in the pit while the men bet with wads of cash. The losers go to la planta. Comes with one gallo. 3 cages.',
+            cost: 20_000_000,
+            cages: 3,
+            bets: [1_000_000, 3_000_000, 8_000_000],
+            gallo: { cost: 400_000, fuerza: [3, 6] },
+        },
+        {
+            name: 'Gallera con gradería',
+            desc: 'Wooden bleachers around the pit and a zinc roof on poles. The real galleros come now, with real money. Bets up to $25 millones. 6 cages.',
+            cost: 60_000_000,
+            cages: 6,
+            bets: [3_000_000, 10_000_000, 25_000_000],
+            gallo: { cost: 1_200_000, fuerza: [5, 8] },
+        },
+        {
+            name: 'Coliseo Gallístico El Espolón',
+            desc: 'A round coliseo with a red roof, floodlights and a sound system. On Saturdays the whole pueblo comes, and the alcalde sits in the front row. Bets up to $60 millones. 10 cages.',
+            cost: 150_000_000,
+            cages: 10,
+            bets: [8_000_000, 25_000_000, 60_000_000],
+            gallo: { cost: 3_000_000, fuerza: [7, 11] },
+        },
+    ],
+    espuelas: [
+        { id: 'carey', name: 'Espuelas de carey', desc: 'Spurs of turtle shell, filed sharp and tied over the gallos\' own. The crowd bets on the fuerza it sees; the carey hits harder. ×1,4 fuerza in the pit.', cost: 12_000_000, edge: 1.4 },
+        { id: 'navajas', name: 'Navajas', desc: 'Steel blades, two centimetres, taped to the legs. The fights are short now. ×1,8 fuerza in the pit. The vet won\'t come up the hill any more.', cost: 40_000_000, edge: 1.8, needs: 1 },
+    ],
+    // The gallos' names: David's, then the rivals'.
+    names: ['Pichirilo', 'El Cañonazo', 'Tormenta', 'El Bacán', 'Relámpago', 'Pecho e\' Plata', 'El Tigrillo', 'Carepiña', 'Sancocho', 'El Mocho', 'Bombillo', 'Machete', 'El Ñato', 'Platanito', 'Diomedes'],
+    rivals: ['El Huracán', 'Satanás', 'El Coronel', 'Chicharrón', 'El Diablito', 'La Fiera', 'El Patrón', 'Malacara', 'El Zarco', 'Pólvora'],
+    galleros: ['Don Toño', 'El Mono Restrepo', 'Don Chucho', 'El Paisa', 'Don Abelardo', 'La Mona', 'El Costeño', 'Don Rubiel'],
+};
+
+/**
  * Boosts: now and then, while the farm is played, one turns up in the yard
  * for `lies` real seconds; tap it to use it. The first comes `first` game
  * seconds into the game (from `minHens` hens), then one every `every` game
@@ -772,6 +842,14 @@ export const GOALS = [
     { kind: 'ruanas', text: 'Knit ruanas for the plucked hens', reward: 5_000_000 },
     { kind: 'planta', n: 3, text: 'Make Salchichón de la Casa', reward: 15_000_000 },
     { kind: 'planta', n: 4, text: 'Make nuggets', reward: 30_000_000 },
+    { kind: 'area', id: 'monte', text: 'Buy El Monte', reward: 10_000_000 },
+    { kind: 'gallera', n: 0, text: 'Build la gallera, the cockfighting pit', reward: 10_000_000 },
+    { kind: 'peleas', n: 1, text: 'Win a cockfight', reward: 5_000_000 },
+    { kind: 'espuelas', id: 'carey', text: 'Tie on espuelas de carey', reward: 10_000_000 },
+    { kind: 'gallera', n: 1, text: 'Build the gradería', reward: 20_000_000 },
+    { kind: 'espuelas', id: 'navajas', text: 'Tie on navajas', reward: 30_000_000 },
+    { kind: 'peleas', n: 25, text: 'Win 25 cockfights', reward: 40_000_000 },
+    { kind: 'gallera', n: 2, text: 'Build the Coliseo El Espolón', reward: 60_000_000 },
 ];
 
 /**
@@ -951,7 +1029,13 @@ export const AREAS = [
         cost: 3_000_000,
         slots: [], // no coops: la planta de beneficio stands here (PLANTA)
     },
-    { id: 'monte', name: 'El Monte', soon: true, slots: [] },
+    {
+        id: 'monte',
+        name: 'El Monte',
+        desc: 'Scrub and guayabos up the hill, where the road ends and nobody looks. No coops. Room for a gallera, a cockfighting pit.',
+        cost: 50_000_000,
+        slots: [], // no coops: la gallera stands here (GALLERA)
+    },
 ];
 
 export const TEXT = {
@@ -1392,6 +1476,39 @@ export const TEXT = {
         desplumeFirst: 'Look at them shiver, parce. Naked hens don\'t lay. La abuela says she can knit something. She also says I\'m going to hell.',
         ruanasBought: 'Every naked hen in a tiny ruana, red and mustard stripes. They lay like before. La abuela hasn\'t said a word to me since. She keeps knitting.',
         sealed: (time) => `SELLADO: closed by the inspector, ${time} left`,
+    },
+    // La gallera on El Monte (gallera.js, main.js, ui.js).
+    gallera: {
+        bought: [
+            'A ring of planks in the monte, sand inside: la gallera, a cockfighting pit. And our first gallo fino, Pichirilo. He has never lost. He has never fought. When a gallero comes up the hill, tap la gallera and bet.',
+            'Bleachers and a zinc roof. The real galleros came up the hill the same night, with real money and pistols in their belts. Nobody takes them off. Nobody asks.',
+            'El Coliseo Gallístico El Espolón: floodlights, a sound system, the alcalde in the front row. On Saturdays the whole pueblo comes up. On Sundays they go to mass.',
+        ],
+        open: 'La gallera ›',
+        info: (n, cages, won, fights, net) => `Gallos: ${n}/${cages}${fights ? ` · fights won: ${won} of ${fights} · ${net}` : ''}`,
+        fightName: '¡Pelea!',
+        matchup: (rival, mine) => `${rival.gallero} brought ${rival.name}, fuerza ${rival.fuerza}. Your ${mine.name} goes in: fuerza ${mine.fuerza}${mine.wins ? `, ${mine.wins} ${mine.wins === 1 ? 'win' : 'wins'}` : ''}. The loser dies.`,
+        chance: (pct, pays, time) => `Your chance: ${pct}% · a win pays the bet back plus ${pays}% · he waits ${time}`,
+        betTitle: (bet, total) => `Bet ${bet}: a win pays ${total}`,
+        noRival: 'No gallero in the pit. One comes up the hill now and then, while you\'re here.',
+        noGallos: (rival) => `${rival.gallero} is here with ${rival.name}, and the cages are empty. Buy a gallo.`,
+        allResting: (rival, time) => `${rival.gallero} is here with ${rival.name}, but your gallos are licking their wounds. The first is ready in ${time}.`,
+        fighting: (mine, rival, bet) => `${mine} and ${rival} are in the pit, ${bet} on it. The crowd is on its feet.`,
+        galloName: 'Gallo fino',
+        galloDesc: 'A fighting rooster from the criadero down the road: comb cut off, legs like a dancer, a stare like a tax inspector. The better the gallera, the better the gallos it gets.',
+        gallo: (name, fuerza, wins, rest) => `${name} ${fuerza}${wins ? ` (${wins}W)` : ''}${rest ? ` 🩹${rest}` : ''}`,
+        empty: 'The cages are empty',
+        galloBought: (name, fuerza) => `A new gallo for the cages: ${name}, fuerza ${fuerza}. He tried to kill me on the way up the hill. Good sign.`,
+        espuelas: {
+            carey: 'Espuelas de carey on every gallo, turtle shell filed to a point. The crowd sees a gallo. The rival sees God.',
+            navajas: 'Navajas: two centimetres of steel taped to each leg. The fights are short now. Don Efraín says in the army they had rules for this. Then he bet on Pichirilo.',
+        },
+        rivalFirst: (gallero, rival, fuerza) => `${gallero} came up the hill with ${rival} under his arm, fuerza ${fuerza}: ¡hay pelea! Tap la gallera to bet. The fights are matched, casadas, so the fuerzas are close; the espuelas are where we win.`,
+        rivalCame: (gallero, rival, fuerza) => `¡Hay pelea! ${gallero} is at la gallera with ${rival}, fuerza ${fuerza}.`,
+        rivalLeft: (gallero) => `${gallero} got tired of waiting and took his gallo home. "¿Miedo, David?"`,
+        won: (mine, rival, pesos, wins) => `¡GANÓ ${mine.toUpperCase()}! ${rival} is dead in the sand, and the crowd pays up: +${pesos}.${wins === 5 ? ` Five wins: ${mine} is a campeón now.` : ''}`,
+        lost: (mine, rival, pesos, planta) => `${rival} killed ${mine}. ${pesos} gone, and ${planta ? `${mine} goes down the hill to la planta, in a sack.` : 'sancocho de gallo tonight.'}`,
+        firstLoss: 'He fought well, parce. Que descanse. In la planta he\'s worth something, at least. That\'s more than most of us.',
     },
     // El inspector de sanidad at la planta (potrero.js, main.js).
     inspector: {
