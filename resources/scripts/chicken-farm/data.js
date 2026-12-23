@@ -1181,6 +1181,7 @@ export const TEXT = {
     buyerLeft: (name) => `${name} left with an empty bag. Now the whole vereda will know.`,
     basketFull: 'The basket is full, parce. Sell some eggs, or get something bigger: tap the basket by the house.',
     basketInfo: (eggs, cap, minutes) => `${eggs}/${cap} eggs · they keep ${minutes} min`,
+    panelOpen: 'Open ›', // a shop row's button to its thing's panel
     // The next level in a panel, when there is none.
     biggest: {
         name: 'Nothing bigger',

@@ -347,7 +347,7 @@ export function createUI(root, state, sprites, actions) {
     }));
 
     // Under the coop row, one button per thing on the farm with a panel (same as tapping it there):
-    // every coop, the basket, la incubadora and la planta once they're built. Their upgrades are in the panels.
+    // every coop, the basket and la planta once it's built (la incubadora has its own row, under the old hens). Their upgrades are in the panels.
     const coopList = el('div', 'coop-list');
     const coopChips = el('div', 'coop-chips');
     const chip = (open) => {
@@ -357,15 +357,12 @@ export function createUI(root, state, sprites, actions) {
         return btn;
     };
     const basketChip = chip(() => openBasket());
-    const incubatorChip = chip(() => openIncubator());
     const plantaChip = chip(() => openPlanta());
-    coopList.append(coopChips, basketChip, incubatorChip, plantaChip);
+    coopList.append(coopChips, basketChip, plantaChip);
     items[1].row.after(coopList);
     let coopButtons = '';
     function updateCoopList() {
         setText(basketChip, `${BASKETS[state.basket].name} ›`);
-        incubatorChip.hidden = !state.incubator;
-        if (state.incubator) setText(incubatorChip, `${incubatorDef(state).name} ›`);
         plantaChip.hidden = !state.planta;
         if (state.planta) setText(plantaChip, `${plantaDef(state).name} ›`);
         const key = state.coops.map((c) => c.level).join();
@@ -397,15 +394,21 @@ export function createUI(root, state, sprites, actions) {
     flockRow.append(flockText, flockBtns);
     items[0].row.after(flockRow);
 
-    // La incubadora, under the old hens (shown once there are old hens), until it's bought: then its next levels are in its panel.
+    // La incubadora, under the old hens (shown once there are old hens): buys the first one, then
+    // shows what it's doing and opens its panel, where its next levels are.
     const incubatorRow = shopRow(tabPanel('granja'), {
         name: '',
         desc: '',
-        visible: () => !!(oldHens(state) || state.retired) && !state.incubator,
-        dynamic: () => nextIncubator(state),
-        meta: () => 'Pollitos from basket eggs, for the old hens\' seats',
+        visible: () => !!(oldHens(state) || state.retired || state.incubator),
+        dynamic: () => incubatorDef(state) || nextIncubator(state),
+        meta: () => {
+            if (!state.incubator) return 'Pollitos from basket eggs, for the old hens\' seats';
+            const next = nextIncubator(state);
+            return [incubatorInfo(), next ? `Next: ${next.name}, ${formatPesos(next.cost)}` : ''].filter(Boolean).join(' · ');
+        },
         price: () => nextIncubator(state)?.cost ?? 0,
-        buy: actions.buyIncubator,
+        label: () => (state.incubator ? TEXT.panelOpen : null),
+        buy: () => (state.incubator ? openIncubator() : actions.buyIncubator()),
     });
     /** What la incubadora is doing, for its panel. */
     function incubatorInfo() {
