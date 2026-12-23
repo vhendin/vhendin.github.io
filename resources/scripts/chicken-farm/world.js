@@ -11,6 +11,7 @@
  */
 
 import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, THREATS, YARD } from './data.js';
+import { pendingDisease, restoreDisease, stepDisease } from './disease.js';
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import { stepGuard } from './guard.js';
 import {
@@ -28,8 +29,8 @@ export const roamWidth = (state) => state.areas.length * AREA_W;
 export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
-    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js.
-    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, wrecks: [], visitSeen: {}, state, events: [] };
+    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js. `disease`: see disease.js.
+    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, wrecks: [], visitSeen: {}, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -42,7 +43,8 @@ export function createWorld(state) {
  * What a reload must not lose, as plain data for the save: anyone walking up
  * to the gate or waiting there (they come back from the road), what's still
  * coming (la vacuna's revenge, the police, the sister), and a threat at the
- * fence or in the yard (it comes back to the fence). Paid visitors walking
+ * fence or in the yard (it comes back to the fence), and the gallinazo
+ * or an outbreak (disease.js). Paid visitors walking
  * off, the chiva and the wreck are left out. Returns null if there's nothing.
  */
 export function pendingVisits(world) {
@@ -56,6 +58,8 @@ export function pendingVisits(world) {
     if (waiting(family)) pending.family = { timer: 0, names: [...family.names, ...(familyLater?.names || [])] };
     else if (familyLater) pending.family = { timer: familyLater.timer, names: [...familyLater.names] };
     if (threat && threat.phase !== 'flee') pending.threat = threat.kind;
+    const disease = pendingDisease(world);
+    if (disease) pending.disease = disease;
     return Object.keys(pending).length ? pending : null;
 }
 
@@ -67,6 +71,7 @@ function restoreVisits(world, pending) {
     if (pending.police) world.policeLater = { ...pending.police };
     if (pending.family?.names?.length) world.familyLater = { timer: pending.family.timer, names: [...pending.family.names] };
     if (pending.threat && world.hens.length) spawn(world, pending.threat); // its threatWarn goes out with the first frame's events
+    restoreDisease(world, pending.disease);
 }
 
 /**
@@ -205,9 +210,9 @@ export function stepWorld(world, dt) {
             }
         }
 
-        // Laying clock: runs at the coop's speed, and not at all without a seat.
+        // Laying clock: runs at the coop's speed, and not at all without a seat (or for a sick hen).
         // With no feed, hens scratch for bugs and lay slowly, so the farm can always recover.
-        if (nest && (hen.mode === 'idle' || hen.mode === 'walk')) {
+        if (nest && !hen.sick && (hen.mode === 'idle' || hen.mode === 'walk')) {
             hen.layTimer -= dt * nest.rest * henFactor(state, i, old) * lay * (state.feed > 0 ? 1 : HEN.forageRate);
             if (hen.layTimer <= 0) {
                 if (state.groundEggs.length >= EGG.groundCap) {
@@ -224,7 +229,8 @@ export function stepWorld(world, dt) {
             const dx = hen.tx - hen.x;
             const dy = hen.ty - hen.y;
             const dist = Math.hypot(dx, dy);
-            if (dist <= speed) {
+            const step = hen.sick ? speed * 0.4 : speed; // sick hens drag themselves along
+            if (dist <= step) {
                 hen.x = hen.tx;
                 hen.y = hen.ty;
                 if (hen.mode === 'toFood') {
@@ -239,8 +245,8 @@ export function stepWorld(world, dt) {
                     hen.timer = rand(...HEN.pause);
                 }
             } else {
-                hen.x += (dx / dist) * speed;
-                hen.y += (dy / dist) * speed;
+                hen.x += (dx / dist) * step;
+                hen.y += (dy / dist) * step;
                 if (Math.abs(dx) > 0.5) hen.flip = dx < 0;
             }
         } else if (hen.mode === 'eat') {
@@ -280,6 +286,7 @@ export function stepWorld(world, dt) {
     stepIncubator(world, dt);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
+    stepDisease(world, dt, dt / state.speed);
     stepGuard(world, dt);
     stepPolice(world, dt, dt / state.speed);
     stepFamily(world, dt, dt / state.speed);

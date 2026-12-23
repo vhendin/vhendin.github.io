@@ -302,6 +302,9 @@ export function createAudio() {
         // La vacuna at the gate: two low, slow notes.
         ominous: [() => { tone(0, { freq: note(-24), dur: 0.5, type: 'triangle', vol: 0.3 }); tone(0.45, { freq: note(-23), dur: 0.9, type: 'triangle', vol: 0.3 }); }, 2],
         // Calling the mayor: a phone's double trill, twice.
+        // The gallinazo: vultures can't call, they hiss and grunt. A sick hen: a wet little sneeze.
+        croak: [() => { noise(0, { dur: 0.35, vol: 0.14, filter: 'bandpass', freq: 600, q: 3, attack: 0.03 }); tone(0.05, { freq: 110, to: 80, dur: 0.3, type: 'sawtooth', vol: 0.1, vibrato: 25 }); }, 1.5],
+        sneeze: [() => { tone(0, { freq: 900, to: 1300, dur: 0.08, vol: 0.08 }); noise(0.09, { dur: 0.12, vol: 0.14, filter: 'highpass', freq: 2500, attack: 0.002 }); }, 0.4],
         ring: [() => { for (let i = 0; i < 2; i++) for (let j = 0; j < 6; j++) tone(i * 0.5 + j * 0.05, { freq: j % 2 ? 1300 : 1050, dur: 0.045, vol: 0.09 }); }, 1],
         horn: [() => { tone(0, { freq: 500, dur: 0.18, vol: 0.12 }); tone(0, { freq: 630, dur: 0.18, vol: 0.1 }); tone(0.26, { freq: 500, dur: 0.3, vol: 0.12 }); tone(0.26, { freq: 630, dur: 0.3, vol: 0.1 }); }, 1],
         // The agropecuaria's motorbike: an engine that rises as it comes and falls as it goes.

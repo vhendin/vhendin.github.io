@@ -436,6 +436,40 @@ export const VACUNA = {
 };
 
 /**
+ * Disease: gripe aviar or Newcastle (disease.js). Once the flock reaches
+ * `minHens`, an outbreak comes every `every` game seconds (`first` the first
+ * time). A gallinazo (black vulture) circles over the farm for `omen` real
+ * seconds first. Tap it to have the coops limed (cal) for `calMinutes` of
+ * income (at least `calMin`): then the outbreak doesn't come with chance
+ * `calStops`. Otherwise `zero` hens get sick, plus one for every `zeroPer`
+ * more. A sick hen doesn't lay, wobbles, and dies `sickFor` game seconds later
+ * (a cross, and no body: it's burned). Every `spread` game seconds she gives
+ * it to the nearest healthy hen within `reach` px with chance `catch`. One
+ * outbreak makes at most `share` × the flock sick (at most `max`), and never
+ * kills the last hen. Tap a sick hen to cull her before she spreads it.
+ * Vaccinated hens (the vacunación defence) never get sick. Away from the
+ * farm, an outbreak kills `offline` × the unvaccinated flock, once per absence.
+ */
+export const DISEASE = {
+    minHens: 30,
+    first: [600, 900],
+    every: [1200, 1800],
+    omen: 25,
+    calMinutes: 1,
+    calMin: 5_000,
+    calStops: 0.75,
+    zero: 1,
+    zeroPer: 60,
+    sickFor: [30, 45],
+    spread: 8,
+    reach: 40,
+    catch: 0.4,
+    share: 0.25,
+    max: 30,
+    offline: 0.08,
+};
+
+/**
  * David's goals, one at a time, in order: reach a mark, get `reward` pesos.
  * `kind` says what's measured (goals.js): hens (flock size), sold (eggs ever
  * sold), coop (a coop at level `n`, 0-based), worker / channel / area /
@@ -477,6 +511,9 @@ export const GOALS = [
  * (at least 1); the palanca adds an answer at the gate, calling the mayor:
  * the man leaves with nothing, and the campaign gets `fee` × his demand. The
  * mayor doesn't pick up with chance `miami`: that's a no.
+ * Against disease: the vacunación vaccinates the whole flock when it's bought.
+ * Then the vet comes every `every` game seconds and vaccinates the hens that
+ * came since, at `perHen` pesos each (as many as the cash pays for).
  */
 export const DEFENCES = [
     { id: 'puas', name: 'Cerca de púas', desc: 'Barbed wire along the back fence. Stops 4 of 10 foxes. The rest find the hole.', threat: 'fox', fence: true, stop: 0.4, cost: 150_000 },
@@ -486,6 +523,8 @@ export const DEFENCES = [
     // Against la vacuna (threats.js): the cameras cut what a no costs, the palanca adds an answer at the gate.
     { id: 'camaras', name: 'Cámaras de seguridad', desc: 'A camera on a pole by the gate, red light blinking. The men who come for the hens after a no work fast on camera: half as many go. Nobody is ever identified. They wear hoodies.', threat: 'vacuna', cut: 0.5, cost: 350_000 },
     { id: 'palanca', name: 'Palanca con el alcalde', desc: 'Palanca: pull, connections. A donation to the mayor\'s campaign and his personal number. At the gate, call him: the vacuna man takes the call, goes pale, and leaves. The campaign wants a share of what he asked. The mayor is sometimes in Miami.', threat: 'vacuna', fee: 0.4, miami: 0.15, cost: 900_000 },
+    // Against disease (disease.js): the real vaccine.
+    { id: 'vacunacion', name: 'Vacunación (la de verdad)', desc: 'The real vacuna, for once: a vet in rubber boots vaccinates the whole flock against gripe aviar and Newcastle. She comes back now and then for the new hens and charges for each one. Vaccinated hens never get sick.', threat: 'disease', perHen: 1_000, every: 300, cost: 400_000 },
 ];
 
 /** Internal pixel width of one farm area; the world is AREA_W × AREAS.length wide. */
@@ -770,6 +809,7 @@ export const TEXT = {
         michi: 'This is Michi. Nobody bought Michi. Michi just lives here now. Chuchas hate Michi.',
         camaras: 'Cameras by the gate. The red light blinks all night. I feel safer. The hens don\'t care.',
         palanca: 'A photo with el alcalde, his number in my phone, and a sticker of his face on the gate post. Democracy, parce.',
+        vacunacion: 'The vet came in rubber boots and vaccinated every hen. They screamed like I was killing them. Now they\'re fine. I\'m the one with the bill.',
     },
     henKilled: (n) => (n === 1
         ? 'The zorro got one of the hens. Que descanse. I\'ll put a candle by the fence.'
@@ -800,6 +840,29 @@ export const TEXT = {
         call: (pesos) => `Llamar al alcalde: ${pesos}`,
         called: (pesos) => `I called el alcalde and passed the phone over the gate. The vacuna man listened, went pale, said "sí, señor" four times and left. The campaign thanks me for my ${pesos}. They're cousins, I think.`,
         miami: 'El alcalde didn\'t pick up. His voicemail says he\'s in Miami "on official business". The vacuna man heard the whole thing. "Como quiera, patrón."',
+    },
+    // Disease and the gallinazo (disease.js, main.js).
+    disease: {
+        omenFirst: (pesos) => `A gallinazo is circling over the farm. A black vulture. They smell sickness before anyone else does: gripe aviar, Newcastle. Tap it and I'll lime the coops (cal, white lime powder) for ${pesos}. Maybe it moves on.`,
+        omen: [
+            (pesos) => `The gallinazo is back, circling. Tap it to lime the coops: ${pesos}.`,
+            (pesos) => `A vulture over the coops again. Cal, quick (${pesos}), or something's coming.`,
+            (pesos) => `Gallinazo. Up there, waiting. Tap it, parce: ${pesos} of cal.`,
+        ],
+        limed: 'Cal everywhere. The coops are white, the hens are white, I\'m white. The gallinazo flew off to find a dirtier farm.',
+        limedFailed: 'Cal everywhere, and the gallinazo is still up there. It knows something I don\'t.',
+        broke: (pesos) => `Cal costs ${pesos}, and the cash box doesn't have it.`,
+        first: 'Some hens are sick, parce. Grey, wobbling, not laying: gripe aviar, or Newcastle. It spreads from hen to hen. Tap a sick one to cull her before she passes it on. Yes, really. I\'m sorry.',
+        outbreak: (n) => `${n === 1 ? 'A hen is' : `${n} hens are`} sick. Grey and wobbling. Tap them before it spreads.`,
+        fizzled: 'The gallinazo came down, looked at the vaccinated hens and left. Nothing for it here.',
+        culled: ['Culled. Into the fire.', 'Lo siento, mija.', 'One less to spread it.', 'Sacrificada.'],
+        died: ['✝', 'q.e.p.d.', '🔥'],
+        over: (dead, culled) => (dead + culled
+            ? `It's over. ${dead + culled} ${dead + culled === 1 ? 'hen' : 'hens'} gone${culled ? `, ${culled} of them by my own hand` : ''}. We burned them behind the house. The smoke went on all evening.`
+            : 'It\'s over. Nobody died. I don\'t believe it either.'),
+        vet: (n, pesos) => `The vet came back and vaccinated ${n} new ${n === 1 ? 'hen' : 'hens'}: ${pesos}.`,
+        vetFloat: '💉',
+        tip: 'It\'ll come back, parce, and it\'ll be the same unless they\'re vaccinated. The real vacuna is under Defence: the one for the hens.',
     },
     // La escopeta (main.js).
     escopeta: {
@@ -899,7 +962,7 @@ export const TEXT = {
         robot: 'Don Efraín\'s bullet hit the Recogetrón. "It was looking at me funny, patrón."',
     },
     sancochoSure: (n, pesos) => `Sancocho (chicken soup): ${n === 1 ? 'one old hen' : `${n} old hens`} into the pot for ${pesos}? There's no taking it back.`,
-    whileAway: (r) => [r.killed ? `While you were out the zorro got ${r.killed} ${r.killed === 1 ? 'hen' : 'hens'}.` : '', r.eaten ? `The chucha ate ${r.eaten} eggs.` : ''].filter(Boolean).join(' '),
+    whileAway: (r) => [r.killed ? `While you were out the zorro got ${r.killed} ${r.killed === 1 ? 'hen' : 'hens'}.` : '', r.eaten ? `The chucha ate ${r.eaten} eggs.` : '', r.sick ? `Gripe aviar took ${r.sick === 1 ? 'a hen' : `${r.sick} hens`}.` : ''].filter(Boolean).join(' '),
     feedOrderOpen: 'The agropecuaria will send feed when we run low. The delivery boy wants a tip. Of course he does.',
     feedDelivered: ['🛵 feed!', '🛵 ¡domicilio!', '🛵 delivery!'],
     // The vacation report card (main.js builds the lines from offline.js's report, only the ones that happened).
@@ -918,6 +981,7 @@ export const TEXT = {
         killed: (n) => `The zorro got ${n === 1 ? 'a hen' : `${n} hens`}: candles by the fence`,
         eaten: 'Eggs the chucha ate',
         vacuna: 'La vacuna (the family paid)',
+        sick: (n) => `Gripe aviar: ${n === 1 ? 'a hen' : `${n} hens`} died. The family burned them`,
         stopped: 'Visitors the defences stopped',
         net: 'Pesos since you left',
         ok: '¡Hágale!',

@@ -84,7 +84,7 @@ function stepCorpses(world, dt) {
         const pecking = eaters.filter((h) => h.mode === 'eat').length;
         state.feed += (pecking * THREATS.corpseFeed * dt) / (THREATS.corpse * THREATS.eaters);
         if (!clear) continue;
-        const free = world.hens.filter((h) => !h.food && (h.mode === 'idle' || h.mode === 'walk') && Math.hypot(h.x - c.x, h.y - c.y) < THREATS.eatReach);
+        const free = world.hens.filter((h) => !h.food && !h.sick && (h.mode === 'idle' || h.mode === 'walk') && Math.hypot(h.x - c.x, h.y - c.y) < THREATS.eatReach);
         free.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
         const taken = new Set(eaters.map((h) => h.spot));
         for (const hen of free) {

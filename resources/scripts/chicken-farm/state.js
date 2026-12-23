@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -44,12 +44,15 @@ export function createState() {
         guard: null, // { pay, asleep, mode } once la torre is bought: `pay` = game seconds to his next wage; `asleep` = unpaid, he sleeps until there's money; `mode` = his orders, 'wait' or 'shoot' (data.js GUARD)
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
         vacunaTimer: null, // game seconds until la vacuna comes; null until the cash first reaches VACUNA.minPesos
+        diseaseTimer: null, // game seconds until the next outbreak (and its gallinazo); null until the flock first reaches DISEASE.minHens
+        vaccinated: 0, // hens the vet has vaccinated (vacunación); more than the flock means all of it
+        vetTimer: 0, // game seconds until the vet's next round
         pending: null, // visitors and a threat a reload must bring back: see pendingVisits in world.js
         goal: 0, // index in GOALS of David's current goal
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0 },
     };
 }
 
@@ -710,6 +713,63 @@ export const mayorFee = (state, demand) => Math.max(1_000, Math.round((demand * 
 /** Pay the mayor's campaign (as much as there is), counted with la vacuna. Returns the pesos paid. */
 export const payMayor = (state, demand) => payVacuna(state, mayorFee(state, demand));
 
+/* ---------- disease: the timer, la cal and the vet ---------- */
+
+/**
+ * The outbreak timer: starts when the flock first reaches DISEASE.minHens,
+ * runs on game time, and an outbreak only comes while the flock is that big.
+ * Returns true when one is due (its gallinazo turns up).
+ */
+export function diseaseDue(state, dt) {
+    if (state.diseaseTimer === null) {
+        if (state.hens < DISEASE.minHens) return false;
+        state.diseaseTimer = rand(...DISEASE.first);
+    }
+    state.diseaseTimer -= dt;
+    if (state.diseaseTimer > 0) return false;
+    state.diseaseTimer = rand(...DISEASE.every);
+    return state.hens >= DISEASE.minHens;
+}
+
+/** Liming the coops when the gallinazo circles: DISEASE.calMinutes of income, rounded up to 1.000. */
+export const calCost = (state) => Math.max(DISEASE.calMin, Math.ceil((ruletaIncome(state) * DISEASE.calMinutes) / 1_000) * 1_000);
+
+/** Pay for the cal. Returns false if the cash doesn't cover it. */
+export function payCal(state) {
+    const cost = calCost(state);
+    if (!spend(state, cost)) return false;
+    state.stats.cal += cost;
+    return true;
+}
+
+/** Hens that are vaccinated: the vet's count, but never more than the flock (hens that died or left took theirs with them). */
+export const vaccinatedHens = (state) => (hasDefence(state, 'vacunacion') ? Math.min(state.vaccinated, state.hens) : 0);
+
+/**
+ * The vet's round (`dt` game seconds): every `every` seconds she vaccinates
+ * the hens that came since her last, as many as the cash pays for. Returns
+ * { n, pesos } when she vaccinated any, else null.
+ */
+export function vetRound(state, dt) {
+    const def = defenceDef('vacunacion');
+    if (!hasDefence(state, 'vacunacion') || (state.vetTimer -= dt) > 0) return null;
+    state.vetTimer = def.every;
+    state.vaccinated = vaccinatedHens(state);
+    const n = Math.min(state.hens - state.vaccinated, Math.floor(state.pesos / def.perHen));
+    if (n <= 0) return null;
+    const pesos = n * def.perHen;
+    state.pesos -= pesos;
+    state.stats.vet += pesos;
+    state.vaccinated += n;
+    return { n, pesos };
+}
+
+/** Hen i (in hen order) dies of the disease (`culled`: by David's hand): a cross by the fence at `x`. */
+export function loseSickHen(state, i, x, culled = false) {
+    loseHen(state, i, x);
+    state.stats[culled ? 'culled' : 'sick'] += 1;
+}
+
 /** How many hens the fox kills on one visit, and how many eggs the chucha eats. */
 export const foxKills = (state) => Math.min(FOX.max, 1 + Math.floor(state.hens / FOX.perHens));
 export const chuchaEats = (state) => Math.round(CHUCHA.eggs + state.hens * CHUCHA.perHen);
@@ -749,6 +809,11 @@ export function buyDefence(state, id) {
     const def = defenceDef(id);
     if (defenceBlock(state, def) || !spend(state, def.cost)) return false;
     state.defences.push(id);
+    // The vacunación starts with the whole flock vaccinated, and the vet's round.
+    if (def.perHen) {
+        state.vaccinated = state.hens;
+        state.vetTimer = def.every;
+    }
     return true;
 }
 

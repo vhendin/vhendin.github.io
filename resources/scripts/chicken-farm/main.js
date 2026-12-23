@@ -8,7 +8,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, GUARD, NEIGHBOUR, OFFLINE, RULETA, TEXT, TICK_MS } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, GUARD, NEIGHBOUR, OFFLINE, RULETA, TEXT, TICK_MS, YARD } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -22,6 +22,7 @@ import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
+import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
 
 const root = document.getElementById('app');
@@ -198,6 +199,7 @@ function startGame(audio) {
         buyDefence(id) {
             if (!S.buyDefence(state, id)) return;
             syncPets(world);
+            if (id === 'vacunacion') vaccinateAll(world); // mid-outbreak, the healthy hens are safe from now on
             scene.rebuild(); // the fences show on the cached ground
             ui.say(TEXT.defenceBought[id], 'happy', 6000);
         },
@@ -399,7 +401,7 @@ function startGame(audio) {
         ui.say(TEXT.coopSold, 'sad', 5000);
     }
 
-    /** Tap on the farm (or the shot, while aiming): chase off a threat, use a boost, pick up an egg, poke a hen, or ask about a locked area. */
+    /** Tap on the farm (or the shot, while aiming): chase off a threat, lime the coops under the gallinazo, cull a sick hen, use a boost, pick up an egg, poke a hen, or ask about a locked area. */
     function onTap(x, y, radius) {
         if (frozen()) return;
         if (aiming) {
@@ -415,6 +417,9 @@ function startGame(audio) {
             return;
         }
         if (shooThreat(world, x, y, radius)) return; // its sound comes with the threatStopped event
+        if (vultureAt(world, x, y, radius)) return lime();
+        const sick = sickHenAt(world, x, y, radius);
+        if (sick && cullHen(world, sick)) return; // its sound comes with the henCulled event
         const boost = boostAt(world, x, y, radius);
         if (boost) {
             const id = takeBoost(world);
@@ -557,6 +562,7 @@ function startGame(audio) {
             if (event.type === 'fiadoLost') ui.say(pick(TEXT.fiadoLost)(formatPesos(event.pesos)), 'worried', 6000);
             if (event.type === 'chivaHonk') sfx('horn');
             if (event.type === 'chivaHonk') scene.float(TEXT.chivaHonk, S.channelDef('chiva').stopX, 118, 'small');
+            if (event.type.startsWith('disease') || ['henSick', 'henDiedSick', 'henCulled', 'vetRound'].includes(event.type)) onDisease(event);
             if (event.type.startsWith('threat') || ['henKilled', 'eggEaten', 'vacunaHere', 'vacunaIgnored', 'hensTaken'].includes(event.type)) onThreat(event);
             if (event.type === 'yardFull' && !warned.yardFull) {
                 warned.yardFull = true;
@@ -617,6 +623,71 @@ function startGame(audio) {
             ui.say(advise ? `${text} ${TEXT.tips.defence}` : text, event.killed ? 'sad' : 'worried', advise ? 12000 : 7000);
             if (advise) ui.highlight('defence');
         }
+    }
+
+    /** The gallinazo is tapped: lime the coops, if the cash covers the cal. */
+    function lime() {
+        const t = TEXT.disease;
+        const result = limeCoops(world);
+        if (!result) return;
+        if (result.broke) {
+            sfx('nope');
+            ui.say(t.broke(formatPesos(S.calCost(state))), 'worried', 5000);
+            return;
+        }
+        sfx('shoo');
+        scene.float('☁️ cal', world.disease.x, world.disease.y + 70, '');
+        if (result.stopped) setTimeout(() => sfx('croak'), 300);
+        ui.say(result.stopped ? t.limed : t.limedFailed, result.stopped ? 'happy' : 'worried', 7000);
+    }
+
+    /** Disease: the gallinazo, hens falling sick, dying and culled, the end of it, and the vet's rounds. */
+    let sickSaidAt = -Infinity;
+    function onDisease(event) {
+        const t = TEXT.disease;
+        const { type } = event;
+        if (type === 'diseaseOmen') {
+            sfx('croak');
+            const first = !state.tips.includes('disease');
+            if (first) state.tips.push('disease');
+            const pesos = formatPesos(event.cal);
+            ui.say(first ? t.omenFirst(pesos) : pick(t.omen)(pesos), 'worried', first ? 12000 : 7000);
+        }
+        if (type === 'diseaseStart') {
+            sfx('sneeze');
+            const first = !state.tips.includes('sick');
+            if (first) state.tips.push('sick');
+            ui.say(first ? t.first : t.outbreak(event.count), 'worried', first ? 12000 : 7000);
+            sickSaidAt = performance.now();
+        }
+        if (type === 'diseaseFizzled') ui.say(t.fizzled, 'happy', 6000);
+        if (type === 'henSick') {
+            sfx('sneeze');
+            scene.float('🤧', event.x, event.y - 16, 'small');
+            // A reminder that tapping helps, at most every 20 s while it spreads.
+            if (performance.now() - sickSaidAt > 20_000) {
+                sickSaidAt = performance.now();
+                ui.say(t.outbreak(world.hens.filter((h) => h.sick).length), 'worried', 5000);
+            }
+        }
+        if (type === 'henDiedSick') {
+            sfx('kill');
+            scene.float(pick(t.died), event.x, event.y - 12, 'small');
+        }
+        if (type === 'henCulled') {
+            sfx('kill');
+            scene.float(pick(t.culled), event.x, event.y - 14, 'small');
+        }
+        if (type === 'diseaseOver') {
+            sfx(event.dead + event.culled ? 'sad' : 'fanfare');
+            // After the first deaths without the vaccine, David points at the Defence tab.
+            const advise = event.dead + event.culled > 0 && !S.hasDefence(state, 'vacunacion') && !state.tips.includes('vacunacion');
+            if (advise) state.tips.push('vacunacion');
+            const text = t.over(event.dead, event.culled);
+            ui.say(advise ? `${text} ${t.tip}` : text, 'sad', advise ? 14000 : 8000);
+            if (advise) ui.highlight('defence');
+        }
+        if (type === 'vetRound') scene.float(`${t.vetFloat} −${formatPesos(event.pesos)}`, 40, YARD.top, 'small');
     }
 
     /** La escopeta went off: a bang where it landed, and David on what it hit (the worst first). */
@@ -728,12 +799,13 @@ function startGame(audio) {
 
     /**
      * Something is after the farm: a threat at the fence or in the yard (not
-     * running off), la vacuna, the police or the sister on their way or at the
-     * gate, or a refused vacuna man walking off. The music goes tense.
+     * running off), the gallinazo or an outbreak, la vacuna, the police or the
+     * sister on their way or at the gate, or a refused vacuna man walking off.
+     * The music goes tense.
      */
     function underAttack() {
-        const { threat: t, vacuna: v, police: p, family: f } = world;
-        return (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving') || (f && f.phase !== 'leaving');
+        const { threat: t, vacuna: v, police: p, family: f, disease: d } = world;
+        return (d && d.phase !== 'leaving') || (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving') || (f && f.phase !== 'leaving');
     }
 
     /** Closes the open funeral question, if any. */
@@ -896,7 +968,7 @@ function startGame(audio) {
      * happened; a shorter absence only gets a remark if a threat struck.
      */
     function reportAway(report) {
-        if (report && !report.vacation && (report.killed || report.eaten)) ui.say(TEXT.whileAway(report), report.killed ? 'sad' : 'worried', 8000);
+        if (report && !report.vacation && (report.killed || report.eaten || report.sick)) ui.say(TEXT.whileAway(report), report.killed || report.sick ? 'sad' : 'worried', 8000);
         if (!report?.vacation) return;
         const t = TEXT.away;
         const n = formatNumber;
@@ -910,13 +982,14 @@ function startGame(audio) {
             report.spoiled && { icon: '🤢', label: t.spoiled, value: n(report.spoiled), bad: true },
             report.hungry && { icon: '🌽', label: t.hungry, bad: true },
             report.killed && { icon: '🕯️', label: t.killed(report.killed), bad: true },
+            report.sick && { icon: '🔥', label: t.sick(report.sick), bad: true },
             report.eaten && { icon: '🐀', label: t.eaten, value: n(report.eaten), bad: true },
             report.stopped && { icon: '🛡️', label: t.stopped, value: n(report.stopped) },
         ].filter(Boolean);
         const capped = report.away > report.seconds + 60;
         reporting = true;
         ui.report({
-            mood: report.killed ? 'sad' : report.hungry || report.fines || report.eaten ? 'worried' : 'happy',
+            mood: report.killed || report.sick ? 'sad' : report.hungry || report.fines || report.eaten ? 'worried' : 'happy',
             title: t.title,
             intro: t.trip(formatDuration(report.away), pick(OFFLINE.trips), capped && formatDuration(report.seconds)),
             rows,

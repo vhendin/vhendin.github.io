@@ -7,7 +7,7 @@
 import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
-    addonCost, boostDef, boostOn, defenceBlock, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -298,12 +298,13 @@ export function createUI(root, state, sprites, actions) {
     const threatsOn = () => state.threatTimer !== null;
     const defenceRows = DEFENCES.map((def) => shopRow(tabPanel('defensa'), {
         ...def,
-        // The ones against la vacuna show once he's been to the gate.
-        visible: def.threat === 'vacuna' ? () => state.tips.includes('vacuna') || state.defences.includes(def.id) : undefined,
+        // The ones against la vacuna show once he's been to the gate; the vacunación once the gallinazo has.
+        visible: def.threat === 'vacuna' || def.threat === 'disease' ? () => state.tips.includes(def.threat) || state.defences.includes(def.id) : undefined,
         meta: () => {
             const block = defenceBlock(state, def);
             const now = def.id === 'camaras' ? `After a no, ${Math.round(def.cut * 100)}% of the hens go`
                 : def.id === 'palanca' ? `A call at the gate: ${Math.round(def.fee * 100)}% of his demand · he picks up ${Math.round((1 - def.miami) * 100)}% of the time`
+                    : def.id === 'vacunacion' ? (state.defences.includes(def.id) ? `Vaccinated: ${vaccinatedHens(state)} of ${state.hens} hens · new ones ${formatPesos(def.perHen)} each` : `The whole flock now · new hens ${formatPesos(def.perHen)} each`)
                     : `${def.threat === 'fox' ? 'Foxes' : 'Chuchas'} stopped now: ${Math.round(stopChance(state, def.threat) * 100)}%`;
             return block && block !== 'owned' ? block : now;
         },

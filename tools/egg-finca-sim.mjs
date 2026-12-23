@@ -5,7 +5,8 @@
  * Runs the real game modules (data, state, world, threats, goals, offline)
  * without a browser, in the game's own 50 ms steps, with a scripted player:
  * it taps eggs at a set rate, sells to the neighbour, chases off threats,
- * answers la vacuna, takes la ruleta's free spins (one every 15 minutes of
+ * answers la vacuna, limes the coops under the gallinazo and culls sick hens
+ * (as often as it chases off threats), takes la ruleta's free spins (one every 15 minutes of
  * game clock, time away included; it never buys one) and buys towards David's current goal. Every profile runs
  * over several seeds (in parallel) and the report shows milestone times,
  * income over time, losses, and the targets that were missed.
@@ -125,6 +126,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     const G = await import(`${GAME}goals.js`);
     const O = await import(`${GAME}offline.js`);
     const R = await import(`${GAME}ruleta.js`);
+    const X = await import(`${GAME}disease.js`);
 
     const P = PROFILES[profileId];
     const state = S.createState();
@@ -162,6 +164,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         boostsUsed: 0,
         spins: 0,
         gripe: 0, // hens la ruleta's gripe killed
+        // Disease: outbreaks (gallinazos seen), limed ones it stopped, hens dead and culled (live and away), cal and vet pesos.
+        disease: { omens: 0, stopped: 0, dead: 0, culled: 0, away: 0, cal: 0, vet: 0 },
         ruletaPesos: 0, // pesos won minus pesos the DIAN took
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
@@ -180,6 +184,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     let lastFull = -Infinity; // when the basket was last (nearly) full
     let lastSpoil = -Infinity; // when a yard egg last went bad
     let lastKill = -Infinity; // when the fox last killed a hen
+    let lastSick = -Infinity; // when a hen last died of disease
 
     const buy = (label, ok) => {
         if (!ok) return false;
@@ -266,7 +271,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         const open = D.DEFENCES.filter((d) => !S.defenceBlock(state, d) && (!threat || d.threat === threat));
         if (!open.length) return null;
         const def = open.sort((a, b) => a.cost - b.cost)[0];
-        return { label: `defence ${def.id}`, cost: def.cost, run: () => { if (!S.buyDefence(state, def.id)) return false; T.syncPets(world); return true; } };
+        return { label: `defence ${def.id}`, cost: def.cost, run: () => { if (!S.buyDefence(state, def.id)) return false; T.syncPets(world); if (def.perHen) X.vaccinateAll(world); return true; } };
     }
 
     /** The purchase that moves David's current goal forward (null: nothing to buy, e.g. "sell 50 eggs"). */
@@ -361,6 +366,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         if (state.workers.length || state.belt) list.push(addonOption('rollout'));
         // Hens lost to the fox lately: the next fox defence (cheapest first).
         if (t - lastKill < 300) list.push(defenceOption('fox'));
+        // An outbreak killed hens lately: the vacunación.
+        if (t - lastSick < 900) list.push(defenceOption('disease'));
         return list.filter(Boolean);
     }
 
@@ -454,9 +461,37 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                 }
             } else if (e.type === 'hensTaken') {
                 m.hensTaken += e.spots.length;
+            } else if (e.type === 'diseaseOmen') {
+                m.disease.omens += 1;
+                note('gallinazo');
+                if (Math.random() < P.shoo) {
+                    later(P.react * (1 + Math.random()), () => {
+                        const cal = S.calCost(state);
+                        const r = X.limeCoops(world);
+                        if (!r || r.broke) return;
+                        m.disease.cal += cal;
+                        if (r.stopped) m.disease.stopped += 1;
+                    });
+                }
+            } else if (e.type === 'diseaseStart') {
+                for (let k = 0; k < e.count; k++) if (Math.random() < P.shoo) later(P.react * (1 + Math.random()), () => cull(10));
+            } else if (e.type === 'henSick') {
+                if (Math.random() < P.shoo) later(P.react * (1 + Math.random()), () => cull(10));
+            } else if (e.type === 'henDiedSick' || e.type === 'henCulled') {
+                lastSick = t;
+                m.disease[e.type === 'henCulled' ? 'culled' : 'dead'] += 1;
+            } else if (e.type === 'vetRound') {
+                m.disease.vet += e.pesos;
             }
         }
         world.events.length = 0;
+    }
+
+    /** Tap a sick hen out in the yard; all of them inside a coop: try again in a second (`tries` times). */
+    function cull(tries) {
+        const hen = world.hens.find((h) => h.sick && h.mode !== 'inside');
+        if (hen) X.cullHen(world, hen);
+        else if (tries > 0 && world.hens.some((h) => h.sick)) later(1, () => cull(tries - 1));
     }
 
     function addLoss(pesos) {
@@ -505,6 +540,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         m.away.spent += report.spent;
         m.fines += report.fines;
         m.vacunaPaid += report.vacuna;
+        m.disease.away += report.sick;
+        if (report.sick) lastSick = t + seconds;
         m.loss[state.defences.length ? 'guarded' : 'open'] += report.killed * S.henCost(state) + report.eaten * D.EGG.price;
         if (report.killed) lastKill = t + seconds; // back home to crosses by the fence
         note(`away ${Math.round(seconds / 60)} min: +${report.earned} sold, −${report.spent} trip, ${report.killed} killed, ${report.eaten} eaten`);
@@ -599,6 +636,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         spins: m.spins,
         died: state.stats.died,
         gripe: m.gripe,
+        disease: m.disease,
+        // Disease's cost against all income: hens lost (at their replacement price at the end), the cal and the vet.
+        diseaseShare: s.earned ? ((m.disease.dead + m.disease.culled + m.disease.away) * S.henCost(state) + m.disease.cal + m.disease.vet) / s.earned : 0,
         ruletaShare: s.earned ? m.ruletaPesos / s.earned : 0,
         brokenShare: state.stats.broken / Math.max(1, state.stats.sold + state.stats.broken),
         buys: m.buys,
@@ -683,6 +723,8 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'Boosts per run'.padEnd(36)} ${avg('boostsSeen').toFixed(1)} ${DIM(`(used ${avg('boostsUsed').toFixed(1)})`)}`);
     out.push(`  ${'Hens dead of old age per run'.padEnd(36)} ${avg('died').toFixed(1)}`);
     out.push(`  ${'Ruleta spins per run'.padEnd(36)} ${avg('spins').toFixed(1)} ${DIM(`(net pesos ${fmtPct(avg('ruletaShare'))} of income; gripe killed ${avg('gripe').toFixed(1)} hens a run)`)}`);
+    const dz = (k) => runs.reduce((sum, r) => sum + r.disease[k], 0) / n;
+    out.push(`  ${'Outbreaks per run'.padEnd(36)} ${dz('omens').toFixed(1)} ${DIM(`(cal stopped ${dz('stopped').toFixed(1)}; hens dead ${dz('dead').toFixed(1)}, culled ${dz('culled').toFixed(1)}, away ${dz('away').toFixed(1)}; cost ${fmtPct(avg('diseaseShare'))} of income)`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
     out.push('\nAt the end (medians)');

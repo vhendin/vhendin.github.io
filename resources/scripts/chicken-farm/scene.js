@@ -13,6 +13,7 @@
  */
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THREATS, YARD } from './data.js';
+import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
@@ -682,7 +683,10 @@ export function createScene(host, sprites, world, { onTap }) {
                 frame = 'idle';
                 bob = Math.floor(time / 140 + hen.anim) % 2;
             }
-            things.push([hen.y, (i < old ? sprites.henOld : sprites.hen)[frame], hen.x, hen.y - bob, hen.flip]);
+            // Sick (disease.js): grey, and swaying from side to side.
+            const sway = hen.sick ? Math.round(Math.sin(time / 220 + hen.anim)) : 0;
+            const look = hen.sick ? sprites.henSick : i < old ? sprites.henOld : sprites.hen;
+            things.push([hen.y, look[frame], hen.x + sway, hen.y - bob, hen.flip]);
             // No seat in a coop: a bobbing "?" over her head.
             if (homes[i] < 0) things.push([hen.y + 0.01, sprites.question.idle, hen.x, hen.y - 16 - (Math.floor(time / 400) % 2), false]);
         });
@@ -778,6 +782,7 @@ export function createScene(host, sprites, world, { onTap }) {
         drawBlasts(now);
         drawBooms(now);
         drawPlacing(time);
+        drawGallinazo(time);
         ctx.restore();
         // The jungle in front, over the bottom of the road.
         if (jungle) ctx.drawImage(jungle, Math.round(cam * FRONT_PARALLAX), 0, viewW, jungle.height, 0, SCENE_H + front - jungle.height, viewW, jungle.height);
@@ -960,6 +965,26 @@ export function createScene(host, sprites, world, { onTap }) {
         }
         const frame = Math.floor(time / 110) % 2 ? 'run' : 'idle';
         things.push([t.y, frames[frame], t.x, t.y, t.flip]);
+    }
+
+    /**
+     * The gallinazo (disease.js), above everything: wings flapping now and
+     * then between glides, and its shadow sliding over the yard while it circles.
+     */
+    function drawGallinazo(time) {
+        const d = world.disease;
+        if (!d || d.phase === 'outbreak') return;
+        if (d.phase === 'omen') {
+            ctx.globalAlpha = 0.25;
+            ctx.fillStyle = PALETTE.k;
+            ctx.beginPath();
+            ctx.ellipse(Math.round(d.x), SHADOW_Y, 7, 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = 1;
+        }
+        const flap = d.phase === 'leaving' ? Math.floor(time / 120) % 2 : Math.floor(time / 1600) % 3 === 0 && Math.floor(time / 200) % 2;
+        const img = sprites.gallinazo[flap ? 'down' : 'up'];
+        drawSprite(ctx, img, Math.round(d.x), Math.round(d.y) + img.height / 2, d.flip);
     }
 
     /**
