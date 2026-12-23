@@ -9,8 +9,9 @@
  * being a problem, hens, pollitos, pets and nephews die, the robot breaks, a
  * vehicle on the road (the chiva, Don Chepe's tricycle, the súper's truck, the
  * plant's tanker) blows up (a fireball that hits everything near it, that
- * buyer is gone until bought again, and the police come), and the neighbour
- * runs off and sends the police.
+ * buyer is gone until bought again, and the police come), the neighbour
+ * runs off and sends the police, and a shot inspector de sanidad brings the
+ * police captain.
  */
 
 import { CHANNELS, ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
@@ -66,7 +67,7 @@ export function fire(world, x, y) {
  * `gate: true` (his bullets too) it also hits a vacuna man at the gate.
  */
 export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = {}) {
-    const result = { x: ix, y: iy, kill: null, vacuna: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
+    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
@@ -74,10 +75,11 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
         else if (world.familyLater) world.familyLater.names.push(...result.nephews);
         else world.familyLater = { timer: rand(...ESCOPETA.family.after), names: [...result.nephews] };
     }
-    // The police come once, for the worst of it.
-    if ((result.neighbour || result.vehicles.length) && !world.police) {
+    // The police come once, for the worst of it. A shot official brings the captain, who takes no mordida.
+    if ((result.neighbour || result.vehicles.length || result.inspector) && !world.police) {
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
         if (result.vehicles.length) world.policeLater.chiva = result.vehicles[0].kind; // which vehicle: their line, and the bigger fine
+        if (result.inspector) Object.assign(world.policeLater, { captain: true, why: 'inspector' });
     }
     return result;
 }
@@ -101,6 +103,14 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
         world.vacuna = null;
         world.revenge = null; // nobody left to send anyone back
         result.vacuna = true;
+    }
+    // El inspector de sanidad on the road (not while he waits for an answer, as with la vacuna).
+    const insp = world.inspector;
+    if (insp && (gate || insp.phase !== 'here') && hit(insp.x, ROAD_Y, BOX.person)) {
+        world.corpses.push({ x: insp.x, y: ROAD_Y, flip: insp.flip, time: THREATS.corpse, kind: 'inspector' });
+        world.inspector = null;
+        world.inspectorLater = null; // nobody tells his jefe about the mordida now
+        result.inspector = true;
     }
     // From the end of the list, so the indices of the hens still to check (and their hen order) stay put.
     for (let i = world.hens.length - 1; i >= 0 && state.hens > 1; i--) {
@@ -227,7 +237,7 @@ export function stepPolice(world, dt, real) {
     const later = world.policeLater;
     if (later && !world.police && (later.timer -= dt) <= 0) {
         world.policeLater = null;
-        world.police = { x: -12, phase: 'coming', captain: later.captain, chiva: later.chiva || false, flip: false }; // chiva: the blown-up vehicle's kind (true in older saves: the chiva)
+        world.police = { x: -12, phase: 'coming', captain: later.captain, chiva: later.chiva || false, why: later.why || null, flip: false }; // chiva: the blown-up vehicle's kind (true in older saves: the chiva); why: a shot official ('inspector')
     }
     const p = world.police;
     if (!p) return;
@@ -239,7 +249,7 @@ export function stepPolice(world, dt, real) {
         p.phase = 'here';
         p.demand = policeDemand(state, p.captain, p.chiva ? ESCOPETA.chiva.fine : 1);
         p.wait = p.waitFull = ESCOPETA.police.wait;
-        world.events.push({ type: 'policeHere', captain: p.captain, chiva: p.chiva, ...p.demand });
+        world.events.push({ type: 'policeHere', captain: p.captain, chiva: p.chiva, why: p.why, ...p.demand });
     } else if (p.phase === 'here') {
         if ((p.wait -= real) > 0) return;
         const paid = answerPolice(world, 'fine');

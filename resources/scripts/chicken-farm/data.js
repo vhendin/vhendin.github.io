@@ -220,6 +220,41 @@ export const PLANTA = {
     send: [1, 10, 50], // the panel's buttons: hens per tap
 };
 
+/*
+ * La planta's threats (potrero.js). Each comes on its own timer in game
+ * seconds: `first` once la planta has reached level `from`, then every
+ * `every`. Prices are in minutes of what la planta makes at full speed at its
+ * level (plantaMinute), at least `min`.
+ */
+
+/**
+ * El inspector de sanidad walks up the road to la planta and fails it with
+ * chance `fail[level]` (the stump under a tarp almost always, the salchichón
+ * often: he finds a tail). Passed, he leaves. Failed, David answers at the
+ * road: the fine (`fine` minutes), a mordida (`bribe` × the fine; with chance
+ * `comeback` his jefe comes `back` game seconds later for `boss` × the fine
+ * and takes no mordida), or neither: la planta is sealed for `sealed` game
+ * seconds (it works no hens, and the meat buyers leave with nothing). He
+ * waits `wait` real seconds; silence is a no. He stands at `x` on the road.
+ * Away, the family pays the fine (once per absence).
+ */
+export const INSPECTOR = {
+    from: 0,
+    first: [240, 420],
+    every: [720, 1080],
+    fail: [0.9, 0.7, 0.45, 0.6, 0.4],
+    fine: 1.5,
+    min: 100_000,
+    bribe: 0.5,
+    comeback: 0.3,
+    back: [180, 300],
+    boss: 2,
+    sealed: 300,
+    wait: 20,
+    x: 596,
+    speed: 30,
+};
+
 /**
  * Boosts: now and then, while the farm is played, one turns up in the yard
  * for `lies` real seconds; tap it to use it. The first comes `first` game
@@ -1088,6 +1123,10 @@ export const TEXT = {
                 frigorifico: (pesos) => `The police at the gate, with frost on their boots. "A refrigerated truck blew up in front of this finca. Every dog in the vereda is fat now." The fine: ${pesos}.`,
             },
             ignored: (pesos) => `He got tired of waiting and wrote the fine anyway: ${pesos}, straight from the coffee tin.`,
+            // After a shot official, by who it was: the captain comes himself.
+            why: {
+                inspector: (pesos) => `The police captain at the gate, hat in his hands. "An inspector de sanidad was shot on the road to your planta, don David. A public servant." No mordida for that. The fine: ${pesos}.`,
+            },
         },
     },
     guard: {
@@ -1150,6 +1189,7 @@ export const TEXT = {
         killed: (n) => `The zorro got ${n === 1 ? 'a hen' : `${n} hens`}: candles by the fence`,
         eaten: 'Eggs the chucha ate',
         vacuna: 'La vacuna (the family paid)',
+        inspector: 'The health inspector\'s fine (the family paid)',
         sick: (n) => `Gripe aviar: ${n === 1 ? 'a hen' : `${n} hens`} died. The family burned them`,
         meat: (n) => `Sold ${n} pieces from la planta`,
         almohadas: (n) => `La abuela sold ${n} ${n === '1' ? 'pillow' : 'pillows'}`,
@@ -1262,6 +1302,35 @@ export const TEXT = {
         desplumeOff: 'No more plucking. The feathers grow back. The hens look at me like they remember.',
         desplumeFirst: 'Look at them shiver, parce. Naked hens don\'t lay. La abuela says she can knit something. She also says I\'m going to hell.',
         ruanasBought: 'Every naked hen in a tiny ruana, red and mustard stripes. They lay like before. La abuela hasn\'t said a word to me since. She keeps knitting.',
+        sealed: (time) => `SELLADO: closed by the inspector, ${time} left`,
+    },
+    // El inspector de sanidad at la planta (potrero.js, main.js).
+    inspector: {
+        coming: 'A man in a white coat with a clipboard is walking up to la planta. El inspector de sanidad. Of course he is.',
+        // What he finds, by la planta's level.
+        found: [
+            'Blood on the stump, flies on the blood, and the machete has never met soap.',
+            'Feathers in the drum, feathers in the drain, feathers in his coffee.',
+            'The scalding tank is barely warm, and the knife has rust on it.',
+            'A tail in the salchichón. A zorro\'s tail. He held it up so I could see.',
+            'The smiling chicken on the box is misleading, he says. Also, a feather in a nugget.',
+        ],
+        here: (found, pesos) => `"Buenas, don David. Inspección sanitaria." He looked around and wrote for a long time. "${found}" The fine: ${pesos}. Or he seals la planta.`,
+        boss: (pesos) => `The inspector is back, with his jefe. "We heard about the mordida." The jefe takes no mordida. The fine: ${pesos}. Or the seal.`,
+        passed: [
+            '"Todo en orden, don David." He signed, he left. I don\'t know what he saw. I\'m not asking.',
+            'The inspector looked, sniffed, signed. "Aceptable." That\'s the best review la planta will ever get.',
+        ],
+        fine: (pesos) => `Pagar la multa: ${pesos}`,
+        bribe: (pesos) => `Mordida: ${pesos}`,
+        seal: 'Que la selle: let him seal it',
+        paid: (pesos) => `Paid the fine: ${pesos}. He gave me a receipt and a pamphlet on handwashing.`,
+        bribed: (pesos) => `${pesos} under the clipboard. "I see no feathers, don David." Let's hope his jefe doesn't either.`,
+        sealed: (time) => `He taped la planta shut: SELLADO. ${time} without killing anything. The hens in the corral don't know how lucky they are.`,
+        ignored: (time) => `He got tired of waiting and taped la planta shut: SELLADO, for ${time}. Silence is a no, apparently.`,
+        reopened: 'The seal is off. La planta is back to work. The hens in the corral had a nice few minutes.',
+        sealedSale: (name) => `${name} came for meat, saw the SELLADO tape and drove off. Nobody buys from a sealed planta.`,
+        shot: 'I shot the inspector de sanidad. Clipboard and all. That\'s one inspection la planta passed. The police will want a word.',
     },
     tiendaTook: (n, pesos) => `Don Chepe took ${n} eggs. ${pesos} on fiado: he pays later.`,
     fiadoPaid: (pesos) => `Don Chepe paid his fiado: ${pesos}. ¡Milagro!`,

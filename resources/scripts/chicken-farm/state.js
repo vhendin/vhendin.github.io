@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -53,7 +53,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0 },
     };
 }
 
@@ -88,6 +88,8 @@ export function load() {
         // Saves from before hen ages: the whole flock starts young.
         const flock = (saved.henAges || []).reduce((sum, b) => sum + b.n, 0);
         if (saved.hens !== undefined && flock !== saved.hens) saved.henAges = saved.hens ? [{ n: saved.hens, age: 0 }] : [];
+        // La planta from before its threats (or a later field): the fields it lacks start fresh.
+        if (saved.planta) saved.planta = { ...newPlanta(), ...saved.planta, timers: { ...saved.planta.timers } };
         return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, ruleta: { ...fresh.ruleta, ...saved.ruleta }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
@@ -599,7 +601,7 @@ function addYoung(state, n) {
 /* ---------- la planta de beneficio ---------- */
 
 /*
- * state.planta, once bought: { level, auto, queue, timer, stock, worth, refill }.
+ * state.planta, once bought: { level, auto, queue, timer, stock, worth, refill, …, sealed, timers }.
  * `auto`: old hens go in on their own. `queue`: birds in the corral, in
  * batches [{ n, cap }], `cap` being the most one of them can be worth
  * (PLANTA.share × what a hen cost at her place in the flock; none for a
@@ -610,7 +612,13 @@ function addYoung(state, n) {
  * one a bird, and from live plucking), `almohadas` la abuela sews pillows from
  * them (`sewTimer`: game seconds to her next one), `desplume` the hens are
  * plucked alive, `ruanas` they wear ruanas (and lay as before).
+ * Its threats (potrero.js): `sealed` game seconds left under the
+ * inspector's seal; `timers` game seconds to each threat's next visit, by
+ * kind ('inspector'), missing until la planta reaches its level.
  */
+
+/** A new planta, at its first level. */
+const newPlanta = () => ({ level: 0, auto: false, queue: [], timer: PLANTA.levels[0].every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false, sealed: 0, timers: {} });
 
 export const plantaDef = (state) => (state.planta ? PLANTA.levels[state.planta.level] : null);
 export const nextPlanta = (state) => PLANTA.levels[state.planta ? state.planta.level + 1 : 0] || null;
@@ -626,7 +634,7 @@ export function buyPlanta(state) {
         state.planta.level += 1;
         state.planta.timer = Math.min(state.planta.timer, next.every);
     } else {
-        state.planta = { level: 0, auto: false, queue: [], timer: next.every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false };
+        state.planta = newPlanta();
     }
     return true;
 }
@@ -696,6 +704,10 @@ export function processPlanta(state, dt, max = Infinity) {
     const p = state.planta;
     if (!p) return 0;
     const def = plantaDef(state);
+    if (!plantaWorks(state)) {
+        p.timer = Math.max(p.timer, def.every);
+        return 0;
+    }
     let made = 0;
     p.timer -= dt;
     while (p.timer <= 0 && made < max && p.queue.length && p.stock < def.store) {
@@ -709,6 +721,75 @@ export function processPlanta(state, dt, max = Infinity) {
     }
     if (made >= max || !p.queue.length || p.stock >= def.store) p.timer = Math.max(p.timer, def.every);
     return made;
+}
+
+/* ---------- la planta's threats: the timers, the inspector's seal ---------- */
+
+/** Threats by kind, as potrero.js and offline.js name them. */
+const PLANTA_THREATS = { inspector: INSPECTOR };
+
+/**
+ * Count down to a planta threat's next visit (`dt` game seconds). Its timer
+ * starts when la planta first reaches the threat's level. Returns true when it's due.
+ */
+export function plantaThreatDue(state, kind, dt) {
+    const p = state.planta;
+    const def = PLANTA_THREATS[kind];
+    if (!p || p.level < def.from) return false;
+    p.timers[kind] ??= rand(...def.first);
+    p.timers[kind] -= dt;
+    if (p.timers[kind] > 0) return false;
+    p.timers[kind] = rand(...def.every);
+    return true;
+}
+
+/** What la planta makes in a minute at full speed at its level, in pesos: the yardstick for its threats' prices. */
+export const plantaMinute = (state) => {
+    const def = plantaDef(state);
+    return def ? (60 / def.every) * def.price : 0;
+};
+
+/** `minutes` of la planta at full speed, rounded up to 1.000, at least `min`. */
+const plantaPrice = (state, minutes, min) => Math.max(min, Math.ceil((plantaMinute(state) * minutes) / 1_000) * 1_000);
+
+/** The inspector's fine (`boss`: his jefe's, after a mordida) and his mordida. */
+export function inspectorDemand(state, boss = false) {
+    const fine = plantaPrice(state, INSPECTOR.fine * (boss ? INSPECTOR.boss : 1), INSPECTOR.min);
+    return { fine, bribe: Math.max(1_000, Math.round((fine * INSPECTOR.bribe) / 1_000) * 1_000) };
+}
+
+/** Does la planta fail this inspection? (His jefe always finds something.) */
+export const inspectorFails = (state, boss = false) => boss || Math.random() < INSPECTOR.fail[state.planta.level];
+
+/** Pay the inspector (as much as there is). Returns the pesos paid. */
+export function payInspector(state, pesos) {
+    const paid = Math.min(state.pesos, pesos);
+    state.pesos -= paid;
+    state.stats.inspector += paid;
+    return paid;
+}
+
+/** The inspector seals la planta for INSPECTOR.sealed game seconds. */
+export function sealPlanta(state) {
+    state.planta.sealed = INSPECTOR.sealed;
+    state.stats.sealed += 1;
+}
+
+export const plantaSealed = (state) => (state.planta?.sealed || 0) > 0;
+
+/** La planta can work hens: not under seal. */
+export const plantaWorks = (state) => !plantaSealed(state);
+
+/**
+ * La planta's own clocks for `dt` game seconds: the seal runs out. Returns
+ * { reopened } (true the moment the seal comes off).
+ */
+export function tickPlanta(state, dt) {
+    const p = state.planta;
+    if (!p) return { reopened: false };
+    const sealed = p.sealed > 0;
+    p.sealed = Math.max(0, p.sealed - dt);
+    return { reopened: sealed && p.sealed === 0 };
 }
 
 /* ---------- down: feathers, la abuela's pillows, live plucking ---------- */
@@ -774,6 +855,7 @@ export function stepDown(state, dt) {
 /** A meat buyer takes up to `take` pieces from la planta's storage and pays what they're worth. */
 function sellMeat(state, def) {
     const p = state.planta;
+    if (plantaSealed(state)) return { count: 0, pesos: 0, fine: 0, broken: 0, sealed: true };
     const count = Math.min(p?.stock || 0, def.take);
     if (!count) return { count: 0, pesos: 0, fine: 0, broken: 0 };
     const pesos = Math.round((p.worth * count) / p.stock);

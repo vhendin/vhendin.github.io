@@ -1233,6 +1233,25 @@ const policeTop = [
 const policeMan = [...policeTop, '....GG..GG....', '....GG..GG....', '...kkk..kkk...'];
 const policeWalk = [...policeTop, '.....GG.GG....', '....GG...GG...', '...kk.....kk..'];
 
+/** El inspector de sanidad (14×17): a white hairnet cap, glasses, a white coat with a pen in the pocket, a clipboard, grey trousers. */
+const inspectorTop = [
+    '.....WWWW.....',
+    '....WWWWWW....',
+    '....dppppd....',
+    '....kkpkkp....',
+    '.....pppp.....',
+    '......pp......',
+    '....WWWWWW....',
+    '...WWbWWWWW...',
+    '...WWWWWnnnn..',
+    '...WWWWWnwwn..',
+    '...pWWWWnwwn..',
+    '....WWWWnnnn..',
+    '....WWWWWW....',
+];
+const inspectorMan = [...inspectorTop, '....AA..AA....', '....AA..AA....', '...kkk..kkk...'];
+const inspectorWalk = [...inspectorTop, '.....AA.AA....', '....AA...AA...', '...kk.....kk..'];
+
 /** La escopeta (16×4), for its button: wooden stock, grey double barrel, trigger. */
 const shotgun = [
     'nnn.............',
@@ -1464,6 +1483,7 @@ export const SPRITES = {
     henDead: { outline: true, frames: { idle: henDead, half: henDeadHalf, bones: henDeadBones } },
     vacuna: { outline: true, frames: { idle: vacunaMan, walk: vacunaWalk } },
     police: { outline: true, frames: { idle: policeMan, walk: policeWalk } },
+    inspector: { outline: true, frames: { idle: inspectorMan, walk: inspectorWalk } },
     shotgun: { outline: true, frames: { idle: shotgun } },
     tower: { outline: true, frames: { idle: tower } },
     incubator0: { outline: true, frames: { idle: incubatorBox(true), b: incubatorBox(false) } },
@@ -1474,6 +1494,7 @@ export const SPRITES = {
     foxDead: { outline: true, frames: { idle: upsideDown(fox()) } },
     chuchaDead: { outline: true, frames: { idle: upsideDown(chucha()) } },
     vacunaDead: { outline: true, frames: { idle: lyingDown(vacunaMan) } },
+    inspectorDead: { outline: true, frames: { idle: lyingDown(inspectorMan) } },
     blood: { outline: false, frames: { idle: blood } },
     cross: { outline: true, frames: { a: cross('oO'), b: cross('.y') } },
     alert: { outline: true, frames: { idle: alert } },

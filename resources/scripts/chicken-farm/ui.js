@@ -1005,7 +1005,8 @@ export function createUI(root, state, sprites, actions) {
                 }
                 const def = plantaDef(state);
                 setText(title, def.name);
-                setText(info, TEXT.planta.info(plantaQueue(state), state.planta.stock, def.store, def.product[1]));
+                const sealed = state.planta.sealed > 0 ? ` · ${TEXT.planta.sealed(clock(state.planta.sealed, state.speed))}` : '';
+                setText(info, TEXT.planta.info(plantaQueue(state), state.planta.stock, def.store, def.product[1]) + sealed);
                 upgradeRow.update();
                 autoRow.update();
                 autoRow.row.classList.toggle('owned', state.planta.auto);

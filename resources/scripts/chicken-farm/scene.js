@@ -18,7 +18,7 @@ import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, naked, oldHens, perkDef, trayCap, workerDef } from './state.js';
+import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, naked, oldHens, perkDef, plantaWorks, trayCap, workerDef } from './state.js';
 import { WORLD_W, roadVisit } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -609,13 +609,14 @@ export function createScene(host, sprites, world, { onTap }) {
     /**
      * La planta de beneficio on El Potrero, at work while there are hens in
      * the corral; the corral with the hens waiting in it (the front fence
-     * over them), and the hens on their way there.
+     * over them), and the hens on their way there. Its threats: the
+     * inspector's seal over it, and the inspector on the road.
      */
     function drawPlanta(time, cam, things) {
         const p = state.planta;
         if (!p) return;
         const waiting = corralHens(world);
-        const working = waiting > 0 && p.stock < PLANTA.levels[p.level].store;
+        const working = waiting > 0 && p.stock < PLANTA.levels[p.level].store && plantaWorks(state);
         const img = sprites[`planta${p.level}`][working && Math.floor(time / 260) % 2 ? 'b' : 'idle'];
         things.push([PLANTA.y, img, PLANTA.x, PLANTA.y, false]);
         const [x0, x1] = PLANTA.corral.x;
@@ -635,6 +636,34 @@ export function createScene(host, sprites, world, { onTap }) {
             const bob = Math.floor(time / 110 + hen.anim) % 2;
             things.push([hen.y, (hen.broiler ? sprites.henWhite : hen.old ? sprites.henOld : sprites.hen).idle, hen.x, hen.y - bob, hen.flip]);
         }
+        if (p.sealed > 0) things.push([PLANTA.y + 0.01, () => drawSeal(img)]);
+        // El inspector de sanidad on the road (potrero.js).
+        const v = world.inspector;
+        if (v) things.push([ROAD_Y, sprites.inspector[v.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle'], Math.round(v.x), ROAD_Y, v.flip]);
+    }
+
+    /** The inspector's seal over la planta (its sprite `img`): yellow-and-black tape in a cross, and a white notice in the middle. */
+    function drawSeal(img) {
+        const left = Math.round(PLANTA.x - img.width / 2) + 3;
+        const right = left + img.width - 7;
+        const top = PLANTA.y - img.height + Math.min(14, Math.round(img.height / 3));
+        const bottom = PLANTA.y - 3;
+        for (const [x0, y0, x1, y1] of [[left, top, right, bottom], [left, bottom, right, top]]) {
+            const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+            for (let i = 0; i <= n; i++) {
+                ctx.fillStyle = Math.floor(i / 3) % 2 ? PALETTE.k : PALETTE.y;
+                ctx.fillRect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 1, 2);
+            }
+        }
+        const cx = Math.round(PLANTA.x);
+        const cy = Math.round((top + bottom) / 2);
+        ctx.fillStyle = PALETTE.k;
+        ctx.fillRect(cx - 5, cy - 4, 10, 8);
+        ctx.fillStyle = PALETTE.W;
+        ctx.fillRect(cx - 4, cy - 3, 8, 6);
+        ctx.fillStyle = PALETTE.r;
+        ctx.fillRect(cx - 3, cy - 2, 6, 1);
+        ctx.fillRect(cx - 3, cy, 4, 1);
     }
 
     /** True if a tap (world px) is on la planta, once it's built. */

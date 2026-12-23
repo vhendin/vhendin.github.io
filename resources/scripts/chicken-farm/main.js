@@ -8,7 +8,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GUARD, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, YARD } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GUARD, INSPECTOR, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, YARD } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -24,6 +24,7 @@ import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
+import { answerInspector } from './potrero.js';
 import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost, workerAt } from './world.js';
 
 const root = document.getElementById('app');
@@ -588,6 +589,7 @@ function startGame(audio) {
                 closeFamily?.();
                 ui.say(TEXT.escopeta.family.took(formatPesos(event.pesos)), 'worried', 7000);
             }
+            if (event.type.startsWith('inspector') || event.type === 'plantaReopened') onInspector(event);
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -795,7 +797,7 @@ function startGame(audio) {
      * vacuna man: vehicles going up, sounds and feathers, and David on the
      * worst of it, in the lines of `t`. Returns true if he said anything.
      */
-    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, vehicles = [] }, t) {
+    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, vehicles = [] }, t) {
         vehicles.forEach((v, i) => {
             setTimeout(() => {
                 scene.explode(v.x, v.y);
@@ -803,7 +805,8 @@ function startGame(audio) {
                 scene.float('¡BUUUM!', v.x, v.y - 30, 'bang');
             }, 60 + i * 250); // a chain of them goes off one after another
         });
-        if (neighbour || nephews.length || pets.length) setTimeout(() => sfx('yelp'), 150);
+        if (inspector) closeInspector?.();
+        if (neighbour || nephews.length || pets.length || inspector) setTimeout(() => sfx('yelp'), 150);
         else if (robot) setTimeout(() => sfx('zap'), 120);
         else if (hens || chicks) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
@@ -811,6 +814,7 @@ function startGame(audio) {
             setTimeout(() => sfx('sad'), 700);
             ui.say(t.nephew(nephews), 'sad', 9000);
         } else if (vehicles.length) ui.say(t.vehicle[vehicles[0].kind], 'surprised', 10000);
+        else if (inspector) ui.say(TEXT.inspector.shot, 'surprised', 9000);
         else if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
         else if (pets.length) ui.say(t.pet(pets), 'sad', 9000);
         else if (hens) ui.say(t.hen(hens), 'sad', 8000);
@@ -857,12 +861,12 @@ function startGame(audio) {
     /**
      * Something is after the farm: a threat at the fence or in the yard (not
      * running off), the gallinazo or an outbreak, la vacuna, the police or the
-     * sister on their way or at the gate, or a refused vacuna man walking off.
-     * The music goes tense.
+     * sister on their way or at the gate, a refused vacuna man walking off,
+     * or the inspector on his way to la planta. The music goes tense.
      */
     function underAttack() {
-        const { threat: t, vacuna: v, police: p, family: f, disease: d } = world;
-        return (d && d.phase !== 'leaving') || (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving') || (f && f.phase !== 'leaving');
+        const { threat: t, vacuna: v, police: p, family: f, disease: d, inspector: i } = world;
+        return (d && d.phase !== 'leaving') || (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving') || (f && f.phase !== 'leaving') || (i && i.phase !== 'leaving');
     }
 
     /** Closes the open funeral question, if any. */
@@ -888,7 +892,7 @@ function startGame(audio) {
     let closePolice = null;
 
     /** The police at the gate after a shot neighbour or a blown-up vehicle: pay the fine, or a mordida (a captain takes none). */
-    function askPolice({ captain, chiva, fine, bribe }) {
+    function askPolice({ captain, chiva, why, fine, bribe }) {
         const t = TEXT.escopeta.police;
         const choices = [{ label: t.fine(formatPesos(fine)), primary: true, run: () => {
             const paid = answerPolice(world, 'fine');
@@ -899,8 +903,45 @@ function startGame(audio) {
             if (paid !== null) ui.say(t.bribed(formatPesos(paid)), 'worried', 6000);
         } });
         const vehicle = chiva === true ? 'chiva' : chiva; // the blown-up vehicle's kind
-        closePolice = ui.ask((captain ? t.captain : vehicle ? t.vehicle[vehicle] : t.here)(formatPesos(fine)), choices, 'worried',
+        closePolice = ui.ask((why ? t.why[why] : captain ? t.captain : vehicle ? t.vehicle[vehicle] : t.here)(formatPesos(fine)), choices, 'worried',
             () => (world.police?.phase === 'here' ? world.police.wait / world.police.waitFull : 0));
+    }
+
+    /** Closes the open inspector question, if any. */
+    let closeInspector = null;
+
+    /**
+     * El inspector de sanidad (potrero.js): on his way, passed, or at la
+     * planta with what he found (David answers: the fine, a mordida, the
+     * seal), the seal for silence, and the seal coming off.
+     */
+    function onInspector(event) {
+        const t = TEXT.inspector;
+        const sealed = formatDuration(INSPECTOR.sealed);
+        if (event.type === 'inspectorComing' && !event.boss) ui.say(t.coming, 'worried', 6000);
+        if (event.type === 'inspectorPassed') ui.say(pick(t.passed), 'happy', 6000);
+        if (event.type === 'inspectorIgnored') {
+            closeInspector?.();
+            ui.say(t.ignored(sealed), 'worried', 7000);
+        }
+        if (event.type === 'plantaReopened') ui.say(t.reopened, 'happy', 6000);
+        if (event.type !== 'inspectorHere') return;
+        sfx('ominous');
+        scene.centerOn(PLANTA.x - 20); // la planta and the inspector on the road, behind the question
+        const { boss, level, fine, bribe } = event;
+        const choices = [{ label: t.fine(formatPesos(fine)), primary: true, run: () => {
+            const r = answerInspector(world, 'fine');
+            if (r) ui.say(t.paid(formatPesos(r.paid)), 'worried', 6000);
+        } }];
+        if (!boss) choices.push({ label: t.bribe(formatPesos(bribe)), run: () => {
+            const r = answerInspector(world, 'bribe');
+            if (r) ui.say(t.bribed(formatPesos(r.paid)), 'worried', 6000);
+        } });
+        choices.push({ label: t.seal, run: () => {
+            if (answerInspector(world, 'seal')) ui.say(t.sealed(sealed), 'sad', 7000);
+        } });
+        const text = boss ? t.boss(formatPesos(fine)) : t.here(t.found[level], formatPesos(fine));
+        closeInspector = ui.ask(text, choices, 'worried', () => (world.inspector?.phase === 'here' ? world.inspector.wait / world.inspector.waitFull : 0));
     }
 
     /** Closes the open vacuna question, if any. */
@@ -990,10 +1031,12 @@ function startGame(audio) {
     }
 
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
-    function onChannelSold({ id, count, pesos, fine, broken }) {
+    function onChannelSold({ id, count, pesos, fine, broken, sealed }) {
         const def = S.channelDef(id);
         if (def.meat) {
-            if (count) {
+            if (sealed) {
+                ui.say(TEXT.inspector.sealedSale(def.name), 'worried', 6000);
+            } else if (count) {
                 sfx('coin');
                 warned.plantaFull = false;
                 scene.float(`+${formatPesos(pesos)}`, def.visit.stopX, 132, 'gold');
@@ -1082,6 +1125,7 @@ function startGame(audio) {
             report.spent && { icon: '🧳', label: t.spent, value: `−${formatPesos(report.spent)}` },
             report.fines && { icon: '📋', label: t.fines, value: `−${formatPesos(report.fines)}`, bad: true },
             report.vacuna && { icon: '🕶️', label: t.vacuna, value: `−${formatPesos(report.vacuna)}`, bad: true },
+            report.inspector && { icon: '🥼', label: t.inspector, value: `−${formatPesos(report.inspector)}`, bad: true },
             report.spoiled && { icon: '🤢', label: t.spoiled, value: n(report.spoiled), bad: true },
             report.hungry && { icon: '🌽', label: t.hungry, bad: true },
             report.killed && { icon: '🕯️', label: t.killed(report.killed), bad: true },
@@ -1092,7 +1136,7 @@ function startGame(audio) {
         const capped = report.away > report.seconds + 60;
         reporting = true;
         ui.report({
-            mood: report.killed || report.sick ? 'sad' : report.hungry || report.fines || report.eaten ? 'worried' : 'happy',
+            mood: report.killed || report.sick ? 'sad' : report.hungry || report.fines || report.eaten || report.inspector ? 'worried' : 'happy',
             title: t.title,
             intro: t.trip(formatDuration(report.away), pick(OFFLINE.trips), capped && formatDuration(report.seconds)),
             rows,

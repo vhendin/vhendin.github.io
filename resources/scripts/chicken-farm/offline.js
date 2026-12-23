@@ -21,6 +21,8 @@
  * the vet keeps up her rounds.
  * La planta works through the hens in its corral, and the meat buyers come
  * as usual; nobody sends it hens, and old hens don't come of age while away.
+ * Its threats come on their timers: the family pays a failed inspection's
+ * fine, once per absence (a seal already on runs out).
  * La abuela keeps sewing pillows (and the hens keep being plucked, if they are).
  *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
@@ -33,7 +35,7 @@
 
 import { AREA_W, CHANNELS, DISEASE, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
 import {
-    diseaseDue, loseSickHen, processPlanta, stepDown, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
+    diseaseDue, inspectorDemand, inspectorFails, loseSickHen, payInspector, plantaThreatDue, processPlanta, tickPlanta, stepDown, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -61,16 +63,16 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, almohadas, almohadaEarned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, sick, rebuy, net }
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, almohadas, almohadaEarned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, inspector, sick, rebuy, net }
  * (`away` is the real absence, `seconds` the part that was simulated, `earned`
  * the pesos from egg sales, `meatEarned` from la planta's pieces (`meat`) and
  * `almohadaEarned` from la abuela's pillows (`almohadas`), `net`
- * the change in pesos from all of it: sales, the trip, fines, la vacuna, feed deliveries).
+ * the change in pesos from all of it: sales, the trip, fines, la vacuna, the inspector, feed deliveries).
  */
 export function catchUp(state, seconds) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, sick: 0, rebuy: 0, net: 0 };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, sick: 0, rebuy: 0, net: 0 };
     if (total < 1) return report;
     // Boosts stand still while you're away: set aside, so no sale runs on aguardiente.
     const boosts = state.boosts.on;
@@ -156,6 +158,7 @@ export function catchUp(state, seconds) {
             holdBack(state, () => sellToBuyer(state));
         }
 
+        if (state.planta) awayPlanta(state, report);
         processPlanta(state, 1);
         const pillows = stepDown(state, 1);
         report.almohadas += pillows.count;
@@ -214,6 +217,12 @@ function awayThreat(state, report) {
     report.eaten += want - left;
     state.stats.eaten += want - left;
     return false;
+}
+
+/** One second of la planta's threats while away: the seal runs out, and the family pays a failed inspection (once per absence). */
+function awayPlanta(state, report) {
+    tickPlanta(state, 1);
+    if (plantaThreatDue(state, 'inspector', 1) && !report.inspector && !state.planta.sealed && inspectorFails(state)) report.inspector = payInspector(state, inspectorDemand(state).fine);
 }
 
 /** An outbreak while away: DISEASE.offline of the unvaccinated hens die (never the last one). Returns true if any did. */

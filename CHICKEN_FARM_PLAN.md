@@ -354,6 +354,10 @@ docs/CHICKEN-FARM.md
 - [x] La Planta de Beneficio on El Potrero: old hens → meat, the upgrade chain up to the salchichón and nuggets, rebalanced with the sim (slaughter becomes a profit loop on purpose: from the nuggets on, broilers bought for la planta pay)
 - [x] Down from the planta's feathers: pillows; live plucking, naked hens, la abuela's ruanas. Feathers from the desplumadora up; la abuela sews Almohadas Sueño Divino (5 M, $40.000 a pillow, one every 6 s at most); live plucking is a toggle (a handful a hen every 2 min, naked hens lay ×0,6) until the ruanas (15 M). Sim (Attentive, 450 min): pillows ≈ 16% of income, nuggets ≈ 341 min (≈ 370 before)
 - [ ] Planta threats: the health inspector, vegan activists, meat thieves, the apagón and the cold room
+  - [x] El inspector de sanidad: walks up to la planta every 12–18 min and fails it by level; the fine (1½ min of la planta), a mordida (half; his jefe may come back for double) or the seal (5 min without working or selling meat). Shot, the police captain comes. Away, the family pays the fine
+  - [ ] Activistas veganos: a protest by the corral that keeps the meat buyers away; tap them for tinto and empanadas, or they free the corral. Shot, a viral video loses every meat buyer
+  - [ ] Ladrones de carne: over the fence behind la planta for its cold room; tap to chase off; a Candado stops most
+  - [ ] El apagón: la planta, la incubadora and the cold rooms stop or warm up; a Planta eléctrica keeps them running for diesel
 - [ ] La Gallera on El Monte: fighting roosters, espuelas, bets; losers to the planta; gallos as yard guards
 - [ ] Escalating protection: Dóbermans, the double barrel and the pawn-shop gun, high voltage, Los Muchachos (who end up charging their own vacuna)
 - [ ] The darkness shows: David's portrait wears down per act, the radio turns melancholic, the sky desaturates

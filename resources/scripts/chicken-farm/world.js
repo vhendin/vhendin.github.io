@@ -15,6 +15,7 @@ import { pendingDisease, restoreDisease, stepDisease } from './disease.js';
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import { stepGuard } from './guard.js';
 import { stepPlanta } from './planta.js';
+import { pendingPotrero, restorePotrero, stepPotrero } from './potrero.js';
 import {
     addToBasket, ageBasket, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
@@ -30,8 +31,8 @@ export const roamWidth = (state) => state.areas.length * AREA_W;
 export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
-    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js. `disease`: see disease.js. `toPlanta`: see planta.js.
-    const world = { hens: [], workers: [], chicks: [], toPlanta: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, wrecks: [], visitSeen: {}, state, events: [] };
+    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js. `disease`: see disease.js. `toPlanta`: see planta.js. `inspector`: see potrero.js.
+    const world = { hens: [], workers: [], chicks: [], toPlanta: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, inspector: null, inspectorLater: null, wrecks: [], visitSeen: {}, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -44,8 +45,8 @@ export function createWorld(state) {
  * What a reload must not lose, as plain data for the save: anyone walking up
  * to the gate or waiting there (they come back from the road), what's still
  * coming (la vacuna's revenge, the police, the sister), and a threat at the
- * fence or in the yard (it comes back to the fence), and the gallinazo
- * or an outbreak (disease.js). Paid visitors walking
+ * fence or in the yard (it comes back to the fence), the gallinazo
+ * or an outbreak (disease.js), and la planta's visitors (potrero.js). Paid visitors walking
  * off, the chiva and the wreck are left out. Returns null if there's nothing.
  */
 export function pendingVisits(world) {
@@ -54,13 +55,15 @@ export function pendingVisits(world) {
     const pending = {};
     if (waiting(vacuna)) pending.vacuna = true;
     if (revenge) pending.revenge = revenge.timer;
-    if (waiting(police)) pending.police = { timer: 0, captain: police.captain, chiva: police.chiva };
+    if (waiting(police)) pending.police = { timer: 0, captain: police.captain, chiva: police.chiva, why: police.why };
     else if (policeLater) pending.police = { ...policeLater };
     if (waiting(family)) pending.family = { timer: 0, names: [...family.names, ...(familyLater?.names || [])] };
     else if (familyLater) pending.family = { timer: familyLater.timer, names: [...familyLater.names] };
     if (threat && threat.phase !== 'flee') pending.threat = threat.kind;
     const disease = pendingDisease(world);
     if (disease) pending.disease = disease;
+    const potrero = pendingPotrero(world);
+    if (potrero) pending.potrero = potrero;
     return Object.keys(pending).length ? pending : null;
 }
 
@@ -73,6 +76,7 @@ function restoreVisits(world, pending) {
     if (pending.family?.names?.length) world.familyLater = { timer: pending.family.timer, names: [...pending.family.names] };
     if (pending.threat && world.hens.length) spawn(world, pending.threat); // its threatWarn goes out with the first frame's events
     restoreDisease(world, pending.disease);
+    restorePotrero(world, pending.potrero);
 }
 
 /**
@@ -286,6 +290,7 @@ export function stepWorld(world, dt) {
     stepChannels(world, dt);
     stepIncubator(world, dt);
     stepPlanta(world, dt);
+    stepPotrero(world, dt, dt / state.speed);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
     stepDisease(world, dt, dt / state.speed);

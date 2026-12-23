@@ -128,6 +128,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     const R = await import(`${GAME}ruleta.js`);
     const X = await import(`${GAME}disease.js`);
     const PL = await import(`${GAME}planta.js`);
+    const PO = await import(`${GAME}potrero.js`);
 
     const P = PROFILES[profileId];
     const state = S.createState();
@@ -169,6 +170,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         disease: { omens: 0, stopped: 0, dead: 0, culled: 0, away: 0, cal: 0, vet: 0 },
         ruletaPesos: 0, // pesos won minus pesos the DIAN took
         churned: 0, // hens bought to go straight to la planta (nuggets)
+        potrero: { inspector: 0, sealed: 0 }, // la planta's threats: pesos to the inspector, seals
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
         live: { seconds: 0, earned: 0 },
@@ -535,6 +537,14 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             } else if (e.type === 'henDiedSick' || e.type === 'henCulled') {
                 lastSick = t;
                 m.disease[e.type === 'henCulled' ? 'culled' : 'dead'] += 1;
+            } else if (e.type === 'inspectorHere') {
+                // A mordida, the cheapest answer; his jefe takes none, so the fine.
+                later(P.react, () => {
+                    const r = PO.answerInspector(world, e.boss ? 'fine' : 'bribe');
+                    if (r) m.potrero.inspector += r.paid;
+                });
+            } else if (e.type === 'inspectorIgnored') {
+                m.potrero.sealed += 1;
             } else if (e.type === 'vetRound') {
                 m.disease.vet += e.pesos;
             }
@@ -595,6 +605,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         m.away.spent += report.spent;
         m.fines += report.fines;
         m.vacunaPaid += report.vacuna;
+        m.potrero.inspector += report.inspector;
         m.disease.away += report.sick;
         if (report.sick) lastSick = t + seconds;
         m.loss[state.defences.length ? 'guarded' : 'open'] += report.killed * S.henCost(state) + report.eaten * D.EGG.price;
@@ -696,6 +707,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         // Disease's cost against all income: hens lost (at their replacement price at the end), the cal and the vet.
         planta: { sent: s.beneficiados, meat: s.meat, churned: m.churned, level: state.planta?.level ?? -1 },
         meatShare: s.earned ? s.meatEarned / s.earned : 0,
+        potrero: m.potrero,
+        inspectorShare: s.earned ? m.potrero.inspector / s.earned : 0,
         almohadas: s.almohadas,
         almohadaShare: s.earned ? s.almohadaEarned / s.earned : 0,
         diseaseShare: s.earned ? ((m.disease.dead + m.disease.culled + m.disease.away) * S.henCost(state) + m.disease.cal + m.disease.vet) / s.earned : 0,
@@ -787,6 +800,8 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'Outbreaks per run'.padEnd(36)} ${dz('omens').toFixed(1)} ${DIM(`(cal stopped ${dz('stopped').toFixed(1)}; hens dead ${dz('dead').toFixed(1)}, culled ${dz('culled').toFixed(1)}, away ${dz('away').toFixed(1)}; cost ${fmtPct(avg('diseaseShare'))} of income)`)}`);
     const pl = (k) => runs.reduce((sum, r) => sum + r.planta[k], 0) / n;
     out.push(`  ${'La planta: hens sent per run'.padEnd(36)} ${pl('sent').toFixed(1)} ${DIM(`(broilers bought ${pl('churned').toFixed(1)}; pieces sold ${pl('meat').toFixed(1)}; meat ${fmtPct(avg('meatShare'))} of income; level at the end ${pl('level').toFixed(1)})`)}`);
+    const po = (k) => runs.reduce((sum, r) => sum + r.potrero[k], 0) / n;
+    out.push(`  ${'La planta\'s threats: inspector / income'.padEnd(36)} ${fmtPct(avg('inspectorShare'))} ${DIM(`(seals ${po('sealed').toFixed(1)} a run)`)}`);
     out.push(`  ${'La abuela: pillows sold per run'.padEnd(36)} ${(runs.reduce((sum, r) => sum + r.almohadas, 0) / n).toFixed(1)} ${DIM(`(${fmtPct(avg('almohadaShare'))} of income)`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
