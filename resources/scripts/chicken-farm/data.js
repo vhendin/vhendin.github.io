@@ -14,7 +14,10 @@ export const AUTOSAVE_MS = 10_000;
  * `reportAfter` seconds is David's vacation: without him the helpers pick up
  * only `work` × the eggs they would, and he spends what the farm made beyond
  * its costs on the trip (all but `keep` of it), so a vacation about breaks
- * even: idle keeps the farm afloat, it doesn't make it rich. A farm whose
+ * even. `rebuy` × the price of the hens lost while away (the zorro, the
+ * gripe) stays in the cash first, as long as the surplus covers it, so some
+ * of the damage can be made good. Idle keeps the
+ * farm afloat, it doesn't make it rich. A farm whose
  * costs (feed, fines, la vacuna) beat its sales still loses pesos. He tells
  * you about it when he's back. Shorter absences run as live.
  */
@@ -23,6 +26,7 @@ export const OFFLINE = {
     reportAfter: 600,
     work: 0.7,
     keep: 0, // share of a vacation's surplus left in the cash
+    rebuy: 0.5, // share of the lost hens' price kept before the trip
     trips: [
         'Melgar, the whole family in one car',
         'Cartagena, and all I got was a sunburn',

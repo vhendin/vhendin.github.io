@@ -23,12 +23,14 @@
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
  * helpers slack (OFFLINE.work) and he spends whatever the farm made beyond
  * its costs on the trip (all but OFFLINE.keep), so a vacation about breaks
- * even: automation keeps the farm afloat, and only being there makes it grow.
+ * even. Part of the price of the hens lost while away (OFFLINE.rebuy) stays
+ * in the cash first, as far as the surplus goes. Automation keeps the farm
+ * afloat, and only being there makes it grow.
  */
 
 import { AREA_W, CHANNELS, DISEASE, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
 import {
-    diseaseDue, loseSickHen, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
+    diseaseDue, loseSickHen, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -56,14 +58,14 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, sick, net }
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, sick, rebuy, net }
  * (`away` is the real absence, `seconds` the part that was simulated, `net`
  * the change in pesos from all of it: sales, the trip, fines, la vacuna, feed deliveries).
  */
 export function catchUp(state, seconds) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, sick: 0, net: 0 };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, sick: 0, rebuy: 0, net: 0 };
     if (total < 1) return report;
     // Boosts stand still while you're away: set aside, so no sale runs on aguardiente.
     const boosts = state.boosts.on;
@@ -158,8 +160,11 @@ export function catchUp(state, seconds) {
     report.sold = state.stats.sold - soldBefore;
     report.earned = state.stats.earned - earnedBefore;
     if (vacation) {
-        // The surplus after feed, fines and la vacuna (nothing if the farm lost pesos), rounded down to 100.
-        report.spent = Math.max(0, Math.floor(((state.pesos - pesosBefore) * (1 - OFFLINE.keep)) / 100) * 100);
+        // The surplus after feed, fines and la vacuna (nothing if the farm lost pesos): first part of the price
+        // of the hens lost while away stays in the cash, then the rest goes on the trip, rounded down to 100.
+        const surplus = Math.max(0, state.pesos - pesosBefore);
+        report.rebuy = Math.min(surplus, Math.round(rebuyCost(state, report.killed + report.sick) * OFFLINE.rebuy));
+        report.spent = Math.max(0, Math.floor(((surplus - report.rebuy) * (1 - OFFLINE.keep)) / 100) * 100);
         state.pesos -= report.spent;
     }
     report.net = state.pesos - pesosBefore;

@@ -119,6 +119,13 @@ function henPrice(count) {
     return Math.ceil((base * (1 + (count - START.hens) / step) ** power) / 100) * 100;
 }
 export const henCost = (state) => henPrice(state.hens);
+
+/** What buying back `n` lost hens costs: the flock's next `n` hens, one at a time. */
+export function rebuyCost(state, n) {
+    let total = 0;
+    for (let k = 0; k < n; k++) total += henPrice(state.hens + k);
+    return total;
+}
 export const coopCost = (state) => scaledCost(SHOP.coop, state.coops.length - 1);
 
 export const areaDef = (id) => AREAS.find((a) => a.id === id);
