@@ -304,7 +304,7 @@ function startGame(audio) {
                 const free = S.freeSpins(state);
                 if (free) return { text: TEXT.ruleta.free(free), ok: true };
                 const cost = S.spinCost(state);
-                return { text: TEXT.ruleta.pay(formatPesos(cost)), ok: state.pesos >= cost };
+                return { text: TEXT.ruleta.pay(formatPesos(cost), Math.ceil(S.nextSpinIn(state) / 60)), ok: state.pesos >= cost };
             },
             spin: () => (S.paySpin(state) ? rollSlice() : null),
             landed(i) {

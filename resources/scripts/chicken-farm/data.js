@@ -132,9 +132,9 @@ export const BOOSTS = {
 
 /**
  * La ruleta: a prize wheel, open from the first threat on (when the flock
- * first reaches THREATS.minHens). One free spin a day (local calendar day);
- * more cost `costMinutes` of income, doubling (`costGrowth`) with each one
- * bought the same day. Income here is the flock's laying at the neighbour's
+ * first reaches THREATS.minHens). A free spin every `every` real seconds
+ * (time away counts), up to `bank` saved; more cost `costMinutes` of income,
+ * doubling (`costGrowth`) with each one bought until the next free one. Income here is the flock's laying at the neighbour's
  * price, at least `minIncome` pesos a minute. A slice's `weight` is its share
  * of the wheel (they add up to 100): mostly good, now and then bad.
  * - premio, plata: `minutes` of income in pesos.
@@ -147,6 +147,8 @@ export const BOOSTS = {
  * - gripe: `share` of the flock dies; a flock under `minHens` is spared.
  */
 export const RULETA = {
+    every: 15 * 60,
+    bank: 3,
     costMinutes: 3,
     costGrowth: 2,
     minIncome: 2_000,
@@ -693,7 +695,7 @@ export const TEXT = {
         basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket: eggs keep longer in it.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
         incubator: 'Old hens and no money to replace them? Hatch our own, parce. An "Incubadora casera", a homemade incubator, turns basket eggs into pollitos (chicks), and each one takes an old hen\'s seat when it grows up. In the shop, under the old hens.',
-        ruleta: 'My tío won a ruleta, a prize wheel, at the fair in Girardota and gave it to me. One free spin a day, parce: the 🎡 button on the farm. It mostly pays. Mostly.',
+        ruleta: 'My tío won a ruleta, a prize wheel, at the fair in Girardota and gave it to me. A free spin every 15 minutes, parce: the 🎡 button on the farm. It mostly pays. Mostly.',
         defence: 'We can\'t watch the fence all day, parce. Look under Defence in the shop: barbed wire, a dog, a cat. They stop most of them before they get in.',
     },
     // Threats (threats.js): the first warning of each kind explains what to do.
@@ -741,9 +743,9 @@ export const TEXT = {
     // La ruleta (main.js): the card, then David on what the wheel landed on.
     ruleta: {
         title: 'La ruleta',
-        intro: 'One free spin a day. More cost pesos. The wheel doesn\'t care about your feelings.',
+        intro: 'A free spin every 15 minutes, up to 3 saved. More cost pesos. The wheel doesn\'t care about your feelings.',
         free: (n) => `Free spin${n > 1 ? ` (${n})` : ''}`,
-        pay: (pesos) => `Spin: ${pesos}`,
+        pay: (pesos, minutes) => `Spin: ${pesos}${minutes ? ` · free in ${minutes} min` : ''}`,
         close: 'Done',
         spinning: '¡Gira, gira, gira…!',
         premio: (pesos) => `¡PREMIO GORDO! ${pesos}. My abuela screamed so loud the hens stopped laying.`,

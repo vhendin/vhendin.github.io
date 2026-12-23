@@ -22,7 +22,7 @@ export function createState() {
         henAges: [{ n: START.hens, age: 0 }], // the same hens in batches [{ n, age }], oldest first (hen order): `age` in game seconds
         retired: 0, // hens retired to the pasture, ever
         boosts: { next: BOOSTS.first, on: {} }, // `next`: game seconds until a boost turns up (counting from BOOSTS.minHens hens); `on`: game seconds left of each running boost, by id
-        ruleta: { day: '', bought: 0, extra: 0 }, // `day`: the local day the last daily free spin was used; `bought`: spins bought that day; `extra`: free spins the wheel gave
+        ruleta: { charged: 1, at: null, bought: 0, extra: 0 }, // `charged`: free spins saved up (RULETA.bank at most); `at`: when (ms) the next one started charging; `bought`: spins bought since the last one charged; `extra`: free spins the wheel gave
         incubator: null, // { level, eggs, timer, chicks: [{ n, timer }] } once la incubadora is bought: eggs hatching (`timer` game seconds left), chicks growing
         coops: [{ level: 0, addons: [], slot: 0 }], // left to right; `slot` = its index in coopSlots(), `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
@@ -568,32 +568,59 @@ export function renewHens(state, k) {
 /** The wheel opens with the threats: once the flock has reached THREATS.minHens. */
 export const ruletaOpen = (state) => state.threatTimer !== null;
 
-/** The local calendar day, "2026-12-18": the daily free spin resets when it changes. */
-export function today(date = new Date()) {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+/**
+ * Charge the free spins up to `now` (ms, wall clock: away time counts too):
+ * one every RULETA.every seconds, RULETA.bank at most, and only once the
+ * wheel is open. A new one resets the price of bought spins. A save from
+ * before (a daily spin, `day`) gets today's spin if it wasn't used.
+ */
+export function chargeSpins(state, now = Date.now()) {
+    const r = state.ruleta;
+    if (r.day !== undefined) {
+        const d = new Date(now);
+        const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        r.charged = r.day === today ? 0 : 1;
+        delete r.day;
+    }
+    if (r.at === null || r.at === undefined || !ruletaOpen(state) || r.charged >= RULETA.bank) {
+        r.at = now;
+        return;
+    }
+    const n = Math.floor((now - r.at) / (RULETA.every * 1000));
+    if (n <= 0) return;
+    r.charged = Math.min(RULETA.bank, r.charged + n);
+    r.at = r.charged >= RULETA.bank ? now : r.at + n * RULETA.every * 1000;
+    r.bought = 0;
 }
 
-/** Free spins waiting: today's, if not used yet, plus any the wheel gave. */
-export const freeSpins = (state, day = today()) => (state.ruleta.day !== day ? 1 : 0) + state.ruleta.extra;
+/** Free spins waiting: those charged, plus any the wheel gave. */
+export function freeSpins(state, now = Date.now()) {
+    chargeSpins(state, now);
+    return state.ruleta.charged + state.ruleta.extra;
+}
+
+/** Seconds until the next free spin charges (0 while the bank is full). */
+export function nextSpinIn(state, now = Date.now()) {
+    chargeSpins(state, now);
+    const r = state.ruleta;
+    return r.charged >= RULETA.bank ? 0 : Math.max(0, RULETA.every - (now - r.at) / 1000);
+}
 
 /** Pesos a minute, as la ruleta counts them: the flock's laying at the neighbour's price (at least RULETA.minIncome). */
 export const ruletaIncome = (state) => Math.max(RULETA.minIncome, eggsPerSecond(state) * 60 * EGG.price);
 
-/** A bought spin: RULETA.costMinutes of income, doubling with each spin bought the same day. */
-export function spinCost(state, day = today()) {
-    const bought = state.ruleta.day === day ? state.ruleta.bought : 0;
-    return Math.ceil((ruletaIncome(state) * RULETA.costMinutes) / 1_000) * 1_000 * RULETA.costGrowth ** bought;
-}
+/** A bought spin: RULETA.costMinutes of income, doubling with each spin bought since the last free one charged. */
+export const spinCost = (state) => Math.ceil((ruletaIncome(state) * RULETA.costMinutes) / 1_000) * 1_000 * RULETA.costGrowth ** state.ruleta.bought;
 
-/** Pay for a spin: the daily free one, then a free one the wheel gave, then pesos. False if it can't be paid. */
-export function paySpin(state, day = today()) {
+/** Pay for a spin: a charged free one, then a free one the wheel gave, then pesos. False if it can't be paid. */
+export function paySpin(state, now = Date.now()) {
+    chargeSpins(state, now);
     const r = state.ruleta;
-    if (r.day !== day) {
-        r.day = day;
-        r.bought = 0;
+    if (r.charged > 0) {
+        r.charged -= 1; // a full bank was charging nothing: chargeSpins held `at` at now
     } else if (r.extra > 0) {
         r.extra -= 1;
-    } else if (spend(state, spinCost(state, day))) {
+    } else if (spend(state, spinCost(state))) {
         r.bought += 1;
     } else {
         return false;

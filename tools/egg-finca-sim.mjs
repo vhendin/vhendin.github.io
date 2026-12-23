@@ -5,8 +5,8 @@
  * Runs the real game modules (data, state, world, threats, goals, offline)
  * without a browser, in the game's own 50 ms steps, with a scripted player:
  * it taps eggs at a set rate, sells to the neighbour, chases off threats,
- * answers la vacuna, takes la ruleta's free spins (one per day of game
- * clock, time away included; it never buys one) and buys towards David's current goal. Every profile runs
+ * answers la vacuna, takes la ruleta's free spins (one every 15 minutes of
+ * game clock, time away included; it never buys one) and buys towards David's current goal. Every profile runs
  * over several seeds (in parallel) and the report shows milestone times,
  * income over time, losses, and the targets that were missed.
  *
@@ -474,11 +474,11 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         }
     }
 
-    /** La ruleta: every free spin there is, right away (a day is 24 h of the game clock). */
+    /** La ruleta: every free spin there is, right away (the wall clock is the game clock, time away included). */
     function spinFree() {
-        const day = `day ${Math.floor(t / 86_400)}`;
-        while (S.ruletaOpen(state) && S.freeSpins(state, day) > 0) {
-            S.paySpin(state, day);
+        const now = t * 1000;
+        while (S.ruletaOpen(state) && S.freeSpins(state, now) > 0) {
+            S.paySpin(state, now);
             const r = R.applySlice(world, R.rollSlice(), 120);
             m.spins += 1;
             if (r.id === 'gripe') m.gripe += r.hens || 0;
