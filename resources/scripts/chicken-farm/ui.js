@@ -1097,7 +1097,7 @@ export function createUI(root, state, sprites, actions) {
             const galloRow = shopRow(rows, {
                 name: t.galloName,
                 desc: t.galloDesc,
-                meta: () => state.gallera.gallos.map((x) => t.gallo(x.name, x.fuerza, x.wins, x.rest > 0 ? clock(x.rest, state.speed) : '', x.guard)).join(' · ') || t.empty,
+                meta: () => state.gallera.gallos.map((x) => t.gallo(x.name, x.fuerza, x.wins, x.rest > 0 ? clock(x.rest, state.speed) : '', x.guard, state.gallera.rival?.poisoned === x.name)).join(' · ') || t.empty,
                 price: () => galloCost(state),
                 blocked: () => galloBlock(state),
                 buy: actions.buyGallo,

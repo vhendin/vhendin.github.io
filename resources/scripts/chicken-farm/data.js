@@ -1576,7 +1576,7 @@ export const TEXT = {
         fighting: (mine, rival, bet) => `${mine} and ${rival} are in the pit, ${bet} on it. The crowd is on its feet.`,
         galloName: 'Gallo fino',
         galloDesc: 'A fighting rooster from the criadero down the road: comb cut off, legs like a dancer, a stare like a tax inspector. The better the gallera, the better the gallos it gets.',
-        gallo: (name, fuerza, wins, rest, guard) => `${name} ${fuerza}${wins ? ` (${wins}W)` : ''}${guard ? ' 🛡️' : rest ? ` 🩹${rest}` : ''}`,
+        gallo: (name, fuerza, wins, rest, guard, poisoned) => `${name} ${fuerza}${wins ? ` (${wins}W)` : ''}${guard ? ' 🛡️' : rest ? ` 🩹${rest}` : ''}${poisoned ? ' 🧪' : ''}`,
         empty: 'The cages are empty',
         galloBought: (name, fuerza) => `A new gallo for the cages: ${name}, fuerza ${fuerza}. He tried to kill me on the way up the hill. Good sign.`,
         espuelas: {
