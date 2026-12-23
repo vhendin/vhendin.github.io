@@ -4,10 +4,11 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -227,14 +228,30 @@ export function createUI(root, state, sprites, actions) {
             price: () => nextArea(state)?.cost ?? 0,
             buy: actions.buyArea,
         },
+        {
+            // La planta de beneficio (shown once El Potrero is bought): its next level; at the top one, the button opens its panel.
+            name: '',
+            desc: '',
+            visible: () => hasArea(state, PLANTA.needsArea),
+            dynamic: () => nextPlanta(state) || plantaDef(state),
+            meta: () => {
+                if (!state.planta) return plantaBlock(state);
+                return `${plantaDef(state).name}: ${TEXT.planta.info(plantaQueue(state), state.planta.stock, plantaDef(state).store, plantaDef(state).product[1])}`;
+            },
+            price: () => nextPlanta(state)?.cost ?? 0,
+            label: () => (state.planta && !nextPlanta(state) ? TEXT.planta.open : null),
+            buy: () => (nextPlanta(state) ? actions.buyPlanta() : actions.openPlanta()),
+        },
     ].map((item) => shopRow(tabPanel('granja'), item));
 
     // Sales channels: buy once, then pause/resume with the same button.
     const channelRows = CHANNELS.map((def) => shopRow(tabPanel('ventas'), {
         ...def,
+        // The meat buyers show once El Potrero is bought.
+        visible: def.meat ? () => hasArea(state, PLANTA.needsArea) || !!state.channels[def.id] : undefined,
         meta: () => {
             const channel = state.channels[def.id];
-            const deal = `${formatPesos(def.price)} per egg`;
+            const deal = def.meat ? `Up to ${formatNumber(def.take)} pieces, at what they're worth` : `${formatPesos(def.price)} per egg`;
             if (!channel) return [deal, channelBlock(state, def)].filter(Boolean).join(' · ');
             const owed = channel.owed?.length ? ` · ${formatPesos(fiadoOwed(state))} on fiado` : '';
             if (!channel.on) return `Paused${owed}`;
@@ -347,6 +364,14 @@ export function createUI(root, state, sprites, actions) {
     // One button per coop, opening its upgrade panel (same as tapping it on the farm).
     const coopList = el('div', 'coop-list');
     items[1].row.after(coopList);
+    // Under la planta's row, once it's built: a button opening its panel (the row itself buys the next level).
+    const plantaRow = items[6];
+    const plantaChips = el('div', 'coop-list');
+    const plantaChip = el('button', 'coop-chip', TEXT.planta.open);
+    plantaChip.type = 'button';
+    plantaChip.addEventListener('click', () => openPlanta());
+    plantaChips.append(plantaChip);
+    plantaRow.row.after(plantaChips);
     let coopButtons = '';
     function updateCoopList() {
         const key = state.coops.map((c) => c.level).join();
@@ -555,8 +580,10 @@ export function createUI(root, state, sprites, actions) {
         updateTabs();
         updateGoal();
         updateCoopList();
+        plantaChips.style.display = !state.planta || !nextPlanta(state) || plantaRow.row.hidden ? 'none' : ''; // .coop-list's display beats [hidden]
         coopPanel?.update();
         towerPanel?.update();
+        plantaPanel?.update();
     }
 
     /**
@@ -641,7 +668,7 @@ export function createUI(root, state, sprites, actions) {
             }
             pickups.append(row.li); // re-appending keeps the list in countdown order
             const short = def.penalty ? Math.max(0, def.take - state.eggs) : 0;
-            setText(row.what, short
+            setText(row.what, def.meat ? `up to ${formatNumber(def.take)} 🍗` : short
                 ? `${formatNumber(def.take)} eggs · fine ${formatPesos(short * def.penalty)}`
                 : def.penalty ? `${formatNumber(def.take)} eggs` : `up to ${formatNumber(def.take)} eggs`);
             // The chiva's timer stops at zero while the bus is on the road.
@@ -890,6 +917,107 @@ export function createUI(root, state, sprites, actions) {
         close.focus();
     }
 
+    /* ---------- la planta's panel: its next level, the old hens on their own, hens sent by hand ---------- */
+
+    let plantaPanel = null;
+
+    function openPlanta() {
+        if (!state.planta) return;
+        plantaPanel?.close();
+        towerPanel?.close();
+        coopPanel?.close();
+        const backdrop = el('div', 'dialog-backdrop');
+        const card = el('div', 'dialog card coop-panel');
+        const close = el('button', 'close', '✕');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Close');
+        const pic = el('canvas', 'coop-pic');
+        const title = el('h2');
+        const info = el('p', 'meta');
+        card.append(close, pic, title, info);
+        let shownLevel = -1;
+        const drawPic = () => {
+            const img = sprites[`planta${state.planta.level}`].idle;
+            pic.width = img.width;
+            pic.height = img.height;
+            pic.style.width = `${img.width * (img.width > 50 ? 2 : 3)}px`;
+            const ctx = pic.getContext('2d');
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(img, 0, 0);
+            shownLevel = state.planta.level;
+        };
+        const upgradeRow = shopRow(card, {
+            name: '',
+            desc: '',
+            dynamic: () => nextPlanta(state),
+            meta: () => '',
+            price: () => nextPlanta(state)?.cost ?? 0,
+            buy: actions.buyPlanta,
+        });
+        const autoRow = shopRow(card, {
+            name: PLANTA.autoName,
+            desc: PLANTA.autoDesc,
+            meta: () => '',
+            label: () => (state.planta.auto ? `✓ ${TEXT.planta.on}` : TEXT.planta.off),
+            buy: actions.togglePlantaAuto,
+        });
+        // Beneficiar: one button per batch size.
+        const sendRow = el('div', 'shop-item flock');
+        const sendText = el('div', 'shop-text');
+        const sendMeta = el('p', 'meta');
+        sendText.append(el('h3', '', PLANTA.sendName), el('p', 'desc', PLANTA.sendDesc), sendMeta);
+        const sendBtns = el('div', 'flock-btns');
+        const buttons = PLANTA.send.map((n) => {
+            const btn = el('button', 'btn price', `🐔 ${n}`);
+            btn.type = 'button';
+            btn.addEventListener('click', () => actions.beneficiar(n));
+            sendBtns.append(btn);
+            return { n, btn };
+        });
+        sendRow.append(sendText, sendBtns);
+        card.append(sendRow);
+        // Broilers, from the nuggets on.
+        const engordeRow = shopRow(card, {
+            ...PLANTA.engorde,
+            visible: () => engordeOpen(state),
+            meta: () => TEXT.planta.engordeMeta(formatPesos(plantaDef(state).price), formatPesos(PLANTA.engorde.cost)),
+            price: engordeCost,
+            buy: actions.buyEngorde,
+        });
+
+        backdrop.append(card);
+        document.body.append(backdrop);
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) panel.close(); });
+        close.addEventListener('click', () => panel.close());
+        const onKey = (e) => { if (e.key !== 'Escape') return; e.stopPropagation(); panel.close(); };
+        document.addEventListener('keydown', onKey);
+
+        const panel = {
+            update() {
+                if (!state.planta) return panel.close();
+                if (shownLevel !== state.planta.level) drawPic();
+                const def = plantaDef(state);
+                setText(title, def.name);
+                setText(info, TEXT.planta.info(plantaQueue(state), state.planta.stock, def.store, def.product[1]));
+                upgradeRow.update();
+                autoRow.update();
+                autoRow.row.classList.toggle('owned', state.planta.auto);
+                const spare = sendableHens(state);
+                setText(sendMeta, spare ? TEXT.planta.each(formatPesos(pieceWorth(state))) : TEXT.planta.none);
+                engordeRow.update();
+                for (const { btn } of buttons) btn.disabled = spare < 1; // a big batch sends what there is
+            },
+            close() {
+                document.removeEventListener('keydown', onKey);
+                backdrop.remove();
+                plantaPanel = null;
+            },
+        };
+        plantaPanel = panel;
+        panel.update();
+        close.focus();
+    }
+
     /* ---------- highlights: a tip points at the thing it talks about ---------- */
 
     const [henRow, coopRow, feedRow, feedOrderRow, basketRow, areaRow] = items;
@@ -908,6 +1036,8 @@ export function createUI(root, state, sprites, actions) {
         primo: workerRows.primo.row,
         belt: helperRows[helperRows.length - 1].row,
         tienda: channelRows[0].row,
+        planta: plantaRow.row,
+        carniceria: channelRows[CHANNELS.findIndex((c) => c.id === 'carniceria')].row,
         sell: sellBtn,
         speed: speedBtn,
         ruleta: ruletaBtn,
@@ -1353,5 +1483,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, closeCoop: () => coopPanel?.close(), openTower, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, closeCoop: () => coopPanel?.close(), openTower, openPlanta, highlight };
 }

@@ -12,7 +12,8 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, ROAD_Y, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, PLANTA, ROAD_Y, THREATS, YARD } from './data.js';
+import { corralHens } from './planta.js';
 import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
@@ -605,6 +606,47 @@ export function createScene(host, sprites, world, { onTap }) {
         things.push([ROAD_Y + 0.6, sprites.moto[riding && Math.floor(time / 90) % 2 ? 'bob' : 'idle'], Math.round(x), ROAD_Y + 1, back]);
     }
 
+    /**
+     * La planta de beneficio on El Potrero, at work while there are hens in
+     * the corral; the corral with the hens waiting in it (the front fence
+     * over them), and the hens on their way there.
+     */
+    function drawPlanta(time, cam, things) {
+        const p = state.planta;
+        if (!p) return;
+        const waiting = corralHens(world);
+        const working = waiting > 0 && p.stock < PLANTA.levels[p.level].store;
+        const img = sprites[`planta${p.level}`][working && Math.floor(time / 260) % 2 ? 'b' : 'idle'];
+        things.push([PLANTA.y, img, PLANTA.x, PLANTA.y, false]);
+        const [x0, x1] = PLANTA.corral.x;
+        const [y0, y1] = PLANTA.corral.y;
+        const cx = (x0 + x1) / 2;
+        things.push([y0 - 1, sprites.corralBack.idle, cx, y1 + 4, false]);
+        things.push([y1 + 4, sprites.corralFront.idle, cx, y1 + 4, false]);
+        // Up to 18 hens shown, spread out on a fixed pattern so they don't jump about.
+        for (let k = 0; k < Math.min(18, waiting); k++) {
+            const x = x0 + 4 + ((k * 23) % (x1 - x0 - 8));
+            const y = y0 + 8 + ((k * 7) % (y1 - y0 - 6));
+            const frame = frameAt(ANIM.hen, time, k * 517);
+            things.push([y, sprites.hen[frame], x, y, k % 3 === 0]);
+        }
+        for (const hen of world.toPlanta) {
+            if (hen.x < cam - 16 || hen.x > cam + viewW + 16) continue;
+            const bob = Math.floor(time / 110 + hen.anim) % 2;
+            things.push([hen.y, (hen.broiler ? sprites.henWhite : hen.old ? sprites.henOld : sprites.hen).idle, hen.x, hen.y - bob, hen.flip]);
+        }
+    }
+
+    /** True if a tap (world px) is on la planta, once it's built. */
+    function plantaAt(x, y) {
+        if (!state.planta) return false;
+        const img = sprites[`planta${state.planta.level}`].idle;
+        return Math.abs(x - PLANTA.x) <= img.width / 2 + 2 && y <= PLANTA.y + 4 && y >= PLANTA.y - img.height;
+    }
+
+    /** True if world x is on screen. */
+    const onScreen = (x) => x > camX - 20 && x < camX + viewW + 20;
+
     /* ---------- drawing ---------- */
 
     function draw(time, dt) {
@@ -672,6 +714,7 @@ export function createScene(host, sprites, world, { onTap }) {
             things.push([FEED_SPOT.y + k * 0.01, sprites.sack.idle, FEED_SPOT.x + dx, FEED_SPOT.y + dy, false]);
         });
         drawMoto(time, things);
+        drawPlanta(time, cam, things);
         const homes = housing(state);
         const old = oldHens(state);
         world.hens.forEach((hen, i) => {
@@ -727,14 +770,15 @@ export function createScene(host, sprites, world, { onTap }) {
             const frame = world.chiva.phase !== 'loading' && Math.floor(time / 120) % 2 ? 'bob' : 'idle';
             things.push([ROAD_Y + 1, sprites.chiva[frame], Math.round(world.chiva.x), SCENE_H, false]);
         }
-        // The other buyers' pickups: Don Chepe's tricycle, the súper's truck, the plant's tanker.
+        // The other buyers' pickups: Don Chepe's tricycle, the súper's truck, the plant's tanker, the meat buyers.
         for (const def of CHANNELS) {
             const visit = def.visit && roadVisit(world, def);
             if (!visit) continue;
             const frames = sprites[def.id];
             const leaving = visit.phase === 'leaving';
             const moving = visit.phase !== 'here' && Math.floor(time / (def.id === 'tienda' ? 200 : 120)) % 2;
-            if (def.id === 'tienda') {
+            if (!frames.left) {
+                // No lettering to keep the right way round (the tricycle, the motocarro): mirrored for the drive back.
                 things.push([ROAD_Y, moving ? frames.b : frames.idle, Math.round(visit.x), SCENE_H, leaving]);
                 continue;
             }
@@ -1076,7 +1120,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */

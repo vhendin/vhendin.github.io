@@ -14,8 +14,9 @@ import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUB
 import { pendingDisease, restoreDisease, stepDisease } from './disease.js';
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import { stepGuard } from './guard.js';
+import { stepPlanta } from './planta.js';
 import {
-    addToBasket, ageBasket, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 import { facesBody, spawn, stepThreats, syncPets } from './threats.js';
 
@@ -29,8 +30,8 @@ export const roamWidth = (state) => state.areas.length * AREA_W;
 export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
-    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js. `disease`: see disease.js.
-    const world = { hens: [], workers: [], chicks: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, wrecks: [], visitSeen: {}, state, events: [] };
+    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js. `disease`: see disease.js. `toPlanta`: see planta.js.
+    const world = { hens: [], workers: [], chicks: [], toPlanta: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, wrecks: [], visitSeen: {}, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -284,6 +285,7 @@ export function stepWorld(world, dt) {
     stepBuyer(world, dt);
     stepChannels(world, dt);
     stepIncubator(world, dt);
+    stepPlanta(world, dt);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
     stepDisease(world, dt, dt / state.speed);
@@ -573,10 +575,11 @@ function layEgg(world, hen, nest) {
 /* ---------- la incubadora: eggs hatch, chicks grow, young hens take old hens' seats ---------- */
 
 /**
- * One batch at a time: while there are old hens no chick is on its way for,
+ * One batch at a time: while there are seats to renew no chick is on its way
+ * for (old hens, and the seats of the old hens la planta took on its own),
  * the incubator takes basket eggs, hatches them, and the chicks grow. A grown
- * chick takes the oldest hen's seat (she retires to the pasture); chicks wait
- * if no old hen is left. Pushes 'hatched' and 'hensRenewed' events.
+ * chick takes the oldest hen's seat (she retires to the pasture), or an empty
+ * one la planta left; chicks wait if there's none. Pushes 'hatched' and 'hensRenewed' events.
  */
 function stepIncubator(world, dt) {
     const { state } = world;
@@ -585,11 +588,12 @@ function stepIncubator(world, dt) {
     for (const group of inc.chicks) group.timer -= dt;
     for (const group of inc.chicks) {
         if (group.timer > 0) continue;
+        const before = state.hens;
         const k = renewHens(state, group.n);
         if (!k) continue;
         group.n -= k;
-        // The old hens are the first in hen order; the young ones walk out of the house.
-        removeHens(world, k);
+        // The old hens are the first in hen order (the ones la planta's seats were for are gone already); the young ones walk out of the house.
+        removeHens(world, k - (state.hens - before));
         syncHens(world, true);
         world.events.push({ type: 'hensRenewed', count: k });
     }
@@ -606,7 +610,7 @@ function stepIncubator(world, dt) {
         world.events.push({ type: 'hatched', count: hatched });
         return;
     }
-    const need = oldHens(state) - pendingChicks(state);
+    const need = seatsToRenew(state) - pendingChicks(state);
     if (need <= 0 || state.eggs <= 0) return;
     inc.eggs = Math.min(incubatorDef(state).cap, Math.ceil(need / INCUBATOR.chance), state.eggs);
     takeEggs(state, inc.eggs);

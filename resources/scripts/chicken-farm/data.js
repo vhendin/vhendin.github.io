@@ -91,9 +91,10 @@ export const OLD_HENS = {
 /**
  * La incubadora renews the flock: it hatches basket eggs into pollitos that
  * grow into young hens, and each one takes the seat of the oldest hen, who
- * retires to the pasture (and counts towards its bonus). It only hatches
- * while there are old hens to replace, so it never grows the flock, and the
- * old hens bring in no pesos (no sancocho loop). One batch at a time: up to
+ * retires to the pasture (and counts towards its bonus), or the seat of an
+ * old hen la planta took on its own (PLANTA `auto`). It only hatches while
+ * there are such seats, so it never grows the flock, and the old hens bring
+ * in no pesos without la planta (no sancocho loop). One batch at a time: up to
  * `cap` eggs for `hatch` game seconds, each egg hatching with chance
  * `chance`; the chicks grow for `grow` game seconds. It runs only while the
  * farm is played, like ageing. Levels are bought in order.
@@ -107,6 +108,93 @@ export const INCUBATOR = {
         { name: 'Incubadora de gabinete', desc: 'A proper cabinet with a thermostat and a little fan. 12 eggs at a time.', cap: 12, cost: 250_000 },
         { name: 'Planta incubadora', desc: 'A whole hatchery behind the house. 40 eggs at a time, and the peeping never stops.', cap: 40, cost: 2_000_000 },
     ],
+};
+
+/**
+ * La Planta de Beneficio on El Potrero (planta.js). In Colombia a slaughterhouse
+ * is a planta de beneficio, and to beneficiar a hen is to kill her. Hens go in
+ * from the front of the flock (the oldest first): the old ones on their own
+ * once `auto` is on (la incubadora then refills their seats), or any number at
+ * once. They wait in the corral, and one is processed every `every` game
+ * seconds into a piece of product, while the planta's storage has room
+ * (`store`). A piece sells for `price`, but a hen of the flock is never worth
+ * more than `share` × what she cost at her place in it (like the sancocho), so
+ * killing layers to buy them back never pays. From `dead` on, bodies go in too
+ * (old age, the fox's kills, shot zorros and chuchas). From level
+ * `engorde.from`, broilers (`engorde`) can be bought for la planta, `batch` at
+ * a time at `cost` each, straight into the corral: buying birds to kill them
+ * pays where a piece is worth more than a broiler. The meat buyers (CHANNELS
+ * with `meat`) take the pieces. Levels are bought in order; `x`/`y` are the
+ * building's feet and `corral` the pen the waiting hens stand in (world px).
+ */
+export const PLANTA = {
+    name: 'La Planta de Beneficio',
+    needsArea: 'potrero',
+    x: 638,
+    y: 100,
+    corral: { x: [500, 572], y: [108, 134] },
+    share: 0.9,
+    levels: [
+        {
+            name: 'Tronco y machete',
+            desc: 'David\'s machete and a eucalyptus stump under a blue tarp. In Colombia a slaughterhouse is a planta de beneficio, and to beneficiar a hen is to kill her. She benefits. Somehow. One hen every 15 s, $15.000 a pollo pelado.',
+            cost: 2_000_000,
+            every: 15,
+            price: 15_000,
+            store: 40,
+            product: ['pollo pelado', 'pollos pelados'],
+        },
+        {
+            name: 'Desplumadora',
+            desc: 'A spinning steel drum with rubber fingers. In goes a hen, out comes a pollo, and feathers over the whole potrero. One every 6 s, $24.000 a pollo.',
+            cost: 8_000_000,
+            every: 6,
+            price: 24_000,
+            store: 100,
+            product: ['pollo', 'pollos'],
+        },
+        {
+            name: 'Línea y cuarto frío',
+            desc: 'A real line: shackles on a chain, a scalding tank, a knife that never gets tired, and a cold room for 600 trays. One hen every 3 s, $38.000 a bandeja. The frigorífico buys from a line.',
+            cost: 20_000_000,
+            every: 3,
+            price: 38_000,
+            store: 600,
+            product: ['bandeja', 'bandejas'],
+        },
+        {
+            name: 'Salchichón de la Casa',
+            desc: 'Everything goes in: hens dead of old age, what the fox left, shot zorros and chuchas. Nobody asks what\'s in salchichón. $52.000 a salchichón.',
+            cost: 40_000_000,
+            every: 3,
+            price: 52_000,
+            store: 600,
+            dead: true,
+            product: ['salchichón', 'salchichones'],
+        },
+        {
+            name: 'Nuggets Pollito Feliz',
+            desc: 'Breaded nuggets in a box with a smiling chicken on it. $80.000 a box: more than a broiler costs. Buying birds to kill them pays now. One every 2 s.',
+            cost: 70_000_000,
+            every: 2,
+            price: 80_000,
+            store: 1_000,
+            dead: true,
+            product: ['caja de nuggets', 'cajas de nuggets'],
+        },
+    ],
+    engorde: {
+        name: 'Pollos de engorde',
+        desc: 'Broilers from the hatchery in town, bred for meat: at six weeks they can barely walk. A truck drops 20 straight into the corral. They never lay.',
+        from: 4,
+        batch: 20,
+        cost: 50_000,
+    },
+    autoName: 'Viejas a la planta',
+    autoDesc: 'Old hens walk to la planta on their own as soon as they get old, and la incubadora fills their seats with pollitos.',
+    sendName: 'Beneficiar',
+    sendDesc: 'Send hens from the front of the flock, the oldest first. David always keeps one.',
+    send: [1, 10, 50], // the panel's buttons: hens per tap
 };
 
 /**
@@ -237,6 +325,8 @@ export const NEIGHBOUR = {
  * - super: wants exactly `take` eggs; every missing egg costs `penalty` pesos.
  * - liquido: `surplus` buyer: it only takes what the other active channels'
  *   next pickups leave in the basket, at the lowest price. `needsChannel`: bought first.
+ * - carniceria, frigorifico: `meat` buyers. They take la planta's product
+ *   (PLANTA), not eggs, and pay what it's worth. `needsPlanta`: that planta level first.
  * `visit` (all but the chiva, which drives itself): how the pickup shows on the
  * road. It drives in from the left at `speed` px/s to arrive `stay` seconds
  * before the pickup, waits at `stopX`, and drives back off to the left.
@@ -295,6 +385,31 @@ export const CHANNELS = [
         needsChannel: 'super',
         needsBasket: 3,
         visit: { stopX: 214, speed: 35, stay: 6 },
+    },
+    // Meat buyers (la planta's product, not eggs): they stop on the road in front of El Potrero.
+    {
+        id: 'carniceria',
+        name: 'Carnicería del pueblo',
+        short: '🔪 Carnicería',
+        desc: 'Don Aurelio\'s butcher shop in town sends his motocarro for 20 pieces every 2 minutes. Pays what the meat is worth, in cash, and asks nothing.',
+        cost: 1_500_000,
+        every: 120,
+        take: 20,
+        meat: true,
+        needsPlanta: 0,
+        visit: { stopX: 548, speed: 26, stay: 5 },
+    },
+    {
+        id: 'frigorifico',
+        name: 'Frigorífico',
+        short: '🧊 Frigorífico',
+        desc: 'A refrigerated truck from the city: up to 200 pieces every 3 minutes, for supermarkets, school lunches and a fast-food chain that shall not be named. Only buys from a line with a cold room.',
+        cost: 10_000_000,
+        every: 180,
+        take: 200,
+        meat: true,
+        needsPlanta: 2,
+        visit: { stopX: 676, speed: 40, stay: 6 },
     },
 ];
 
@@ -477,7 +592,8 @@ export const DISEASE = {
  * David's goals, one at a time, in order: reach a mark, get `reward` pesos.
  * `kind` says what's measured (goals.js): hens (flock size), sold (eggs ever
  * sold), coop (a coop at level `n`, 0-based), worker / channel / area /
- * addon (`id` bought), defence (any), belt, basket (level `n`), incubator (any).
+ * addon (`id` bought), defence (any), belt, basket (level `n`), incubator (any),
+ * planta (level `n`).
  * A goal already met when it comes up is skipped without a reward.
  */
 export const GOALS = [
@@ -505,6 +621,14 @@ export const GOALS = [
     { kind: 'channel', id: 'liquido', text: 'Sign with the huevo líquido plant', reward: 600_000 },
     { kind: 'coop', n: 4, text: 'Build a Galpón moderno', reward: 1_500_000 },
     { kind: 'hens', n: 200, text: 'Get 200 hens', reward: 2_000_000 },
+    { kind: 'area', id: 'potrero', text: 'Buy El Potrero', reward: 1_000_000 },
+    { kind: 'planta', n: 0, text: 'Set up la planta de beneficio', reward: 1_000_000 },
+    { kind: 'channel', id: 'carniceria', text: 'Sell meat to the carnicería', reward: 1_500_000 },
+    { kind: 'planta', n: 1, text: 'Buy the desplumadora', reward: 3_000_000 },
+    { kind: 'planta', n: 2, text: 'Build the line with a cold room', reward: 8_000_000 },
+    { kind: 'channel', id: 'frigorifico', text: 'Sign with the frigorífico', reward: 8_000_000 },
+    { kind: 'planta', n: 3, text: 'Make Salchichón de la Casa', reward: 15_000_000 },
+    { kind: 'planta', n: 4, text: 'Make nuggets', reward: 30_000_000 },
 ];
 
 /**
@@ -677,7 +801,13 @@ export const AREAS = [
         cost: 60_000,
         slots: [[48, 106, true], [122, 106, true], [196, 106, true]],
     },
-    { id: 'potrero', name: 'El Potrero', soon: true, slots: [] },
+    {
+        id: 'potrero',
+        name: 'El Potrero',
+        desc: 'The pasture where the retired hens go. Room to roam, no coops, and space for a project David has been thinking about.',
+        cost: 3_000_000,
+        slots: [], // no coops: la planta de beneficio stands here (PLANTA)
+    },
     { id: 'monte', name: 'El Monte', soon: true, slots: [] },
 ];
 
@@ -721,6 +851,8 @@ export const TEXT = {
     // Tips, each shown once per farm when it becomes useful (rules in tips.js).
     tips: {
         firstHen: 'Buy a second hen: "Gallina criolla", in the shop. She\'s lonely.',
+        plantaAuto: 'Old hens, and la planta right there. Tap la planta and switch on "Viejas a la planta": the old ones go on their own, and la incubadora refills their seats.',
+        plantaSell: 'La planta has pieces in storage and nobody to buy them. The carnicería, under Sales in the shop, takes them.',
         tapEgg: 'An egg! Tap it to put it in the basket. Eggs left on the ground go bad after a minute.',
         sell: (name) => `${name} is at the gate. Tap the red button to sell her eggs, before she leaves!`,
         homeless: 'Parce, the hens with a ? over their heads have no seat in a coop. They eat and wander but don\'t lay. A box nest has 2 seats: build another coop, or upgrade one.',
@@ -895,6 +1027,8 @@ export const TEXT = {
             tienda: 'Don Chepe\'s tricycle went up in a cloud of egg cartons. Don Chepe walked off with his hat smoking. The tienda won\'t buy from us again. Or say hello.',
             super: 'The súper\'s truck exploded. A whole fridge of yoghurt raining down on the road. Their lawyers will call. Their buyer won\'t.',
             liquido: 'The tanker blew up and it rained liquid egg over half the vereda. Omelette for everyone. La planta has torn up the contract.',
+            carniceria: 'Don Aurelio\'s motocarro went up in a ball of fire and frozen pollos. It smelled like a barbecue for an hour. The carnicería buys from someone else now.',
+            frigorifico: 'The frigorífico\'s truck blew up and it snowed bandejas over the road. The dogs of the vereda will remember this day. The contract won\'t survive it.',
         },
         robot: 'Pellets in the Recogetrón. Sparks, smoke, a sad beep. It\'s not picking anything up until it\'s fixed: in the shop, under Helpers.',
         repaired: 'The cousin welded the holes shut. The Recogetrón beeps again. Mostly happily.',
@@ -921,6 +1055,8 @@ export const TEXT = {
                 tienda: (pesos) => `The police at the gate. "Don Chepe's tricycle blew up in front of this finca. With Don Chepe on it. He's fine. The tricycle isn't." The fine: ${pesos}.`,
                 super: (pesos) => `The police at the gate, with a man in a tie from the súper. "Their truck blew up in front of this finca." The fine: ${pesos}.`,
                 liquido: (pesos) => `The police at the gate, egg in their hair. "The plant's tanker blew up in front of this finca. The whole road is an omelette." The fine: ${pesos}.`,
+                carniceria: (pesos) => `The police at the gate, chewing. "The butcher's motocarro blew up in front of this finca. We found him in the ditch, alive, holding a chicken." The fine: ${pesos}.`,
+                frigorifico: (pesos) => `The police at the gate, with frost on their boots. "A refrigerated truck blew up in front of this finca. Every dog in the vereda is fat now." The fine: ${pesos}.`,
             },
             ignored: (pesos) => `He got tired of waiting and wrote the fine anyway: ${pesos}, straight from the coffee tin.`,
         },
@@ -986,6 +1122,7 @@ export const TEXT = {
         eaten: 'Eggs the chucha ate',
         vacuna: 'La vacuna (the family paid)',
         sick: (n) => `Gripe aviar: ${n === 1 ? 'a hen' : `${n} hens`} died. The family burned them`,
+        meat: (n) => `Sold ${n} pieces from la planta`,
         stopped: 'Visitors the defences stopped',
         net: 'Pesos since you left',
         ok: '¡Hágale!',
@@ -1032,6 +1169,38 @@ export const TEXT = {
         chiva: 'The chiva will stop at our gate! Eggs to the plaza, between the plantains and somebody\'s goat.',
         super: 'A contract with the supermercado, the supermarket! 300 eggs every 3 minutes, sharp. They have lawyers, parce.',
         liquido: 'We sell to the huevo líquido plant now. A steel tanker, a hose, and our eggs come out the other end as "producto". Don\'t ask what else goes in.',
+        carniceria: 'Don Aurelio\'s carnicería will buy what la planta makes. He came to look, smelled the stump, and said "fresh". That\'s the word he chose.',
+        frigorifico: 'The frigorífico signed! Our pollo goes to supermarkets, schools and a fast-food chain. Children will eat our hens. Our hens, parce.',
+    },
+    // A meat buyer took la planta's pieces (`what`: the product's name, plural).
+    meatSold: {
+        carniceria: (n, what, pesos) => `Don Aurelio took ${n} ${what}: ${pesos}. He paid in cash and didn't look me in the eye.`,
+        frigorifico: (n, what, pesos) => `The frigorífico loaded ${n} ${what}: ${pesos}. Cold chain, cold truck, cold money.`,
+    },
+    meatEmpty: (name) => `${name} came for meat and left with nothing. La planta needs hens, parce.`,
+    // La planta de beneficio (planta.js, the panel in ui.js).
+    planta: {
+        bought: [
+            'A stump, a machete and a blue tarp: la planta de beneficio. To beneficiar a hen is to kill her. She benefits. I\'m told. Tap it to send it hens.',
+            'The desplumadora! A drum with rubber fingers: a hen goes in, a pollo comes out, the feathers go everywhere. The neighbours think it snowed.',
+            'A real line, parce, with a cold room. Shackles, a scalding tank, a knife that doesn\'t get tired. I wear a white coat now. It doesn\'t stay white.',
+            'Salchichón de la Casa. Everything goes in: the old ones, the dead ones, the zorros I shoot. Nobody asks what\'s in salchichón. Nobody.',
+            'Nuggets Pollito Feliz, with a smiling chicken on the box. A box sells for more than a broiler costs: buy a pollo de engorde, beneficiar a pollo de engorde. My abuela would cry.',
+        ],
+        on: 'On',
+        off: 'Off',
+        autoOn: 'From now on the old hens walk to la planta on their own. La incubadora fills their seats. Nobody has to decide anything. That\'s the trick.',
+        autoOff: 'The old hens stay. For now.',
+        sent: (n) => (n === 1 ? 'One hen walks off to la planta. She looked back once.' : `${n} hens walk off to la planta in a line. They think it's a new coop.`),
+        firstAuto: (n) => `${n === 1 ? 'An old hen' : `${n} old hens`} just walked off to la planta on their own. Like they knew.`,
+        firstBody: 'Into the salchichón with the body. Waste not, parce. Que descanse.',
+        full: (what) => `La planta's storage is full of ${what}: it stopped. We need more meat buyers, or a bigger planta.`,
+        info: (queue, stock, store, what) => `In the corral: ${queue} ${queue === 1 ? 'hen' : 'hens'} · storage: ${stock}/${store} ${what}`,
+        each: (pesos) => `A hen sent now makes a piece worth ${pesos}`,
+        engorde: (n) => `${n} pollos de engorde off the truck and into the corral. They're so heavy they can barely walk there.`,
+        engordeMeta: (piece, cost) => `A piece sells for ${piece}; a broiler costs ${cost}`,
+        open: 'La planta ›',
+        none: 'No hens to spare: David keeps the last one.',
     },
     tiendaTook: (n, pesos) => `Don Chepe took ${n} eggs. ${pesos} on fiado: he pays later.`,
     fiadoPaid: (pesos) => `Don Chepe paid his fiado: ${pesos}. ¡Milagro!`,

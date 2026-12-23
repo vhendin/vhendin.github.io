@@ -125,6 +125,7 @@ const henSit = hen(HEN_HEAD, { legs: false, dy: 2 });
 // Old hens: faded feathers and a pale comb.
 const aged = (rows) => rows.map((r) => r.replace(/L/g, 'e').replace(/r/g, 'q'));
 // Sick hens (gripe aviar): grey, ruffled feathers and a dark, drooping comb.
+const broiler = (rows) => rows.map((r) => r.replace(/L/g, 'W').replace(/n/g, 'e'));
 const sickly = (rows) => rows.map((r) => r.replace(/L/g, 'a').replace(/n/g, 'A').replace(/r/g, 'R'));
 
 /* ---------- gallinazo, the black vulture (17×6): wings up, wings down ---------- */
@@ -610,6 +611,179 @@ function incubatorPlant(on) {
     return p.rows();
 }
 
+/* ---------- la planta de beneficio (El Potrero), its corral, the meat buyers ---------- */
+
+/**
+ * La planta, one sprite per level; the `b` frame is it at work.
+ * - tronco (34×24): a blue tarp on two poles over a eucalyptus stump with the
+ *   machete in it (raised, at work), a bucket, feathers on the ground.
+ * - desplumadora (46×28): the same tarp, wider, over the stump and a steel
+ *   drum on legs with rubber fingers (they turn at work), a heap of feathers.
+ */
+function plantaStump(work) {
+    const p = paint(34, 24);
+    plantaTarp(p, 34);
+    stump(p, 10, work);
+    p.rect(25, 18, 6, 6, 'a').rect(25, 18, 6, 1, 'A').rect(26, 19, 4, 1, 'R').rect(25, 23, 6, 1, 'A'); // the bucket
+    feathers(p, [[3, 23], [7, 22], [21, 23], [32, 22], [9, 23]]);
+    return p.rows();
+}
+function plantaPlucker(work) {
+    const p = paint(46, 28);
+    plantaTarp(p, 46);
+    stump(p, 5, work, 4);
+    // The drum: a steel cylinder on four legs, open at the top, rubber fingers inside.
+    p.rect(21, 13, 16, 10, 'a').rect(21, 13, 16, 1, 'W').rect(21, 22, 16, 1, 'A');
+    p.rect(20, 14, 1, 8, 'A').rect(37, 14, 1, 8, 'A');
+    for (let x = 23; x < 36; x += 3) p.rect(x + (work ? 1 : 0), 16, 1, 2, 'k').rect(x + (work ? 0 : 1), 19, 1, 2, 'k');
+    p.rect(22, 23, 1, 5, 'A').rect(35, 23, 1, 5, 'A').rect(26, 23, 1, 5, 'A').rect(31, 23, 1, 5, 'A');
+    p.rect(37, 17, 3, 2, 'A').rect(39, 16, 2, 1, 'k'); // the motor
+    if (work) feathers(p, [[24, 10], [30, 8], [34, 11], [27, 6]]);
+    // The heap of feathers by the drum.
+    p.rect(39, 25, 6, 3, 'W').rect(40, 24, 4, 1, 'W').px(41, 25, 'e').px(43, 26, 'L').px(39, 27, 'e');
+    feathers(p, [[2, 27], [17, 26], [8, 27]]);
+    return p.rows();
+}
+/** The blue tarp on two poles, sagging in the middle, `w` wide. */
+function plantaTarp(p, w) {
+    p.rect(1, 3, 1, p.rows().length - 3, 'n').rect(w - 2, 3, 1, p.rows().length - 3, 'n');
+    for (let x = 0; x < w; x++) {
+        const sag = Math.round(Math.sin((x / (w - 1)) * Math.PI) * 2);
+        p.rect(x, 1 + sag, 1, 3, x % 6 < 3 ? 'b' : 'B');
+    }
+}
+/** A stump at x, the machete in it (raised and bloody at work), `dy` rows down. */
+function stump(p, x, work, dy = 0) {
+    p.rect(x, 17 + dy, 9, 7, 'l').rect(x, 16 + dy, 9, 1, 'L').rect(x + 2, 16 + dy, 5, 1, 'u');
+    p.rect(x + 1, 18 + dy, 1, 5, 'n').rect(x + 6, 19 + dy, 1, 4, 'n').px(x + 3, 16 + dy, 'R').px(x + 5, 17 + dy, 'R');
+    if (work) p.blit(x + 1, 6 + dy, ['......kk', '.....kk.', '....aW..', '...aW...', '..aW....', '.aW.....', 'aR......', 'R.......']);
+    else p.blit(x + 3, 10 + dy, ['...k', '...k', '..kk', '..a.', '.aW.', '.aW.']);
+}
+function feathers(p, spots) {
+    spots.forEach(([x, y], i) => p.px(x, y, i % 2 ? 'L' : 'W'));
+}
+
+/**
+ * The line's building (72×40; 72×52 with a sign on the roof), from the line
+ * up: a tin roof, white tiled walls, a steel roll-up door, a chimney, and the
+ * cold room on its right with the compressor's fan (it turns at work).
+ * `sign`: 'salchichon' (a giant sausage tied with string on the roof) or
+ * 'nuggets' (yellow walls, and a smiling chicken on the roof).
+ */
+function plantaBuilding({ work = false, sign = null } = {}) {
+    const top = sign ? 12 : 0;
+    const p = paint(72, 40 + top);
+    const wall = sign === 'nuggets' ? 'y' : 'W';
+    const line = sign === 'nuggets' ? 'Y' : 'e';
+    // Chimney, smoking at work.
+    p.rect(8, top - 0, 4, 6, 'A').rect(8, top, 4, 1, 'k');
+    if (work && top >= 4) p.rect(9, top - 3, 2, 2, 'e').rect(11, top - 5, 2, 2, 'e');
+    // Tin roof: corrugated, light and dark columns.
+    for (let x = 0; x < 52; x++) p.rect(x, top + 4, 1, 5, x % 2 ? 'a' : 'A');
+    p.rect(0, top + 9, 52, 1, 'k');
+    // Walls: white tiles with grout lines.
+    p.rect(1, top + 10, 50, 30, wall);
+    for (let y = top + 13; y < top + 37; y += 4) p.rect(1, y, 50, 1, line);
+    p.rect(1, top + 37, 50, 3, 'A');
+    // The roll-up door, half open: the dark inside, a shackle line with hens hanging.
+    p.rect(6, top + 18, 18, 19, 'a');
+    for (let y = top + 19; y < top + 26; y += 2) p.rect(6, y, 18, 1, 'A');
+    p.rect(7, top + 27, 16, 10, 'k').rect(7, top + 28, 16, 1, 'A');
+    for (let x = 9; x < 22; x += 4) p.rect(x + (work ? 1 : 0), top + 29, 2, 3, 'W').px(x + (work ? 1 : 0), top + 32, 'Y');
+    // A sign over the door (too small to read) and a little window.
+    p.rect(28, top + 14, 18, 5, 'b').rect(29, top + 16, 16, 1, 'W');
+    p.rect(31, top + 23, 8, 6, 'k').rect(32, top + 24, 6, 4, 's').rect(34, top + 24, 1, 4, 'k');
+    p.rect(42, top + 24, 6, 13, 'A').rect(43, top + 25, 4, 11, 'a').px(46, top + 30, 'k'); // a side door
+    // The cold room: steel, a blue band, a snowflake, the compressor on its roof.
+    p.rect(52, top + 13, 19, 27, 'a').rect(52, top + 13, 19, 1, 'W').rect(52, top + 37, 19, 3, 'A');
+    p.rect(52, top + 18, 19, 3, 'b');
+    p.blit(58, top + 24, ['W.W.W', '.WWW.', 'WWWWW', '.WWW.', 'W.W.W']);
+    p.rect(55, top + 7, 13, 6, 'A').rect(56, top + 8, 11, 4, 'a');
+    p.blit(57, top + 8, work ? ['AWaWaWAWa', 'aWaWaWaWA'] : ['aWaWaWaWA', 'AWaWaWAWa']);
+    if (sign === 'salchichon') {
+        // A giant salchichón on two poles, tied off with string at both ends.
+        p.rect(16, 7, 1, 6, 'n').rect(36, 7, 1, 6, 'n');
+        p.rect(12, 1, 30, 7, 'R').rect(11, 2, 1, 5, 'R').rect(42, 2, 1, 5, 'R');
+        p.rect(13, 1, 28, 1, 'r').rect(14, 3, 3, 1, 'r').rect(22, 4, 2, 1, 'W').rect(30, 3, 2, 1, 'W').rect(36, 5, 2, 1, 'W');
+        p.px(10, 4, 'w').px(9, 3, 'w').px(9, 5, 'w').px(43, 4, 'w').px(44, 3, 'w').px(44, 5, 'w');
+    } else if (sign === 'nuggets') {
+        // A round sign: a white chicken head smiling, its comb red, on a pole.
+        p.rect(24, 9, 1, 4, 'n');
+        p.rect(18, 1, 13, 8, 'r').rect(17, 2, 15, 6, 'r');
+        p.rect(19, 2, 11, 6, 'W').rect(22, 0, 1, 2, 'r').rect(24, 0, 2, 2, 'r').rect(27, 0, 1, 2, 'r');
+        p.px(22, 4, 'k').px(26, 4, 'k').rect(23, 5, 3, 1, 'Y').px(22, 6, 'k').rect(23, 7, 3, 1, 'k').px(26, 6, 'k');
+        p.rect(34, 3, 10, 6, 'y').rect(34, 3, 10, 1, 'Y').rect(36, 5, 2, 2, 'O').rect(39, 6, 2, 2, 'O'); // a box of nuggets beside it
+    }
+    return p.rows();
+}
+
+/**
+ * The corral where hens wait (80×36): a back fence of rough posts and two
+ * rails, and the side posts, all behind the hens; the front fence (80×8),
+ * with a gap for the gate on the right, is a sprite of its own, drawn in front of them.
+ */
+const corralBack = (() => {
+    const p = paint(80, 36);
+    for (let x = 0; x < 80; x += 9) p.rect(x, 0, 2, 8, 'n');
+    p.rect(0, 2, 80, 1, 'l').rect(0, 5, 80, 1, 'l');
+    p.rect(0, 0, 2, 36, 'n').rect(78, 0, 2, 36, 'n');
+    p.rect(0, 14, 1, 1, 'l').rect(79, 14, 1, 1, 'l').rect(0, 24, 1, 1, 'l').rect(79, 24, 1, 1, 'l');
+    return p.rows();
+})();
+const corralFront = (() => {
+    const p = paint(80, 8);
+    for (let x = 0; x < 62; x += 9) p.rect(x, 0, 2, 8, 'n');
+    p.rect(78, 0, 2, 8, 'n').rect(62, 0, 2, 8, 'n');
+    p.rect(0, 2, 64, 1, 'l').rect(0, 5, 64, 1, 'l');
+    return p.rows();
+})();
+
+/**
+ * Don Aurelio's motocarro (30×22, facing right): a three-wheeler with a white
+ * cooler box on the back, a rider in a bloodied white apron and a cap.
+ * `bob` lifts the body a pixel for a bumpy-road frame.
+ */
+function motocarro({ bob = 0 } = {}) {
+    const p = paint(30, 22);
+    const y0 = 1 - bob;
+    // The cooler box: white, a red cross-shaped meat logo, a lid.
+    p.rect(1, y0 + 4, 15, 11, 'W').rect(1, y0 + 3, 15, 1, 'e').rect(1, y0 + 14, 15, 1, 'e');
+    p.rect(6, y0 + 7, 5, 2, 'r').rect(7, y0 + 6, 3, 4, 'r');
+    // The rider: cap, face, apron with stains, arms to the handlebar.
+    p.rect(18, y0, 6, 2, 'r').rect(23, y0 + 1, 2, 1, 'r');
+    p.rect(18, y0 + 2, 5, 4, 'p').px(21, y0 + 3, 'k').rect(19, y0 + 5, 3, 1, 'd');
+    p.rect(17, y0 + 6, 7, 7, 'W').px(19, y0 + 8, 'R').px(21, y0 + 10, 'R').px(18, y0 + 11, 'R');
+    p.rect(23, y0 + 7, 4, 2, 'W').rect(26, y0 + 8, 1, 1, 'p');
+    p.rect(17, y0 + 13, 6, 2, 'B'); // trousers on the seat
+    // Frame and handlebar, the front wheel's fork.
+    p.rect(1, 15, 26, 1, 'A').rect(26, y0 + 6, 1, 10, 'A').rect(25, y0 + 5, 3, 1, 'k');
+    p.rect(27, 12, 2, 2, 'r').px(29, 12, 'o'); // the little front fender and its headlight
+    for (const x of [2, 22]) {
+        p.rect(x + 1, 16, 4, 1, 'k').rect(x, 17, 6, 4, 'k').rect(x + 1, 21, 4, 1, 'k');
+        p.rect(x + 2, 18, 2, 2, 'a');
+    }
+    return p.rows();
+}
+
+/**
+ * The frigorífico's truck (52×28, facing right): a long white refrigerated
+ * box, a blue band lettered FRIO, the cooling unit on top; a blue cab.
+ */
+function frigoTruck({ bob = 0, left = false } = {}) {
+    const h = 28;
+    const p = paint(52, h);
+    const y0 = 2 - bob;
+    p.rect(1, y0 + 1, 37, h - 6 - y0 - 1, 'W');
+    p.rect(1, h - 7 - bob, 37, 1, 'e');
+    p.rect(3, y0 - 1, 10, 2, 'a').rect(4, y0 - 2, 8, 1, 'A'); // cooling unit at the front of the box
+    p.rect(1, y0 + 7, 37, 7, 'b');
+    p.blit(30, y0 + 2, ['W.W', '.W.', 'W.W']); // a snowflake, small
+    p.rect(1, h - 6, 37, 1, 'A');
+    truckCab(p, 38, y0 + 6, h, 'B');
+    for (const x of [4, 13, 28, 40]) wheel(p, x, h);
+    return lettered(p, 52, left, [12, y0 + 8, 'FRIO', 'W']);
+}
+
 /* ---------- signs (12×12): "se vende" (buyable) and wooden (ahorita) ---------- */
 
 /**
@@ -673,6 +847,8 @@ const FONT = {
     H: ['x.x', 'x.x', 'xxx', 'x.x', 'x.x'],
     V: ['x.x', 'x.x', 'x.x', 'x.x', '.x.'],
     O: ['xxx', 'x.x', 'x.x', 'x.x', 'xxx'],
+    F: ['xxx', 'x..', 'xx.', 'x..', 'x..'],
+    I: ['xxx', '.x.', '.x.', '.x.', 'xxx'],
 };
 function letters(p, x, y, text, c) {
     [...text].forEach((ch, i) => p.blit(x + i * 4, y, FONT[ch].map((r) => r.replace(/x/g, c))));
@@ -1233,6 +1409,8 @@ const alert = ['.r.', 'rrr', 'rrr', 'rrr', '.r.', '.r.', '...', '.r.'];
 export const SPRITES = {
     hen: { outline: true, frames: { idle: henIdle, blink: henBlink, peck: henPeck, sit: henSit } },
     henOld: { outline: true, frames: { idle: aged(henIdle), blink: aged(henBlink), peck: aged(henPeck), sit: aged(henSit) } },
+    // A pollo de engorde: white, bred for la planta.
+    henWhite: { outline: true, frames: { idle: broiler(henIdle) } },
     henSick: { outline: true, frames: { idle: sickly(henIdle), blink: sickly(henBlink), peck: sickly(henPeck), sit: sickly(henSit) } },
     gallinazo: { outline: false, frames: { up: vultureUp, down: vultureDown } },
     chick: { outline: true, frames: { idle: chick, hop: chickHop } },
@@ -1319,9 +1497,21 @@ export const SPRITES = {
     tiendaWreck: { outline: true, frames: { idle: charred(tiendaTrike(), { cargo: 6, hubs: 18 }) } },
     superWreck: { outline: true, frames: { idle: charred(superTruck(), { cargo: 1, hubs: 22 }) } },
     liquidoWreck: { outline: true, frames: { idle: charred(tankerTruck(), { cargo: 1, hubs: 22 }) } },
+    carniceriaWreck: { outline: true, frames: { idle: charred(motocarro(), { cargo: 3, hubs: 17 }) } },
+    frigorificoWreck: { outline: true, frames: { idle: charred(frigoTruck(), { cargo: 1, hubs: 22 }) } },
     tienda: { outline: true, frames: { idle: tiendaTrike(), b: tiendaTrike({ pedal: true }) } },
     super: { outline: true, frames: { idle: superTruck(), bob: superTruck({ bob: 1 }), left: superTruck({ left: true }), leftBob: superTruck({ bob: 1, left: true }) } },
     liquido: { outline: true, frames: { idle: tankerTruck(), bob: tankerTruck({ bob: 1 }), left: tankerTruck({ left: true }), leftBob: tankerTruck({ bob: 1, left: true }) } },
+    carniceria: { outline: true, frames: { idle: motocarro(), b: motocarro({ bob: 1 }) } },
+    frigorifico: { outline: true, frames: { idle: frigoTruck(), bob: frigoTruck({ bob: 1 }), left: frigoTruck({ left: true }), leftBob: frigoTruck({ bob: 1, left: true }) } },
+    // La planta de beneficio, by level (`b`: at work), and its corral.
+    planta0: { outline: true, frames: { idle: plantaStump(false), b: plantaStump(true) } },
+    planta1: { outline: true, frames: { idle: plantaPlucker(false), b: plantaPlucker(true) } },
+    planta2: { outline: true, frames: { idle: plantaBuilding(), b: plantaBuilding({ work: true }) } },
+    planta3: { outline: true, frames: { idle: plantaBuilding({ sign: 'salchichon' }), b: plantaBuilding({ work: true, sign: 'salchichon' }) } },
+    planta4: { outline: true, frames: { idle: plantaBuilding({ sign: 'nuggets' }), b: plantaBuilding({ work: true, sign: 'nuggets' }) } },
+    corralBack: { outline: false, frames: { idle: corralBack } },
+    corralFront: { outline: false, frames: { idle: corralFront } },
     fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },
     dirt: { outline: false, frames: { idle: dirt } },

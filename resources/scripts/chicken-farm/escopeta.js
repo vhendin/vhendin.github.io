@@ -20,7 +20,7 @@ import { roadVisit } from './world.js';
 const rand = (min, max) => min + Math.random() * (max - min);
 
 // Half-width and height of a body, over its feet.
-const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27] };
+const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27], carniceria: [15, 22], frigorifico: [25, 27] };
 // Where the police stand: next to la vacuna's spot at the gate. The sister stands on its other side.
 const POLICE_X = VACUNA.gateX + 12;
 const FAMILY_X = VACUNA.gateX - 12;

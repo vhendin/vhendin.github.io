@@ -19,6 +19,8 @@
  * Disease comes on its timer: nobody limes the coops or culls, and an
  * outbreak takes DISEASE.offline of the unvaccinated hens, once per absence;
  * the vet keeps up her rounds.
+ * La planta works through the hens in its corral, and the meat buyers come
+ * as usual; nobody sends it hens, and old hens don't come of age while away.
  *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
  * helpers slack (OFFLINE.work) and he spends whatever the farm made beyond
@@ -30,7 +32,7 @@
 
 import { AREA_W, CHANNELS, DISEASE, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
 import {
-    diseaseDue, loseSickHen, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
+    diseaseDue, loseSickHen, processPlanta, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -58,14 +60,15 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, sick, rebuy, net }
- * (`away` is the real absence, `seconds` the part that was simulated, `net`
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, sick, rebuy, net }
+ * (`away` is the real absence, `seconds` the part that was simulated, `earned`
+ * the pesos from egg sales and `meatEarned` from la planta's pieces (`meat`), `net`
  * the change in pesos from all of it: sales, the trip, fines, la vacuna, feed deliveries).
  */
 export function catchUp(state, seconds) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, sick: 0, rebuy: 0, net: 0 };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, sick: 0, rebuy: 0, net: 0 };
     if (total < 1) return report;
     // Boosts stand still while you're away: set aside, so no sale runs on aguardiente.
     const boosts = state.boosts.on;
@@ -73,6 +76,8 @@ export function catchUp(state, seconds) {
     const pesosBefore = state.pesos;
     const earnedBefore = state.stats.earned;
     const soldBefore = state.stats.sold;
+    const meatBefore = state.stats.meat;
+    const meatEarnedBefore = state.stats.meatEarned;
 
     // Eggs already lying in the yard: whatever isn't picked up in time goes bad.
     for (const egg of state.groundEggs) egg.age = (egg.age || 0) + total;
@@ -149,6 +154,7 @@ export function catchUp(state, seconds) {
             holdBack(state, () => sellToBuyer(state));
         }
 
+        processPlanta(state, 1);
         stepChannels(state, report);
     }
 
@@ -158,7 +164,9 @@ export function catchUp(state, seconds) {
     state.buyer.hurt = false; // a neighbour la escopeta hit has got over it
     state.stats.laid += report.laid;
     report.sold = state.stats.sold - soldBefore;
-    report.earned = state.stats.earned - earnedBefore;
+    report.meat = state.stats.meat - meatBefore;
+    report.meatEarned = state.stats.meatEarned - meatEarnedBefore;
+    report.earned = state.stats.earned - earnedBefore - report.meatEarned;
     if (vacation) {
         // The surplus after feed, fines and la vacuna (nothing if the farm lost pesos): first part of the price
         // of the hens lost while away stays in the cash, then the rest goes on the trip, rounded down to 100.
@@ -259,8 +267,8 @@ function stepChannels(state, report) {
         if (channel.timer <= 0) {
             channel.timer += def.every;
             const sell = () => sellToChannel(state, def.id);
-            // The plant keeps the other pickups aside on its own; everyone else leaves the contract's eggs.
-            report.fines += (def.penalty || def.surplus ? sell() : holdBack(state, sell)).fine;
+            // The plant keeps the other pickups aside on its own; everyone else leaves the contract's eggs (meat buyers take no eggs).
+            report.fines += (def.penalty || def.surplus || def.meat ? sell() : holdBack(state, sell)).fine;
         }
     }
 }

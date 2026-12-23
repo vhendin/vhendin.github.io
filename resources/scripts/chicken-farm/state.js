@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -24,6 +24,7 @@ export function createState() {
         boosts: { next: BOOSTS.first, on: {} }, // `next`: game seconds until a boost turns up (counting from BOOSTS.minHens hens); `on`: game seconds left of each running boost, by id
         ruleta: { charged: 1, at: null, bought: 0, extra: 0 }, // `charged`: free spins saved up (RULETA.bank at most); `at`: when (ms) the next one started charging; `bought`: spins bought since the last one charged; `extra`: free spins the wheel gave
         incubator: null, // { level, eggs, timer, chicks: [{ n, timer }] } once la incubadora is bought: eggs hatching (`timer` game seconds left), chicks growing
+        planta: null, // la planta de beneficio once bought: see buyPlanta
         coops: [{ level: 0, addons: [], slot: 0 }], // left to right; `slot` = its index in coopSlots(), `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
         areas: ['casa'],
@@ -52,7 +53,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0 },
     };
 }
 
@@ -306,6 +307,9 @@ export function channelBlock(state, def) {
     if (def.needsArea && !hasArea(state, def.needsArea)) return `Needs ${areaDef(def.needsArea).name}`;
     if (def.needsChannel && !state.channels[def.needsChannel]) return `Needs ${channelDef(def.needsChannel).name}`;
     if (def.needsBasket && state.basket < def.needsBasket) return `Needs a ${BASKETS[def.needsBasket].name}`;
+    if (def.needsPlanta !== undefined && (state.planta?.level ?? -1) < def.needsPlanta) {
+        return def.needsPlanta ? `Needs the ${PLANTA.levels[def.needsPlanta].name}` : `Needs ${PLANTA.name.replace(/^La /, 'la ')}`;
+    }
     return '';
 }
 
@@ -328,12 +332,12 @@ export function channelVisit(state, def) {
     return null;
 }
 
-/** Eggs per second all active channels take, at most. A surplus buyer (the plant) only takes leftovers, so the neighbour still gets her share. */
-export const channelRate = (state) => CHANNELS.reduce((sum, c) => sum + (channelActive(state, c.id) && !c.surplus ? c.take / c.every : 0), 0);
+/** Eggs per second all active channels take, at most. A surplus buyer (the plant) only takes leftovers, so the neighbour still gets her share. Meat buyers take no eggs. */
+export const channelRate = (state) => CHANNELS.reduce((sum, c) => sum + (channelActive(state, c.id) && !c.surplus && !c.meat ? c.take / c.every : 0), 0);
 
-/** Eggs a surplus buyer leaves in the basket: the other active channels' next pickups. */
+/** Eggs a surplus buyer leaves in the basket: the other active egg channels' next pickups. */
 const surplusReserve = (state, def) => (def.surplus
-    ? CHANNELS.reduce((sum, c) => sum + (c !== def && channelActive(state, c.id) ? c.take : 0), 0)
+    ? CHANNELS.reduce((sum, c) => sum + (c !== def && !c.meat && channelActive(state, c.id) ? c.take : 0), 0)
     : 0);
 
 /** Pesos the tienda owes on fiado (including the ones it will never pay). */
@@ -343,10 +347,12 @@ export const fiadoOwed = (state) => (state.channels.tienda?.owed || []).reduce((
  * A channel collects: takes up to `take` eggs from the basket and pays for
  * them (the tienda only promises to). The supermarket fines missing eggs.
  * The plant (a surplus buyer) leaves the other channels' pickups in the basket.
+ * A meat buyer takes la planta's pieces instead (sellMeat).
  * Returns { count, pesos, fine }.
  */
 export function sellToChannel(state, id) {
     const def = channelDef(id);
+    if (def.meat) return sellMeat(state, def);
     const count = Math.max(0, Math.min(state.eggs - surplusReserve(state, def), def.take));
     takeEggs(state, count);
     const { broken, pesos } = handOver(state, count, def.price);
@@ -515,8 +521,10 @@ export function sancochoPay(state) {
 }
 
 /** Take the leaving (old) hens out of the flock, oldest first. Returns how many left. */
-function removeOldHens(state) {
-    let count = leavingHens(state);
+const removeOldHens = (state) => removeOldest(state, leavingHens(state));
+
+/** Take `count` hens out of the front of the flock (the oldest). Returns `count`. */
+function removeOldest(state, count) {
     const left = count;
     state.hens -= count;
     while (count > 0) {
@@ -552,13 +560,23 @@ export function buyIncubator(state) {
     return true;
 }
 
+/** Seats la incubadora has to fill: the old hens', and those of the old hens that went to la planta on their own. */
+export const seatsToRenew = (state) => oldHens(state) + (state.planta?.refill || 0);
+
 /**
- * `k` grown chicks take the seats of the `k` oldest hens (old ones only),
- * who retire to the pasture. The flock stays the same size. Returns how many.
+ * `k` grown chicks take the seats of the oldest hens (old ones only), who
+ * retire to the pasture, then those the old hens la planta took left empty
+ * (they join the flock). Returns how many chicks found a seat.
  */
 export function renewHens(state, k) {
-    k = Math.min(k, oldHens(state));
-    if (k <= 0) return 0;
+    const added = Math.min(k, state.planta?.refill || 0);
+    if (added) {
+        state.planta.refill -= added;
+        state.hens += added;
+        addYoung(state, added);
+    }
+    k = Math.min(k - added, oldHens(state));
+    if (k <= 0) return added;
     for (let left = k; left > 0;) {
         const oldest = state.henAges[0];
         const n = Math.min(oldest.n, left);
@@ -566,11 +584,141 @@ export function renewHens(state, k) {
         left -= n;
         if (!oldest.n) state.henAges.shift();
     }
-    const newest = state.henAges[state.henAges.length - 1];
-    if (newest && newest.age < HEN_BATCH) newest.n += k;
-    else state.henAges.push({ n: k, age: 0 });
+    addYoung(state, k);
     state.retired += k;
-    return k;
+    return k + added;
+}
+
+/** `n` young hens at the young end of the flock's ages (the hen count is the caller's). */
+function addYoung(state, n) {
+    const newest = state.henAges[state.henAges.length - 1];
+    if (newest && newest.age < HEN_BATCH) newest.n += n;
+    else state.henAges.push({ n, age: 0 });
+}
+
+/* ---------- la planta de beneficio ---------- */
+
+/*
+ * state.planta, once bought: { level, auto, queue, timer, stock, worth, refill }.
+ * `auto`: old hens go in on their own. `queue`: birds in the corral, in
+ * batches [{ n, cap }], `cap` being the most one of them can be worth
+ * (PLANTA.share × what a hen cost at her place in the flock; none for a
+ * broiler). `timer`: game seconds to the next bird done. `stock`: pieces in
+ * storage, `worth` their pesos together. `refill`: seats of old hens that went
+ * in on their own, for la incubadora to fill (seatsToRenew).
+ */
+
+export const plantaDef = (state) => (state.planta ? PLANTA.levels[state.planta.level] : null);
+export const nextPlanta = (state) => PLANTA.levels[state.planta ? state.planta.level + 1 : 0] || null;
+
+/** Why la planta can't be built yet (empty string if it can). */
+export const plantaBlock = (state) => (hasArea(state, PLANTA.needsArea) ? '' : `Needs ${areaDef(PLANTA.needsArea).name}`);
+
+/** Build la planta, or its next level. */
+export function buyPlanta(state) {
+    const next = nextPlanta(state);
+    if (!next || plantaBlock(state) || !spend(state, next.cost)) return false;
+    if (state.planta) {
+        state.planta.level += 1;
+        state.planta.timer = Math.min(state.planta.timer, next.every);
+    } else {
+        state.planta = { level: 0, auto: false, queue: [], timer: next.every, stock: 0, worth: 0, refill: 0 };
+    }
+    return true;
+}
+
+export function togglePlantaAuto(state) {
+    if (!state.planta) return false;
+    state.planta.auto = !state.planta.auto;
+    return true;
+}
+
+/** Hens waiting in the corral. */
+export const plantaQueue = (state) => (state.planta ? state.planta.queue.reduce((sum, b) => sum + b.n, 0) : 0);
+
+/** Hens that can go to la planta: all but one (David keeps the last). */
+export const sendableHens = (state) => Math.max(0, state.hens - 1);
+
+/** The most a hen at place `count` of the flock can be worth in la planta: PLANTA.share of what she cost. */
+const henCap = (count) => henPrice(Math.max(0, count)) * PLANTA.share;
+
+/** What a piece from the next hen sent is worth at today's level: the level's price, at most her cap. */
+export const pieceWorth = (state) => Math.round(Math.min(plantaDef(state)?.price || 0, henCap(state.hens - 1)));
+
+/**
+ * `n` hens from the front of the flock (the oldest) walk to the corral
+ * (`auto`: old hens going on their own, whose seats la incubadora refills).
+ * Returns how many went.
+ */
+export function sendToPlanta(state, n, auto = false) {
+    if (!state.planta) return 0;
+    n = Math.min(n, sendableHens(state));
+    if (n <= 0) return 0;
+    // One batch per hen's cap would be exact; the batch's lowest cap (its last hen's) is close enough and never too generous.
+    const cap = henCap(state.hens - n);
+    removeOldest(state, n);
+    state.planta.queue.push({ n, cap });
+    state.stats.beneficiados += n;
+    if (auto) state.planta.refill += n;
+    return n;
+}
+
+/** A body goes in (from the salchichón up), at most worth a hen at the flock's front. Returns true if la planta took it. */
+export function addBody(state) {
+    if (!plantaDef(state)?.dead) return false;
+    state.planta.queue.push({ n: 1, cap: henCap(state.hens) });
+    return true;
+}
+
+/** Broilers can be bought for la planta (from PLANTA.engorde.from). */
+export const engordeOpen = (state) => (state.planta?.level ?? -1) >= PLANTA.engorde.from;
+export const engordeCost = () => PLANTA.engorde.batch * PLANTA.engorde.cost;
+
+/** A truckload of broilers into the corral. Returns how many (0 if it couldn't be bought). */
+export function buyEngorde(state) {
+    if (!engordeOpen(state) || !spend(state, engordeCost())) return 0;
+    state.planta.queue.push({ n: PLANTA.engorde.batch, cap: Infinity });
+    state.stats.engorde += PLANTA.engorde.batch;
+    return PLANTA.engorde.batch;
+}
+
+/**
+ * La planta works for `dt` game seconds: one hen from the corral every
+ * `every` seconds becomes a piece in storage, while there's room, `max` hens
+ * at most (the ones that have reached the corral). Idle (no hens, or storage
+ * full), the clock waits a whole `every` again. Returns the pieces made.
+ */
+export function processPlanta(state, dt, max = Infinity) {
+    const p = state.planta;
+    if (!p) return 0;
+    const def = plantaDef(state);
+    let made = 0;
+    p.timer -= dt;
+    while (p.timer <= 0 && made < max && p.queue.length && p.stock < def.store) {
+        p.timer += def.every;
+        const batch = p.queue[0];
+        if (!(batch.n -= 1)) p.queue.shift();
+        p.stock += 1;
+        p.worth += Math.min(def.price, batch.cap ?? Infinity);
+        made += 1;
+    }
+    if (made >= max || !p.queue.length || p.stock >= def.store) p.timer = Math.max(p.timer, def.every);
+    return made;
+}
+
+/** A meat buyer takes up to `take` pieces from la planta's storage and pays what they're worth. */
+function sellMeat(state, def) {
+    const p = state.planta;
+    const count = Math.min(p?.stock || 0, def.take);
+    if (!count) return { count: 0, pesos: 0, fine: 0, broken: 0 };
+    const pesos = Math.round((p.worth * count) / p.stock);
+    p.stock -= count;
+    p.worth = p.stock ? p.worth - pesos : 0;
+    state.pesos += pesos;
+    state.stats.earned += pesos;
+    state.stats.meat += count;
+    state.stats.meatEarned += pesos;
+    return { count, pesos, fine: 0, broken: 0 };
 }
 
 /* ---------- la ruleta ---------- */

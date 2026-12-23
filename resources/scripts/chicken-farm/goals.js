@@ -23,6 +23,7 @@ export function goalMet(state, g) {
         case 'belt': return state.belt;
         case 'basket': return state.basket >= g.n;
         case 'incubator': return !!state.incubator;
+        case 'planta': return (state.planta?.level ?? -1) >= g.n;
         default: return false;
     }
 }

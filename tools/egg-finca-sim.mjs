@@ -32,7 +32,7 @@ const GAME = '../resources/scripts/chicken-farm/';
  * `react`: real seconds before the player acts on something (a threat, the neighbour, la vacuna).
  * `shoo`: share of threats the player notices and taps in time.
  * `boosts`: share of the boosts that turn up the player taps in time.
- * `vacuna`: 'pay' or 'refuse'.
+ * `vacuna`: 'pay' (unless the hens he'd take are worth less than his demand) or 'refuse'.
  * `speed`: game speed (1, 2 or 4).
  * `session`/`away`: minutes on the farm, then minutes away (offline catch-up), repeated. 0 = always there.
  * Attentive plays in one sitting; Sessions plays 10 minutes, then leaves for 2 hours (the offline cap).
@@ -127,6 +127,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     const O = await import(`${GAME}offline.js`);
     const R = await import(`${GAME}ruleta.js`);
     const X = await import(`${GAME}disease.js`);
+    const PL = await import(`${GAME}planta.js`);
 
     const P = PROFILES[profileId];
     const state = S.createState();
@@ -167,6 +168,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         // Disease: outbreaks (gallinazos seen), limed ones it stopped, hens dead and culled (live and away), cal and vet pesos.
         disease: { omens: 0, stopped: 0, dead: 0, culled: 0, away: 0, cal: 0, vet: 0 },
         ruletaPesos: 0, // pesos won minus pesos the DIAN took
+        churned: 0, // hens bought to go straight to la planta (nuggets)
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
         live: { seconds: 0, earned: 0 },
@@ -246,7 +248,24 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         const def = S.channelDef(id);
         if (def.needsArea && !S.hasArea(state, def.needsArea)) return areaOption();
         if (def.needsBasket && state.basket < def.needsBasket) return basketOption();
+        if (def.needsPlanta !== undefined && (state.planta?.level ?? -1) < def.needsPlanta) return plantaOption(def.needsPlanta);
         return { label: `channel ${id}`, cost: def.cost, run: () => S.buyChannel(state, id) };
+    }
+
+    /** La planta up to level `n` (El Potrero first). The player switches on the old hens going on their own as soon as it's built. */
+    function plantaOption(n = Infinity) {
+        if (S.plantaBlock(state)) return areaOption();
+        const next = S.nextPlanta(state);
+        if (!next || (state.planta?.level ?? -1) >= n) return null;
+        return {
+            label: `planta ${next.name}`,
+            cost: next.cost,
+            run: () => {
+                if (!S.buyPlanta(state)) return false;
+                state.planta.auto = true;
+                return true;
+            },
+        };
     }
 
     function basketOption() {
@@ -287,6 +306,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             case 'belt': return S.hasArea(state, D.BELT.needsArea) ? { label: 'belt', cost: D.BELT.cost, run: () => S.buyBelt(state) } : areaOption();
             case 'basket': return basketOption();
             case 'incubator': return incubatorOption();
+            case 'planta': return plantaOption(goal.n);
             default: return null;
         }
     }
@@ -324,6 +344,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
      * the hens are bought back at once. Old hens lay at 30% and keep their seats.
      */
     function renewOption() {
+        if (state.planta?.auto) return null; // la planta takes them on its own
         const k = S.leavingHens(state);
         if (k < Math.max(2, state.hens / 3)) return null;
         const retire = S.pastureBonus(state) < D.OLD_HENS.maxBonus;
@@ -346,9 +367,10 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     /** Things a player buys between goals: fixes for what's going wrong (bought when affordable), then the best laying buy. */
     function fillers() {
         const list = [renewOption()];
-        // Old hens piling up faster than the incubator renews them: its next level (at any price once a third is old).
-        const oldShare = S.oldHens(state) / state.hens;
-        if (oldShare > 0.15 && S.oldHens(state) - S.pendingChicks(state) > (S.incubatorDef(state)?.cap || 0) * 2) {
+        // Old hens (or their empty seats) piling up faster than the incubator renews them: its next level (at any price once a third is old).
+        // Seats to renew: the old hens, and the seats of the old hens la planta took.
+        const oldShare = S.seatsToRenew(state) / state.hens;
+        if (oldShare > 0.15 && S.seatsToRenew(state) - S.pendingChicks(state) > (S.incubatorDef(state)?.cap || 0) * 2) {
             const inc = incubatorOption();
             if (inc) list.push({ ...inc, anyPrice: oldShare > 1 / 3 });
         }
@@ -368,6 +390,14 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         if (t - lastKill < 300) list.push(defenceOption('fox'));
         // An outbreak killed hens lately: the vacunación.
         if (t - lastSick < 900) list.push(defenceOption('disease'));
+        // La planta: its storage filling up wants meat buyers; hens piling up in the corral, its next level.
+        if (state.planta) {
+            if (state.planta.stock >= S.plantaDef(state).store * 0.8) {
+                const meat = D.CHANNELS.filter((c) => c.meat).map((c) => (state.channels[c.id] || S.channelBlock(state, c) ? null : channelOption(c.id))).find(Boolean);
+                if (meat) list.push({ ...meat, anyPrice: true });
+            }
+            if (S.plantaQueue(state) > 40) list.push(plantaOption());
+        }
         return list.filter(Boolean);
     }
 
@@ -400,9 +430,23 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                 if (buy(fix.label, fix.run())) continue;
                 break;
             }
+            // With la planta built and the basket full, more laying only rots: the player saves instead.
+            if (state.planta && t - lastFull < 60) break;
             const p = productionOption();
             if (!p || p.cost > cap || p.cost > cash || !buy(p.label, p.run())) break;
         }
+    }
+
+    /**
+     * Nuggets: a piece sells for more than a broiler costs. While the corral
+     * is nearly empty and the storage has room, the player buys a truckload.
+     */
+    function churn() {
+        const def = S.plantaDef(state);
+        if (!def || !S.engordeOpen(state) || def.price <= D.PLANTA.engorde.cost) return;
+        if (S.plantaQueue(state) > 10 || state.planta.stock > def.store / 2) return;
+        if (state.pesos - feedReserve() < S.engordeCost() * 2) return;
+        m.churned += PL.buyBroilers(world);
     }
 
     /* --- the player's hands --- */
@@ -444,7 +488,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                 addLoss(e.count * D.EGG.price);
             } else if (e.type === 'vacunaHere') {
                 later(P.react, () => {
-                    const paid = T.answerVacuna(world, P.vacuna === 'pay');
+                    // 'pay': pay him, unless the hens he'd take after a no are worth less than what he asks.
+                    const pay = P.vacuna === 'pay' && e.demand <= S.vacunaTakes(state) * S.henCost(state);
+                    const paid = T.answerVacuna(world, pay);
                     if (paid === null) return;
                     if (paid) m.vacunaPaid += paid;
                     else m.vacunaRefused += 1;
@@ -596,6 +642,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             spinFree();
             checkGoals();
             shop();
+            churn();
         }
         if (active >= nextSample) {
             nextSample += 600;
@@ -638,6 +685,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         gripe: m.gripe,
         disease: m.disease,
         // Disease's cost against all income: hens lost (at their replacement price at the end), the cal and the vet.
+        planta: { sent: s.beneficiados, meat: s.meat, churned: m.churned, level: state.planta?.level ?? -1 },
+        meatShare: s.earned ? s.meatEarned / s.earned : 0,
         diseaseShare: s.earned ? ((m.disease.dead + m.disease.culled + m.disease.away) * S.henCost(state) + m.disease.cal + m.disease.vet) / s.earned : 0,
         ruletaShare: s.earned ? m.ruletaPesos / s.earned : 0,
         brokenShare: state.stats.broken / Math.max(1, state.stats.sold + state.stats.broken),
@@ -725,6 +774,8 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'Ruleta spins per run'.padEnd(36)} ${avg('spins').toFixed(1)} ${DIM(`(net pesos ${fmtPct(avg('ruletaShare'))} of income; gripe killed ${avg('gripe').toFixed(1)} hens a run)`)}`);
     const dz = (k) => runs.reduce((sum, r) => sum + r.disease[k], 0) / n;
     out.push(`  ${'Outbreaks per run'.padEnd(36)} ${dz('omens').toFixed(1)} ${DIM(`(cal stopped ${dz('stopped').toFixed(1)}; hens dead ${dz('dead').toFixed(1)}, culled ${dz('culled').toFixed(1)}, away ${dz('away').toFixed(1)}; cost ${fmtPct(avg('diseaseShare'))} of income)`)}`);
+    const pl = (k) => runs.reduce((sum, r) => sum + r.planta[k], 0) / n;
+    out.push(`  ${'La planta: hens sent per run'.padEnd(36)} ${pl('sent').toFixed(1)} ${DIM(`(broilers bought ${pl('churned').toFixed(1)}; pieces sold ${pl('meat').toFixed(1)}; meat ${fmtPct(avg('meatShare'))} of income; level at the end ${pl('level').toFixed(1)})`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 
     out.push('\nAt the end (medians)');

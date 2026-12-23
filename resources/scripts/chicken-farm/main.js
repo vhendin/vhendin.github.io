@@ -8,7 +8,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, GUARD, NEIGHBOUR, OFFLINE, RULETA, TEXT, TICK_MS, YARD } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, GUARD, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, YARD } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -23,6 +23,7 @@ import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
+import { buyBroilers, sendHens } from './planta.js';
 import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
 
 const root = document.getElementById('app');
@@ -142,6 +143,31 @@ function startGame(audio) {
         },
         buyHen() {
             if (S.buyHen(state)) syncHens(world, true);
+        },
+        buyPlanta() {
+            if (!S.buyPlanta(state)) return;
+            sfx('fanfare');
+            scene.centerOn(PLANTA.x - 40);
+            ui.say(TEXT.planta.bought[state.planta.level], 'surprised', 9000);
+        },
+        togglePlantaAuto() {
+            if (!S.togglePlantaAuto(state)) return;
+            sfx('pick');
+            ui.say(state.planta.auto ? TEXT.planta.autoOn : TEXT.planta.autoOff, state.planta.auto ? 'worried' : 'happy', 7000);
+        },
+        /** Send `n` hens from the front of the flock (what there is, if fewer). */
+        beneficiar(n) {
+            const count = sendHens(world, n);
+            if (!count) return;
+            sfx('cluck');
+            ui.say(TEXT.planta.sent(count), 'sad', 5000);
+        },
+        openPlanta() {
+            ui.openPlanta();
+        },
+        buyEngorde() {
+            const count = buyBroilers(world);
+            if (count) ui.say(TEXT.planta.engorde(count), 'sad', 5000);
         },
         buyIncubator() {
             if (!S.buyIncubator(state)) return;
@@ -279,7 +305,7 @@ function startGame(audio) {
      * buys (FANFARE), which play a fanfare of their own when they go through.
      */
     function withSounds(actions) {
-        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop']); // these play their own sound (buyCoop: when the coop is placed)
+        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop', 'buyPlanta']); // these play their own sound (buyCoop: when the coop is placed)
         for (const [name, run] of Object.entries(actions)) {
             if (typeof run !== 'function' || name === 'sound') continue;
             actions[name] = (...args) => {
@@ -449,6 +475,7 @@ function startGame(audio) {
             return;
         }
         if (scene.towerAt(x, y)) return ui.openTower();
+        if (scene.plantaAt(x, y)) return ui.openPlanta();
         const coop = scene.coopAt(x, y);
         if (coop >= 0) {
             // A coop with eggs in its roll-out tray: empty it. Otherwise open its panel.
@@ -517,6 +544,7 @@ function startGame(audio) {
                 }
             }
             if (event.type === 'channelSold') onChannelSold(event);
+            if (event.type.startsWith('planta') || event.type === 'bodyCarted') onPlanta(event);
             if (event.type === 'shot') onShot(event);
             if (event.type.startsWith('guard') || event.type.startsWith('vacunaS') || event.type === 'vacunaFled') onGuard(event);
             if (event.type === 'policeHere') {
@@ -900,8 +928,50 @@ function startGame(audio) {
         });
     }
 
+    /**
+     * La planta: hens off on their own (David says so the first time), bodies
+     * carted off, pieces made (a chop and feathers, if it's on screen), and a
+     * warning once when the storage fills up.
+     */
+    function onPlanta(event) {
+        if (event.type === 'plantaSent' && event.auto && !state.tips.includes('plantaFirstAuto')) {
+            state.tips.push('plantaFirstAuto');
+            ui.say(TEXT.planta.firstAuto(event.count), 'sad', 7000);
+        }
+        if (event.type === 'bodyCarted') {
+            scene.float('🌭', event.x, event.y - 10, 'small');
+            if (!state.tips.includes('plantaBody')) {
+                state.tips.push('plantaBody');
+                ui.say(TEXT.planta.firstBody, 'sad', 6000);
+            }
+        }
+        if (event.type === 'plantaMade') {
+            if (scene.onScreen(PLANTA.x)) {
+                sfx('chop');
+                scene.float('🪶', PLANTA.x - 10 + Math.random() * 20, PLANTA.y - 20, 'small');
+            }
+            const def = S.plantaDef(state);
+            if (state.planta.stock >= def.store && !warned.plantaFull) {
+                warned.plantaFull = true;
+                ui.say(TEXT.planta.full(def.product[1]), 'worried', 7000);
+            }
+        }
+    }
+
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
     function onChannelSold({ id, count, pesos, fine, broken }) {
+        const def = S.channelDef(id);
+        if (def.meat) {
+            if (count) {
+                sfx('coin');
+                warned.plantaFull = false;
+                scene.float(`+${formatPesos(pesos)}`, def.visit.stopX, 132, 'gold');
+                ui.say(TEXT.meatSold[id](formatNumber(count), S.plantaDef(state).product[count === 1 ? 0 : 1], formatPesos(pesos)));
+            } else {
+                ui.say(TEXT.meatEmpty(def.name), 'worried', 5000);
+            }
+            return;
+        }
         if (count) warned.basketFull = false;
         if (fine) sfx('nope');
         else if (count && id !== 'tienda') sfx('coin');
@@ -976,6 +1046,7 @@ function startGame(audio) {
             { icon: '🥚', label: t.laid, value: n(report.laid) },
             { icon: '🧺', label: t.collected, value: report.collected ? n(report.collected) : t.none },
             report.sold && { icon: '💰', label: t.sold(n(report.sold)), value: `+${formatPesos(report.earned)}` },
+            report.meat && { icon: '🍗', label: t.meat(n(report.meat)), value: `+${formatPesos(report.meatEarned)}` },
             report.spent && { icon: '🧳', label: t.spent, value: `−${formatPesos(report.spent)}` },
             report.fines && { icon: '📋', label: t.fines, value: `−${formatPesos(report.fines)}`, bad: true },
             report.vacuna && { icon: '🕶️', label: t.vacuna, value: `−${formatPesos(report.vacuna)}`, bad: true },
