@@ -14,6 +14,7 @@
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GUARD, PLANTA, ROAD_Y, THREATS, YARD } from './data.js';
 import { corralHens } from './planta.js';
+import { veganSpots } from './potrero.js';
 import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
@@ -610,7 +611,8 @@ export function createScene(host, sprites, world, { onTap }) {
      * La planta de beneficio on El Potrero, at work while there are hens in
      * the corral; the corral with the hens waiting in it (the front fence
      * over them), and the hens on their way there. Its threats: the
-     * inspector's seal over it, and the inspector on the road.
+     * inspector's seal over it, the inspector and the vegans on the road, and
+     * the hens the vegans freed running off.
      */
     function drawPlanta(time, cam, things) {
         const p = state.planta;
@@ -640,6 +642,20 @@ export function createScene(host, sprites, world, { onTap }) {
         // El inspector de sanidad on the road (potrero.js).
         const v = world.inspector;
         if (v) things.push([ROAD_Y, sprites.inspector[v.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle'], Math.round(v.x), ROAD_Y, v.flip]);
+        // The vegans: walking, or chanting in front of the corral (their placards go up and down out of step).
+        const vg = world.veganos;
+        if (vg) {
+            veganSpots(vg).forEach((m, i) => {
+                const walking = vg.phase !== 'protest' && Math.floor(time / (vg.run ? 90 : 170) + i) % 2;
+                const chant = vg.phase === 'protest' && Math.floor(time / 300 + i * 0.7) % 2;
+                things.push([ROAD_Y + i * 0.01, sprites[`vegano${m.look}`][walking ? 'walk' : 'idle'], Math.round(m.x), ROAD_Y - (chant ? 1 : 0), vg.flip]);
+            });
+        }
+        // The hens they let out, running for the back fence.
+        for (const hen of world.runaways) {
+            const bob = Math.floor(time / 80 + hen.anim) % 2;
+            things.push([hen.y, sprites.hen.idle, hen.x, hen.y - bob, false]);
+        }
     }
 
     /** The inspector's seal over la planta (its sprite `img`): yellow-and-black tape in a cross, and a white notice in the middle. */

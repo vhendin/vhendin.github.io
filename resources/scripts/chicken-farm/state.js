@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, WORKERS,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS,
 } from './data.js';
 
 export function createState() {
@@ -53,7 +53,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0 },
     };
 }
 
@@ -614,7 +614,7 @@ function addYoung(state, n) {
  * plucked alive, `ruanas` they wear ruanas (and lay as before).
  * Its threats (potrero.js): `sealed` game seconds left under the
  * inspector's seal; `timers` game seconds to each threat's next visit, by
- * kind ('inspector'), missing until la planta reaches its level.
+ * kind ('inspector', 'veganos'), missing until la planta reaches its level.
  */
 
 /** A new planta, at its first level. */
@@ -726,7 +726,7 @@ export function processPlanta(state, dt, max = Infinity) {
 /* ---------- la planta's threats: the timers, the inspector's seal ---------- */
 
 /** Threats by kind, as potrero.js and offline.js name them. */
-const PLANTA_THREATS = { inspector: INSPECTOR };
+const PLANTA_THREATS = { inspector: INSPECTOR, veganos: VEGANOS };
 
 /**
  * Count down to a planta threat's next visit (`dt` game seconds). Its timer
@@ -773,6 +773,25 @@ export function payInspector(state, pesos) {
 export function sealPlanta(state) {
     state.planta.sealed = INSPECTOR.sealed;
     state.stats.sealed += 1;
+}
+
+/** Tinto and empanadas for the vegans at the corral. */
+export const empanadasCost = (state) => plantaPrice(state, VEGANOS.empanadas, VEGANOS.min);
+
+/** Pay for the empanadas (as much as there is). Returns the pesos paid. */
+export function payEmpanadas(state) {
+    const paid = Math.min(state.pesos, empanadasCost(state));
+    state.pesos -= paid;
+    state.stats.empanadas += paid;
+    return paid;
+}
+
+/** The vegans open the corral: every hen waiting in it runs off. Returns how many. */
+export function freeCorral(state) {
+    const count = plantaQueue(state);
+    state.planta.queue = [];
+    state.stats.freed += count;
+    return count;
 }
 
 export const plantaSealed = (state) => (state.planta?.sealed || 0) > 0;

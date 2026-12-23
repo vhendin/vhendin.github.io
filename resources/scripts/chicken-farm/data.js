@@ -256,6 +256,32 @@ export const INSPECTOR = {
 };
 
 /**
+ * Activistas veganos, from the desplumadora up: `count` of them walk in along
+ * the road from the right and protest in front of the corral (the first at
+ * `x`, the others `gap` px behind) for `protest` real seconds, and no meat
+ * buyer stops while they're there. Tap them: David brings out tinto and
+ * empanadas (`empanadas` minutes of la planta, at least `min`) and they leave.
+ * Left alone, they open the corral at the end and every hen in it runs off
+ * into the monte (`run` px a second). Shot (la escopeta, or a stray of Don
+ * Efraín's), the video goes viral: every meat buyer drops la planta (bought
+ * again in the shop), and the police captain comes. Away, they free the
+ * corral, once per absence.
+ */
+export const VEGANOS = {
+    from: 1,
+    first: [300, 480],
+    every: [720, 1080],
+    count: 3,
+    protest: 30,
+    empanadas: 0.25,
+    min: 20_000,
+    x: 512,
+    gap: 14,
+    speed: 26,
+    run: 40,
+};
+
+/**
  * Boosts: now and then, while the farm is played, one turns up in the yard
  * for `lies` real seconds; tap it to use it. The first comes `first` game
  * seconds into the game (from `minHens` hens), then one every `every` game
@@ -1126,6 +1152,7 @@ export const TEXT = {
             // After a shot official, by who it was: the captain comes himself.
             why: {
                 inspector: (pesos) => `The police captain at the gate, hat in his hands. "An inspector de sanidad was shot on the road to your planta, don David. A public servant." No mordida for that. The fine: ${pesos}.`,
+                vegano: (pesos) => `The police captain at the gate, a news van behind him. "Half the country has seen the video, don David. Half the country wants you in jail. The other half wants your recipe." No mordida, with the cameras on. The fine: ${pesos}.`,
             },
         },
     },
@@ -1190,6 +1217,7 @@ export const TEXT = {
         eaten: 'Eggs the chucha ate',
         vacuna: 'La vacuna (the family paid)',
         inspector: 'The health inspector\'s fine (the family paid)',
+        freed: (n) => `Vegans freed ${n === 1 ? 'a hen' : `${n} hens`} from the corral`,
         sick: (n) => `Gripe aviar: ${n === 1 ? 'a hen' : `${n} hens`} died. The family burned them`,
         meat: (n) => `Sold ${n} pieces from la planta`,
         almohadas: (n) => `La abuela sold ${n} ${n === '1' ? 'pillow' : 'pillows'}`,
@@ -1331,6 +1359,16 @@ export const TEXT = {
         reopened: 'The seal is off. La planta is back to work. The hens in the corral had a nice few minutes.',
         sealedSale: (name) => `${name} came for meat, saw the SELLADO tape and drove off. Nobody buys from a sealed planta.`,
         shot: 'I shot the inspector de sanidad. Clipboard and all. That\'s one inspection la planta passed. The police will want a word.',
+    },
+    // Activistas veganos at the corral (potrero.js, main.js).
+    veganos: {
+        here: (pesos) => `Vegans at the corral! Signs, a megaphone, "¡ASESINO!". No meat buyer will stop while they're there, and they keep eyeing the gate. Tap them: I'll bring out tinto and empanadas (${pesos}).`,
+        fed: (pesos) => `I brought them tinto and empanadas, ${pesos}. They loved them. Then one asked what was in the empanadas. They left very fast, and very pale.`,
+        freed: (n) => (n === 1 ? 'They opened the corral! One hen ran off into the monte. The vegans cheered. She looked back, once.' : `They opened the corral! ${n} hens ran off into the monte, the vegans cheering behind them. Free at last. The zorro says thanks.`),
+        freedNone: 'They opened the corral. It was empty. They took a selfie with the gate and went home.',
+        picket: (name) => `${name} saw the vegans at the corral and kept driving. Nobody crosses a picket line with a cooler full of pollo.`,
+        shot: 'I shot a vegan. On the road. In front of the other two, and their phones. It\'s on TikTok already. It\'s on the news. Every meat buyer just dropped la planta.',
+        shotNoBuyers: 'I shot a vegan. On the road. In front of the other two, and their phones. It\'s on TikTok already. Nobody will buy our meat for a while. Nobody did anyway.',
     },
     tiendaTook: (n, pesos) => `Don Chepe took ${n} eggs. ${pesos} on fiado: he pays later.`,
     fiadoPaid: (pesos) => `Don Chepe paid his fiado: ${pesos}. ¡Milagro!`,

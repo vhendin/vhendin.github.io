@@ -8,7 +8,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GUARD, INSPECTOR, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, YARD } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GUARD, INSPECTOR, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, VEGANOS, YARD } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -24,7 +24,7 @@ import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
-import { answerInspector } from './potrero.js';
+import { answerInspector, feedVeganos } from './potrero.js';
 import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost, workerAt } from './world.js';
 
 const root = document.getElementById('app');
@@ -469,6 +469,7 @@ function startGame(audio) {
             return;
         }
         if (shooThreat(world, x, y, radius)) return; // its sound comes with the threatStopped event
+        if (feedVeganos(world, x, y, radius) !== null) return; // David's word comes with the veganFed event
         if (vultureAt(world, x, y, radius)) return lime();
         const sick = sickHenAt(world, x, y, radius);
         if (sick && cullHen(world, sick)) return; // its sound comes with the henCulled event
@@ -590,6 +591,7 @@ function startGame(audio) {
                 ui.say(TEXT.escopeta.family.took(formatPesos(event.pesos)), 'worried', 7000);
             }
             if (event.type.startsWith('inspector') || event.type === 'plantaReopened') onInspector(event);
+            if (event.type.startsWith('vegan')) onVeganos(event);
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -797,7 +799,7 @@ function startGame(audio) {
      * vacuna man: vehicles going up, sounds and feathers, and David on the
      * worst of it, in the lines of `t`. Returns true if he said anything.
      */
-    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, vehicles = [] }, t) {
+    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, veganos, viral = [], vehicles = [] }, t) {
         vehicles.forEach((v, i) => {
             setTimeout(() => {
                 scene.explode(v.x, v.y);
@@ -806,7 +808,7 @@ function startGame(audio) {
             }, 60 + i * 250); // a chain of them goes off one after another
         });
         if (inspector) closeInspector?.();
-        if (neighbour || nephews.length || pets.length || inspector) setTimeout(() => sfx('yelp'), 150);
+        if (neighbour || nephews.length || pets.length || inspector || veganos) setTimeout(() => sfx('yelp'), 150);
         else if (robot) setTimeout(() => sfx('zap'), 120);
         else if (hens || chicks) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
@@ -814,6 +816,7 @@ function startGame(audio) {
             setTimeout(() => sfx('sad'), 700);
             ui.say(t.nephew(nephews), 'sad', 9000);
         } else if (vehicles.length) ui.say(t.vehicle[vehicles[0].kind], 'surprised', 10000);
+        else if (veganos) ui.say(viral.length ? TEXT.veganos.shot : TEXT.veganos.shotNoBuyers, 'sad', 10000);
         else if (inspector) ui.say(TEXT.inspector.shot, 'surprised', 9000);
         else if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
         else if (pets.length) ui.say(t.pet(pets), 'sad', 9000);
@@ -862,11 +865,11 @@ function startGame(audio) {
      * Something is after the farm: a threat at the fence or in the yard (not
      * running off), the gallinazo or an outbreak, la vacuna, the police or the
      * sister on their way or at the gate, a refused vacuna man walking off,
-     * or the inspector on his way to la planta. The music goes tense.
+     * the inspector on his way to la planta, or the vegans at its corral. The music goes tense.
      */
     function underAttack() {
-        const { threat: t, vacuna: v, police: p, family: f, disease: d, inspector: i } = world;
-        return (d && d.phase !== 'leaving') || (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving') || (f && f.phase !== 'leaving') || (i && i.phase !== 'leaving');
+        const { threat: t, vacuna: v, police: p, family: f, disease: d, inspector: i, veganos: g } = world;
+        return (d && d.phase !== 'leaving') || (t && t.phase !== 'flee') || (v && (v.phase !== 'leaving' || v.refused)) || (p && p.phase !== 'leaving') || (f && f.phase !== 'leaving') || (i && i.phase !== 'leaving') || (g && g.phase !== 'leaving');
     }
 
     /** Closes the open funeral question, if any. */
@@ -942,6 +945,27 @@ function startGame(audio) {
         } });
         const text = boss ? t.boss(formatPesos(fine)) : t.here(t.found[level], formatPesos(fine));
         closeInspector = ui.ask(text, choices, 'worried', () => (world.inspector?.phase === 'here' ? world.inspector.wait / world.inspector.waitFull : 0));
+    }
+
+    /**
+     * Los veganos (potrero.js): at the corral (the camera glides over, and
+     * David says to tap them), fed and gone, or the corral opened.
+     */
+    function onVeganos(event) {
+        const t = TEXT.veganos;
+        if (event.type === 'veganHere') {
+            sfx('whistle');
+            scene.centerOn(VEGANOS.x);
+            ui.say(t.here(formatPesos(S.empanadasCost(state))), 'surprised', 9000);
+        }
+        if (event.type === 'veganFed') {
+            sfx('buy');
+            ui.say(t.fed(formatPesos(event.pesos)), 'happy', 8000);
+        }
+        if (event.type === 'veganFreed') {
+            sfx(event.count ? 'sad' : 'nope');
+            ui.say(event.count ? t.freed(event.count) : t.freedNone, event.count ? 'sad' : 'worried', 8000);
+        }
     }
 
     /** Closes the open vacuna question, if any. */
@@ -1031,10 +1055,12 @@ function startGame(audio) {
     }
 
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
-    function onChannelSold({ id, count, pesos, fine, broken, sealed }) {
+    function onChannelSold({ id, count, pesos, fine, broken, sealed, picket }) {
         const def = S.channelDef(id);
         if (def.meat) {
-            if (sealed) {
+            if (picket) {
+                ui.say(TEXT.veganos.picket(def.name), 'worried', 6000);
+            } else if (sealed) {
                 ui.say(TEXT.inspector.sealedSale(def.name), 'worried', 6000);
             } else if (count) {
                 sfx('coin');
@@ -1126,6 +1152,7 @@ function startGame(audio) {
             report.fines && { icon: '📋', label: t.fines, value: `−${formatPesos(report.fines)}`, bad: true },
             report.vacuna && { icon: '🕶️', label: t.vacuna, value: `−${formatPesos(report.vacuna)}`, bad: true },
             report.inspector && { icon: '🥼', label: t.inspector, value: `−${formatPesos(report.inspector)}`, bad: true },
+            report.freed && { icon: '🪧', label: t.freed(report.freed), bad: true },
             report.spoiled && { icon: '🤢', label: t.spoiled, value: n(report.spoiled), bad: true },
             report.hungry && { icon: '🌽', label: t.hungry, bad: true },
             report.killed && { icon: '🕯️', label: t.killed(report.killed), bad: true },

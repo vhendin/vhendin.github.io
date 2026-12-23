@@ -170,7 +170,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         disease: { omens: 0, stopped: 0, dead: 0, culled: 0, away: 0, cal: 0, vet: 0 },
         ruletaPesos: 0, // pesos won minus pesos the DIAN took
         churned: 0, // hens bought to go straight to la planta (nuggets)
-        potrero: { inspector: 0, sealed: 0 }, // la planta's threats: pesos to the inspector, seals
+        potrero: { inspector: 0, sealed: 0, veganos: 0, empanadas: 0, freed: 0 }, // la planta's threats: pesos to the inspector, seals; vegan protests, pesos on empanadas, hens freed
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
         live: { seconds: 0, earned: 0 },
@@ -545,6 +545,18 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                 });
             } else if (e.type === 'inspectorIgnored') {
                 m.potrero.sealed += 1;
+            } else if (e.type === 'veganHere') {
+                // The vegans at the corral: tapped (fed) as often as a threat is.
+                m.potrero.veganos += 1;
+                if (Math.random() < P.shoo) {
+                    later(P.react * (0.5 + Math.random()), () => {
+                        const v = world.veganos;
+                        const pesos = v && PO.feedVeganos(world, v.x, D.ROAD_Y - 6, 10);
+                        if (pesos) m.potrero.empanadas += pesos;
+                    });
+                }
+            } else if (e.type === 'veganFreed') {
+                m.potrero.freed += e.count;
             } else if (e.type === 'vetRound') {
                 m.disease.vet += e.pesos;
             }
@@ -606,6 +618,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         m.fines += report.fines;
         m.vacunaPaid += report.vacuna;
         m.potrero.inspector += report.inspector;
+        m.potrero.freed += report.freed;
         m.disease.away += report.sick;
         if (report.sick) lastSick = t + seconds;
         m.loss[state.defences.length ? 'guarded' : 'open'] += report.killed * S.henCost(state) + report.eaten * D.EGG.price;
@@ -709,6 +722,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         meatShare: s.earned ? s.meatEarned / s.earned : 0,
         potrero: m.potrero,
         inspectorShare: s.earned ? m.potrero.inspector / s.earned : 0,
+        empanadaShare: s.earned ? m.potrero.empanadas / s.earned : 0,
         almohadas: s.almohadas,
         almohadaShare: s.earned ? s.almohadaEarned / s.earned : 0,
         diseaseShare: s.earned ? ((m.disease.dead + m.disease.culled + m.disease.away) * S.henCost(state) + m.disease.cal + m.disease.vet) / s.earned : 0,
@@ -802,6 +816,7 @@ function report(profileId, runs, opts, GOALS) {
     out.push(`  ${'La planta: hens sent per run'.padEnd(36)} ${pl('sent').toFixed(1)} ${DIM(`(broilers bought ${pl('churned').toFixed(1)}; pieces sold ${pl('meat').toFixed(1)}; meat ${fmtPct(avg('meatShare'))} of income; level at the end ${pl('level').toFixed(1)})`)}`);
     const po = (k) => runs.reduce((sum, r) => sum + r.potrero[k], 0) / n;
     out.push(`  ${'La planta\'s threats: inspector / income'.padEnd(36)} ${fmtPct(avg('inspectorShare'))} ${DIM(`(seals ${po('sealed').toFixed(1)} a run)`)}`);
+    out.push(`  ${'  vegan protests per run'.padEnd(36)} ${po('veganos').toFixed(1)} ${DIM(`(empanadas ${fmtPct(avg('empanadaShare'))} of income; hens freed ${po('freed').toFixed(1)})`)}`);
     out.push(`  ${'La abuela: pillows sold per run'.padEnd(36)} ${(runs.reduce((sum, r) => sum + r.almohadas, 0) / n).toFixed(1)} ${DIM(`(${fmtPct(avg('almohadaShare'))} of income)`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);
 

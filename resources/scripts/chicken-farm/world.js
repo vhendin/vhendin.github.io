@@ -15,7 +15,7 @@ import { pendingDisease, restoreDisease, stepDisease } from './disease.js';
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import { stepGuard } from './guard.js';
 import { stepPlanta } from './planta.js';
-import { pendingPotrero, restorePotrero, stepPotrero } from './potrero.js';
+import { pendingPotrero, picketing, restorePotrero, stepPotrero } from './potrero.js';
 import {
     addToBasket, ageBasket, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
@@ -31,8 +31,8 @@ export const roamWidth = (state) => state.areas.length * AREA_W;
 export function createWorld(state) {
     // `chiva`: the bus on the road while it comes to load ({ x, phase, wait }), else null.
     // `boost`: a boost lying in the yard ({ id, x, y, life }: real seconds left), else null.
-    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js. `disease`: see disease.js. `toPlanta`: see planta.js. `inspector`: see potrero.js.
-    const world = { hens: [], workers: [], chicks: [], toPlanta: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, inspector: null, inspectorLater: null, wrecks: [], visitSeen: {}, state, events: [] };
+    // `threat`, `corpses`, `pets`, `vacuna` and `revenge`: see threats.js. `disease`: see disease.js. `toPlanta`: see planta.js. `inspector`, `veganos`, `runaways`: see potrero.js.
+    const world = { hens: [], workers: [], chicks: [], toPlanta: [], boost: null, chiva: null, threat: null, disease: null, corpses: [], pets: [], vacuna: null, revenge: null, police: null, policeLater: null, family: null, familyLater: null, inspector: null, inspectorLater: null, veganos: null, runaways: [], wrecks: [], visitSeen: {}, state, events: [] };
     syncHens(world);
     syncWorkers(world);
     syncPets(world);
@@ -704,7 +704,9 @@ function stepChannels(world, dt) {
         }
         if (channel.timer <= 0) {
             channel.timer += def.every;
-            world.events.push({ type: 'channelSold', id: def.id, ...sellToChannel(state, def.id) });
+            // A meat buyer doesn't stop while the vegans picket the corral.
+            const sale = def.meat && picketing(world) ? { count: 0, pesos: 0, fine: 0, broken: 0, picket: true } : sellToChannel(state, def.id);
+            world.events.push({ type: 'channelSold', id: def.id, ...sale });
         }
     }
 }

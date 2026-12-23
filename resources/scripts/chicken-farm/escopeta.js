@@ -11,7 +11,7 @@
  * plant's tanker) blows up (a fireball that hits everything near it, that
  * buyer is gone until bought again, and the police come), the neighbour
  * runs off and sends the police, and a shot inspector de sanidad brings the
- * police captain.
+ * police captain (so does a shot vegan, whose video costs la planta every meat buyer).
  */
 
 import { CHANNELS, ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
@@ -42,7 +42,8 @@ export const canShoot = (world) => world.state.escopeta;
  * Fire at (x, y) in world px (the caller checks there are shells). Uses a
  * shell and does what the pellets hit; a hit vehicle blows up and its fireball
  * hits everything around it too. Returns { x, y, kill (the threat's kind, or
- * null), vacuna, hens, neighbour (her name, or null), nephews (their names),
+ * null), vacuna, inspector, veganos (how many), viral (the meat buyers lost
+ * over it), hens, neighbour (her name, or null), nephews (their names),
  * robot, chicks, pets (their names), vehicles (the ones that blew up: { kind,
  * x, y }, kind being the channel's id) }.
  */
@@ -67,7 +68,8 @@ export function fire(world, x, y) {
  * `gate: true` (his bullets too) it also hits a vacuna man at the gate.
  */
 export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = {}) {
-    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
+    const { state } = world;
+    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
@@ -75,11 +77,20 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
         else if (world.familyLater) world.familyLater.names.push(...result.nephews);
         else world.familyLater = { timer: rand(...ESCOPETA.family.after), names: [...result.nephews] };
     }
-    // The police come once, for the worst of it. A shot official brings the captain, who takes no mordida.
-    if ((result.neighbour || result.vehicles.length || result.inspector) && !world.police) {
+    // A shot vegan is on every phone: the meat buyers drop la planta.
+    if (result.veganos) {
+        for (const def of CHANNELS) {
+            if (!def.meat || !state.channels[def.id]) continue;
+            loseChannel(state, def.id);
+            result.viral.push(def.id);
+        }
+    }
+    // The police come once, for the worst of it. A shot official or vegan brings the captain, who takes no mordida.
+    if ((result.neighbour || result.vehicles.length || result.inspector || result.veganos) && !world.police) {
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
         if (result.vehicles.length) world.policeLater.chiva = result.vehicles[0].kind; // which vehicle: their line, and the bigger fine
         if (result.inspector) Object.assign(world.policeLater, { captain: true, why: 'inspector' });
+        if (result.veganos) Object.assign(world.policeLater, { captain: true, why: 'vegano' });
     }
     return result;
 }
@@ -111,6 +122,19 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
         world.inspector = null;
         world.inspectorLater = null; // nobody tells his jefe about the mordida now
         result.inspector = true;
+    }
+    // The vegans at the corral: the one hit dies, the others run.
+    const vg = world.veganos;
+    if (vg) {
+        for (const m of [...vg.members]) {
+            const x = vg.x + m.dx;
+            if (!hit(x, ROAD_Y, BOX.person)) continue;
+            vg.members.splice(vg.members.indexOf(m), 1);
+            world.corpses.push({ x, y: ROAD_Y, flip: vg.flip, time: THREATS.corpse, kind: `vegano${m.look}` });
+            result.veganos += 1;
+        }
+        if (result.veganos) Object.assign(vg, { phase: 'leaving', run: true, flip: false });
+        if (!vg.members.length) world.veganos = null;
     }
     // From the end of the list, so the indices of the hens still to check (and their hen order) stay put.
     for (let i = world.hens.length - 1; i >= 0 && state.hens > 1; i--) {

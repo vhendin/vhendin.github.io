@@ -1252,6 +1252,32 @@ const inspectorTop = [
 const inspectorMan = [...inspectorTop, '....AA..AA....', '....AA..AA....', '...kkk..kkk...'];
 const inspectorWalk = [...inspectorTop, '.....AA.AA....', '....AA...AA...', '...kk.....kk..'];
 
+/**
+ * A vegan protester (16×22), a placard up on a pole in the right hand: long
+ * `hair` or short, a `shirt`, jeans. `sign` 0: ¡ASESINO! scrawled in red; 1:
+ * a hen with a heart; 2: a red X over a drumstick. `walk` swaps the legs.
+ */
+function vegano({ hair = 'd', long = false, shirt = 'h', sign = 0, walk = false } = {}) {
+    const p = paint(16, 22);
+    p.rect(6, 0, 10, 6, 'W').rect(6, 5, 10, 1, 'e');
+    if (sign === 0) p.rect(7, 1, 3, 1, 'r').rect(11, 1, 4, 1, 'r').rect(7, 3, 6, 1, 'r').px(14, 3, 'r').px(14, 2, 'r');
+    else if (sign === 1) p.rect(8, 2, 3, 2, 'L').px(11, 1, 'r').px(7, 3, 'Y').px(12, 2, 'r').px(13, 2, 'r').px(12, 3, 'r').px(13, 1, 'r').px(14, 1, 'r');
+    else p.rect(9, 2, 3, 2, 'L').px(12, 3, 'c').px(8, 1, 'r').px(13, 1, 'r').px(9, 2, 'r').px(12, 2, 'r').px(10, 3, 'r').px(11, 3, 'r').px(8, 4, 'r').px(13, 4, 'r');
+    p.rect(11, 6, 1, 8, 'n');
+    // Head: hair, face, eyes.
+    p.rect(4, 6, 5, 1, hair).rect(3, 7, 7, 1, hair).rect(3, 8, 1, 2, hair).rect(9, 8, 1, 1, hair);
+    p.rect(4, 8, 5, 4, 'p').px(5, 9, 'k').px(7, 9, 'k').px(6, 11, 'P');
+    if (long) p.rect(3, 8, 1, 6, hair).rect(9, 8, 1, 5, hair);
+    p.rect(5, 12, 3, 1, 'p');
+    // Shirt, the left arm down, the right up to the pole.
+    p.rect(3, 13, 7, 5, shirt).rect(2, 14, 1, 3, shirt).px(2, 17, 'p').rect(10, 12, 1, 2, shirt).px(10, 11, 'p').px(11, 11, 'p');
+    // Jeans and shoes.
+    if (walk) p.rect(4, 18, 2, 3, 'B').rect(7, 18, 2, 2, 'B').rect(8, 20, 2, 1, 'B').rect(3, 21, 3, 1, 'k').rect(8, 21, 3, 1, 'k');
+    else p.rect(4, 18, 2, 3, 'B').rect(7, 18, 2, 3, 'B').rect(3, 21, 3, 1, 'k').rect(7, 21, 3, 1, 'k');
+    return p.rows();
+}
+const VEGAN_LOOKS = [{ hair: 'o', long: true, shirt: 'h', sign: 0 }, { hair: 'd', shirt: 'y', sign: 1 }, { hair: 'n', long: true, shirt: 's', sign: 2 }];
+
 /** La escopeta (16×4), for its button: wooden stock, grey double barrel, trigger. */
 const shotgun = [
     'nnn.............',
@@ -1484,6 +1510,9 @@ export const SPRITES = {
     vacuna: { outline: true, frames: { idle: vacunaMan, walk: vacunaWalk } },
     police: { outline: true, frames: { idle: policeMan, walk: policeWalk } },
     inspector: { outline: true, frames: { idle: inspectorMan, walk: inspectorWalk } },
+    // The vegans at the corral, each with a placard, and shot (lying on the road, the placard beside them).
+    ...Object.fromEntries(VEGAN_LOOKS.map((look, i) => [`vegano${i}`, { outline: true, frames: { idle: vegano(look), walk: vegano({ ...look, walk: true }) } }])),
+    ...Object.fromEntries(VEGAN_LOOKS.map((look, i) => [`vegano${i}Dead`, { outline: true, frames: { idle: lyingDown(vegano(look)) } }])),
     shotgun: { outline: true, frames: { idle: shotgun } },
     tower: { outline: true, frames: { idle: tower } },
     incubator0: { outline: true, frames: { idle: incubatorBox(true), b: incubatorBox(false) } },
