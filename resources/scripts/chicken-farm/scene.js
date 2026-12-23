@@ -19,7 +19,7 @@ import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, naked, oldHens, perkDef, plantaWorks, trayCap, workerDef } from './state.js';
+import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, naked, oldHens, perkDef, plantaWorks, powerOut, trayCap, workerDef } from './state.js';
 import { WORLD_W, roadVisit } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -611,7 +611,8 @@ export function createScene(host, sprites, world, { onTap }) {
      * La planta de beneficio on El Potrero, at work while there are hens in
      * the corral; the corral with the hens waiting in it (the front fence
      * over them), and the hens on their way there. Its threats: the
-     * inspector's seal over it, the Candado on its cold room, the inspector
+     * dark in an apagón, its Planta eléctrica, the inspector's seal over it,
+     * the Candado on its cold room, the inspector
      * and the vegans on the road, the hens the vegans freed running off, and
      * a meat thief.
      */
@@ -621,7 +622,12 @@ export function createScene(host, sprites, world, { onTap }) {
         const waiting = corralHens(world);
         const working = waiting > 0 && p.stock < PLANTA.levels[p.level].store && plantaWorks(state);
         const img = sprites[`planta${p.level}`][working && Math.floor(time / 260) % 2 ? 'b' : 'idle'];
-        things.push([PLANTA.y, img, PLANTA.x, PLANTA.y, false]);
+        // In an apagón (no generator) la planta stands dark, a candle flickering in its window.
+        const dark = powerOut(state);
+        things.push([PLANTA.y, dark ? darkened(img) : img, PLANTA.x, PLANTA.y, false]);
+        if (dark && p.level >= 2) things.push([PLANTA.y + 0.004, () => drawCandle(img, time)]);
+        // The Planta eléctrica behind the cold room: running, shaking and smoking, while the power's out.
+        if (p.generador) things.push([PLANTA.y - 0.5, sprites.generador[p.apagon > 0 && Math.floor(time / 90) % 2 ? 'run' : 'idle'], PLANTA.x + 47, PLANTA.y - 1, false]);
         const [x0, x1] = PLANTA.corral.x;
         const [y0, y1] = PLANTA.corral.y;
         const cx = (x0 + x1) / 2;
@@ -667,6 +673,32 @@ export function createScene(host, sprites, world, { onTap }) {
             const bob = Math.floor(time / 80 + hen.anim) % 2;
             things.push([hen.y, sprites.hen.idle, hen.x, hen.y - bob, false]);
         }
+    }
+
+    /** A sprite in the dark (an apagón): a darkened copy, made once. */
+    const darkCopies = new WeakMap();
+    function darkened(img) {
+        let copy = darkCopies.get(img);
+        if (copy) return copy;
+        const { canvas, ctx: c } = makeCanvas(img.width, img.height, 1);
+        copy = canvas;
+        c.drawImage(img, 0, 0);
+        c.globalCompositeOperation = 'source-atop';
+        c.fillStyle = 'rgba(20, 16, 40, 0.5)';
+        c.fillRect(0, 0, img.width, img.height);
+        darkCopies.set(img, copy);
+        return copy;
+    }
+
+    /** A candle in the line building's window (its sprite `img`), flickering. */
+    function drawCandle(img, time) {
+        const left = Math.round(PLANTA.x - img.width / 2) + 1;
+        const x = left + 36;
+        const y = PLANTA.y - 15; // the window's sill: its bottom row is 13 px over the feet
+        ctx.fillStyle = PALETTE.W;
+        ctx.fillRect(x, y, 1, 2);
+        ctx.fillStyle = Math.floor(time / 140) % 3 ? PALETTE.o : PALETTE.O;
+        ctx.fillRect(x, y - 2 + (Math.floor(time / 200) % 2), 1, 2);
     }
 
     /** La planta's Candado: a brass padlock on a chain across the cold room's door. */
@@ -772,13 +804,14 @@ export function createScene(host, sprites, world, { onTap }) {
         // La incubadora, in front of the house's left wall: its light blinks.
         if (state.incubator) {
             const level = Math.min(2, state.incubator.level);
-            things.push([INCUBATOR_SPOT.y, sprites[`incubator${level}`][Math.floor(time / 700) % 4 ? 'idle' : 'b'], INCUBATOR_SPOT.x - (level === 2 ? 6 : 0), INCUBATOR_SPOT.y, false]);
+            const lit = !powerOut(state) && Math.floor(time / 700) % 4; // dark in an apagón
+            things.push([INCUBATOR_SPOT.y, sprites[`incubator${level}`][lit ? 'idle' : 'b'], INCUBATOR_SPOT.x - (level === 2 ? 6 : 0), INCUBATOR_SPOT.y, false]);
         }
         // Where the basket's eggs wait: la canasta, then el huacal, filling up; from the third level a
         // storeroom against the house too, and at the fourth a cold room with its fan turning.
         const fill = !state.eggs ? 'empty' : state.eggs < basketCap(state) / 2 ? 'some' : 'full';
         things.push([BASKET_SPOT.y, sprites[state.basket ? 'huacal' : 'canasta'][fill], BASKET_SPOT.x, BASKET_SPOT.y, false]);
-        if (state.basket >= 3) things.push([ROOM_SPOT.y, sprites.coldroom[Math.floor(time / 120) % 2 ? 'b' : 'idle'], ROOM_SPOT.x, ROOM_SPOT.y, false]);
+        if (state.basket >= 3) things.push([ROOM_SPOT.y, sprites.coldroom[!powerOut(state) && Math.floor(time / 120) % 2 ? 'b' : 'idle'], ROOM_SPOT.x, ROOM_SPOT.y, false]);
         else if (state.basket === 2) things.push([ROOM_SPOT.y, sprites.storeroom.idle, ROOM_SPOT.x, ROOM_SPOT.y, false]);
         // The feed sacks against the house: none when the feed's gone, three with 3 minutes or more left.
         const left = state.feed / Math.max(1e-9, feedPerSecond(state));

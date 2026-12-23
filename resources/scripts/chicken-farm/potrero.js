@@ -12,6 +12,7 @@
  *       room's door; the Candado may stop him there) → load (his sack) →
  *       flee (back over the fence; gone, the meat is stolen). A tap chases
  *       him off at any point, and he drops the sack.
+ *   el apagón – the power goes out for a while (the rules are in state.js).
  *
  * Runtime only, like la vacuna: a reload brings a visitor back from the road
  * (pendingVisits in world.js).
@@ -19,7 +20,7 @@
 
 import { AREA_W, AREAS, INSPECTOR, LADRON, PLANTA, ROAD_Y, VEGANOS } from './data.js';
 import { FENCE_Y } from './threats.js';
-import { candadoStops, freeCorral, inspectorDemand, meatStolen, returnMeat, stealMeat, inspectorFails, payEmpanadas, payInspector, plantaSealed, plantaThreatDue, sealPlanta, tickPlanta } from './state.js';
+import { candadoStops, startApagon, freeCorral, inspectorDemand, meatStolen, returnMeat, stealMeat, inspectorFails, payEmpanadas, payInspector, plantaSealed, plantaThreatDue, sealPlanta, tickPlanta } from './state.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const WORLD_W = AREAS.length * AREA_W;
@@ -28,7 +29,10 @@ const WORLD_W = AREAS.length * AREA_W;
 export function stepPotrero(world, dt, real) {
     const { state } = world;
     if (!state.planta) return;
-    if (tickPlanta(state, dt).reopened) world.events.push({ type: 'plantaReopened' });
+    const tick = tickPlanta(state, dt);
+    if (tick.reopened) world.events.push({ type: 'plantaReopened' });
+    if (tick.back) world.events.push({ type: 'apagonBack', lost: tick.lost, lostWorth: tick.lostWorth, generator: state.planta.generador });
+    if (plantaThreatDue(state, 'apagon', dt) && !(state.planta.apagon > 0)) world.events.push({ type: 'apagonOut', generator: state.planta.generador, ...startApagon(state) });
     stepInspector(world, dt, real);
     stepVeganos(world, dt, real);
     stepRunaways(world, dt);

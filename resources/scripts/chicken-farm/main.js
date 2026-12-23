@@ -186,6 +186,11 @@ function startGame(audio) {
             sfx('fanfare');
             ui.say(TEXT.planta.ruanasBought, 'sad', 9000);
         },
+        buyGenerador() {
+            if (!S.buyGenerador(state)) return;
+            sfx('buy');
+            ui.say(TEXT.apagon.bought, 'happy', 6000);
+        },
         buyCandado() {
             if (!S.buyCandado(state)) return;
             sfx('buy');
@@ -599,6 +604,7 @@ function startGame(audio) {
             if (event.type.startsWith('inspector') || event.type === 'plantaReopened') onInspector(event);
             if (event.type.startsWith('vegan')) onVeganos(event);
             if (event.type.startsWith('ladron')) onLadron(event);
+            if (event.type.startsWith('apagon')) onApagon(event);
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -1007,6 +1013,25 @@ function startGame(audio) {
         }
     }
 
+    /**
+     * El apagón: the power goes (the first time without a generator, David
+     * points at the Planta eléctrica), or the generator takes over, and the
+     * power comes back (with what went off in la planta's cold room).
+     */
+    function onApagon(event) {
+        const t = TEXT.apagon;
+        if (event.type === 'apagonOut') {
+            sfx(event.generator ? 'moto' : 'zap');
+            const first = !event.generator && !state.tips.includes('apagon');
+            if (first) state.tips.push('apagon');
+            ui.say(event.generator ? t.generator(formatPesos(event.diesel)) : first ? t.outFirst : t.out, event.generator ? 'happy' : 'worried', first ? 10000 : 7000);
+        }
+        if (event.type === 'apagonBack' && !event.generator) {
+            sfx(event.lost ? 'spoil' : 'powerup');
+            ui.say(event.lost ? t.backLost(formatNumber(event.lost), formatPesos(event.lostWorth)) : t.back, event.lost ? 'sad' : 'happy', 7000);
+        }
+    }
+
     /** Closes the open vacuna question, if any. */
     let closeVacuna = null;
 
@@ -1193,6 +1218,8 @@ function startGame(audio) {
             report.inspector && { icon: '🥼', label: t.inspector, value: `−${formatPesos(report.inspector)}`, bad: true },
             report.freed && { icon: '🪧', label: t.freed(report.freed), bad: true },
             report.stolen && { icon: '🥷', label: t.stolen, value: formatNumber(report.stolen), bad: true },
+            report.apagon && { icon: '🕯️', label: t.apagon, value: formatNumber(report.apagon), bad: true },
+            report.diesel && { icon: '⛽', label: t.diesel, value: `−${formatPesos(report.diesel)}` },
             report.spoiled && { icon: '🤢', label: t.spoiled, value: n(report.spoiled), bad: true },
             report.hungry && { icon: '🌽', label: t.hungry, bad: true },
             report.killed && { icon: '🕯️', label: t.killed(report.killed), bad: true },

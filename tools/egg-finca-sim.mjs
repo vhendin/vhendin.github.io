@@ -170,7 +170,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         disease: { omens: 0, stopped: 0, dead: 0, culled: 0, away: 0, cal: 0, vet: 0 },
         ruletaPesos: 0, // pesos won minus pesos the DIAN took
         churned: 0, // hens bought to go straight to la planta (nuggets)
-        potrero: { inspector: 0, sealed: 0, veganos: 0, empanadas: 0, freed: 0, thieves: 0, stolen: 0, stolenPesos: 0 }, // la planta's threats: pesos to the inspector, seals; vegan protests, pesos on empanadas, hens freed; meat thieves, pieces and pesos they got away with
+        potrero: { inspector: 0, sealed: 0, veganos: 0, empanadas: 0, freed: 0, thieves: 0, stolen: 0, stolenPesos: 0, apagones: 0, lost: 0, lostPesos: 0, diesel: 0 }, // la planta's threats: pesos to the inspector, seals; vegan protests, pesos on empanadas, hens freed; meat thieves, pieces and pesos they got away with
         hungry: 0, // game seconds with no feed
         full: 0, // game seconds with the basket (nearly) full
         live: { seconds: 0, earned: 0 },
@@ -408,6 +408,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                 if (meat) list.push({ ...meat, anyPrice: true });
             }
             if (S.plantaQueue(state) > 40) list.push(plantaOption());
+            // An apagón spoiled meat: the Planta eléctrica.
+            if (m.potrero.lost && !state.planta.generador && !S.generadorBlock(state)) list.push({ label: 'generador', cost: D.PLANTA.generador.cost, run: () => S.buyGenerador(state) });
             // A thief got away with meat: the Candado.
             if (m.potrero.stolen && !state.planta.candado && !S.candadoBlock(state)) list.push({ label: 'candado', cost: D.PLANTA.candado.cost, run: () => S.buyCandado(state) });
         }
@@ -567,6 +569,12 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
                         if (th) PO.shooLadron(world, th.x, th.y - 2, 10);
                     });
                 }
+            } else if (e.type === 'apagonOut') {
+                m.potrero.apagones += 1;
+                m.potrero.diesel += e.diesel;
+            } else if (e.type === 'apagonBack') {
+                m.potrero.lost += e.lost;
+                m.potrero.lostPesos += e.lostWorth;
             } else if (e.type === 'ladronGone') {
                 m.potrero.stolen += e.count;
                 m.potrero.stolenPesos += e.pesos;
@@ -633,6 +641,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         m.potrero.inspector += report.inspector;
         m.potrero.freed += report.freed;
         m.potrero.stolen += report.stolen;
+        m.potrero.lost += report.apagon;
+        m.potrero.diesel += report.diesel;
         m.disease.away += report.sick;
         if (report.sick) lastSick = t + seconds;
         m.loss[state.defences.length ? 'guarded' : 'open'] += report.killed * S.henCost(state) + report.eaten * D.EGG.price;
@@ -738,6 +748,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
         inspectorShare: s.earned ? m.potrero.inspector / s.earned : 0,
         empanadaShare: s.earned ? m.potrero.empanadas / s.earned : 0,
         stolenShare: s.earned ? m.potrero.stolenPesos / s.earned : 0,
+        apagonShare: s.earned ? (m.potrero.lostPesos + m.potrero.diesel) / s.earned : 0,
         almohadas: s.almohadas,
         almohadaShare: s.earned ? s.almohadaEarned / s.earned : 0,
         diseaseShare: s.earned ? ((m.disease.dead + m.disease.culled + m.disease.away) * S.henCost(state) + m.disease.cal + m.disease.vet) / s.earned : 0,
@@ -832,6 +843,7 @@ function report(profileId, runs, opts, GOALS) {
     const po = (k) => runs.reduce((sum, r) => sum + r.potrero[k], 0) / n;
     out.push(`  ${'La planta\'s threats: inspector / income'.padEnd(36)} ${fmtPct(avg('inspectorShare'))} ${DIM(`(seals ${po('sealed').toFixed(1)} a run)`)}`);
     out.push(`  ${'  meat thieves per run'.padEnd(36)} ${po('thieves').toFixed(1)} ${DIM(`(pieces stolen ${po('stolen').toFixed(1)}, ${fmtPct(avg('stolenShare'))} of income live)`)}`);
+    out.push(`  ${'  apagones per run'.padEnd(36)} ${po('apagones').toFixed(1)} ${DIM(`(pieces gone off ${po('lost').toFixed(1)}; lost and diesel ${fmtPct(avg('apagonShare'))} of income live)`)}`);
     out.push(`  ${'  vegan protests per run'.padEnd(36)} ${po('veganos').toFixed(1)} ${DIM(`(empanadas ${fmtPct(avg('empanadaShare'))} of income; hens freed ${po('freed').toFixed(1)})`)}`);
     out.push(`  ${'La abuela: pillows sold per run'.padEnd(36)} ${(runs.reduce((sum, r) => sum + r.almohadas, 0) / n).toFixed(1)} ${DIM(`(${fmtPct(avg('almohadaShare'))} of income)`)}`);
     out.push(`  ${'Threats per run'.padEnd(36)} ${avg('threats').toFixed(1)} ${DIM(`(tapped ${avg('shooed').toFixed(1)}, stopped by defences ${avg('stopped').toFixed(1)}; hens lost ${avg('killed').toFixed(1)}, of them to la vacuna ${avg('hensTaken').toFixed(1)})`)}`);

@@ -17,7 +17,7 @@ import { stepGuard } from './guard.js';
 import { stepPlanta } from './planta.js';
 import { pendingPotrero, picketing, restorePotrero, stepPotrero } from './potrero.js';
 import {
-    addToBasket, ageBasket, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, powerOut, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
 } from './state.js';
 import { facesBody, spawn, stepThreats, syncPets } from './threats.js';
 
@@ -606,6 +606,7 @@ function stepIncubator(world, dt) {
     stepChicks(world, dt);
 
     if (inc.eggs > 0) {
+        if (powerOut(state)) return; // no power, no heat: the eggs wait for the apagón to end
         inc.timer -= dt;
         if (inc.timer > 0) return;
         let hatched = 0;

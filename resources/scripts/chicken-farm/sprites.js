@@ -726,6 +726,23 @@ function plantaBuilding({ work = false, sign = null } = {}) {
 }
 
 /**
+ * La planta's Planta eléctrica (18×15): a yellow diesel generator on a
+ * trailer, a control panel, vents, an exhaust pipe. Running (`run`), its
+ * light is on, it shakes a pixel and the pipe puffs smoke.
+ */
+function generador(run) {
+    const p = paint(18, 15);
+    const dy = run ? 1 : 0;
+    p.rect(1, 5 - dy, 16, 7, 'y').rect(1, 5 - dy, 16, 1, 'o').rect(1, 11 - dy, 16, 1, 'Y');
+    p.rect(3, 7 - dy, 5, 3, 'a').px(4, 8 - dy, run ? 'r' : 'R').px(6, 8 - dy, 'k');
+    for (let x = 10; x < 16; x += 2) p.rect(x, 7 - dy, 1, 4, 'Y');
+    p.rect(13, 2 - dy, 2, 3, 'A');
+    if (run) p.px(12, 0, 'e').px(14, 0, 'a').px(13, 1, 'e');
+    p.rect(0, 12, 18, 1, 'A').rect(3, 13, 3, 2, 'k').px(4, 13, 'a').rect(12, 13, 3, 2, 'k').px(13, 13, 'a');
+    return p.rows();
+}
+
+/**
  * The corral where hens wait (80×36): a back fence of rough posts and two
  * rails, and the side posts, all behind the hens; the front fence (80×8),
  * with a gap for the gate on the right, is a sprite of its own, drawn in front of them.
@@ -1597,6 +1614,7 @@ export const SPRITES = {
     planta3: { outline: true, frames: { idle: plantaBuilding({ sign: 'salchichon' }), b: plantaBuilding({ work: true, sign: 'salchichon' }) } },
     planta4: { outline: true, frames: { idle: plantaBuilding({ sign: 'nuggets' }), b: plantaBuilding({ work: true, sign: 'nuggets' }) } },
     corralBack: { outline: false, frames: { idle: corralBack } },
+    generador: { outline: true, frames: { idle: generador(false), run: generador(true) } },
     corralFront: { outline: false, frames: { idle: corralFront } },
     fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },

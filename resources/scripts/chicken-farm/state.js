@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
 } from './data.js';
 
 export function createState() {
@@ -53,7 +53,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0 },
     };
 }
 
@@ -262,11 +262,13 @@ export function returnEggs(state, batches) {
     state.eggs += batches.reduce((sum, b) => sum + b.n, 0);
 }
 
-/** Basket eggs age by `dt` game seconds; the ones past the basket's shelf life are thrown out. Returns how many. */
+/** Basket eggs age by `dt` game seconds (faster in the cuarto frío during an apagón); the ones past the basket's shelf life are thrown out. Returns how many. */
 export function ageBasket(state, dt) {
     const life = basketLife(state);
     let rotted = 0;
-    for (const batch of state.basketAges) batch.age += dt;
+    // An apagón warms up the cuarto frío: its eggs go off faster.
+    const warm = state.basket >= 3 && powerOut(state) ? APAGON.eggAge : 1;
+    for (const batch of state.basketAges) batch.age += dt * warm;
     while (state.basketAges.length && state.basketAges[0].age >= life) rotted += state.basketAges.shift().n;
     state.eggs -= rotted;
     state.stats.rotted += rotted;
@@ -614,12 +616,15 @@ function addYoung(state, n) {
  * plucked alive, `ruanas` they wear ruanas (and lay as before).
  * Its threats (potrero.js): `sealed` game seconds left under the
  * inspector's seal; `timers` game seconds to each threat's next visit, by
- * kind ('inspector', 'veganos', 'ladron'), missing until la planta reaches
- * its level. `candado`: the cold room's padlock is bought.
+ * kind ('inspector', 'veganos', 'ladron', 'apagon'), missing until la planta
+ * reaches its level. `candado`: the cold room's padlock is bought.
+ * `generador`: the Planta eléctrica is bought. `apagon`: game seconds left
+ * of a power cut, `dark` how long it's been on, `rot` the fraction of a
+ * piece going off, `lost` the pieces it cost so far and `lostWorth` their pesos.
  */
 
 /** A new planta, at its first level. */
-const newPlanta = () => ({ level: 0, auto: false, queue: [], timer: PLANTA.levels[0].every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false, sealed: 0, candado: false, timers: {} });
+const newPlanta = () => ({ level: 0, auto: false, queue: [], timer: PLANTA.levels[0].every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false, sealed: 0, candado: false, generador: false, apagon: 0, dark: 0, rot: 0, lost: 0, lostWorth: 0, timers: {} });
 
 export const plantaDef = (state) => (state.planta ? PLANTA.levels[state.planta.level] : null);
 export const nextPlanta = (state) => PLANTA.levels[state.planta ? state.planta.level + 1 : 0] || null;
@@ -727,7 +732,7 @@ export function processPlanta(state, dt, max = Infinity) {
 /* ---------- la planta's threats: the timers, the inspector's seal ---------- */
 
 /** Threats by kind, as potrero.js and offline.js name them. */
-const PLANTA_THREATS = { inspector: INSPECTOR, veganos: VEGANOS, ladron: LADRON };
+const PLANTA_THREATS = { inspector: INSPECTOR, veganos: VEGANOS, ladron: LADRON, apagon: APAGON };
 
 /**
  * Count down to a planta threat's next visit (`dt` game seconds). Its timer
@@ -831,19 +836,75 @@ export function buyCandado(state) {
 
 export const plantaSealed = (state) => (state.planta?.sealed || 0) > 0;
 
-/** La planta can work hens: not under seal. */
-export const plantaWorks = (state) => !plantaSealed(state);
+/** An apagón is on and nothing makes up for it: no Planta eléctrica. */
+export const powerOut = (state) => (state.planta?.apagon || 0) > 0 && !state.planta.generador;
+
+/** La planta can work hens: not under seal, and with power. */
+export const plantaWorks = (state) => !plantaSealed(state) && !powerOut(state);
+
+/** Diesel for the Planta eléctrica, an outage. */
+export const dieselCost = (state) => plantaPrice(state, APAGON.diesel, APAGON.min);
+
+/** The power goes out for APAGON.lasts game seconds. With the Planta eléctrica it runs on diesel. Returns { diesel } (pesos paid for it). */
+export function startApagon(state) {
+    const p = state.planta;
+    p.apagon = rand(...APAGON.lasts);
+    p.dark = 0;
+    p.lost = 0;
+    p.lostWorth = 0;
+    state.stats.apagones += 1;
+    if (!p.generador) return { diesel: 0 };
+    state.stats.generated += 1;
+    const diesel = Math.min(state.pesos, dieselCost(state));
+    state.pesos -= diesel;
+    state.stats.diesel += diesel;
+    return { diesel };
+}
+
+/** The Planta eléctrica is for sale from the line up. Why not yet, or '' if it can be bought. */
+export const generadorBlock = (state) => (state.planta.level < APAGON.from ? `Needs the ${PLANTA.levels[APAGON.from].name}` : '');
+
+export function buyGenerador(state) {
+    if (!state.planta || state.planta.generador || generadorBlock(state) || !spend(state, PLANTA.generador.cost)) return false;
+    state.planta.generador = true;
+    return true;
+}
 
 /**
- * La planta's own clocks for `dt` game seconds: the seal runs out. Returns
- * { reopened } (true the moment the seal comes off).
+ * La planta's own clocks for `dt` game seconds: the seal runs out, and an
+ * apagón runs its course (without power, after APAGON.grace seconds, the
+ * cold room's storage goes off at APAGON.spoil a minute). Returns
+ * { reopened, back, lost, lostWorth }: the seal came off, the power came
+ * back (and `lost`, the pieces that went off in that outage, worth `lostWorth`).
  */
 export function tickPlanta(state, dt) {
     const p = state.planta;
-    if (!p) return { reopened: false };
+    if (!p) return { reopened: false, back: false, lost: 0, lostWorth: 0 };
     const sealed = p.sealed > 0;
     p.sealed = Math.max(0, p.sealed - dt);
-    return { reopened: sealed && p.sealed === 0 };
+    const result = { reopened: sealed && p.sealed === 0, back: false, lost: 0, lostWorth: 0 };
+    if (!(p.apagon > 0)) return result;
+    if (!p.generador && (p.dark += dt) > APAGON.grace && p.stock > 0) {
+        p.rot += (p.stock * APAGON.spoil * dt) / 60;
+        const n = Math.min(p.stock, Math.floor(p.rot));
+        if (n > 0) {
+            p.rot -= n;
+            const pesos = Math.round((p.worth * n) / p.stock);
+            p.stock -= n;
+            p.worth = p.stock ? p.worth - pesos : 0;
+            p.lost += n;
+            p.lostWorth += pesos;
+            state.stats.apagonLost += n;
+        }
+    }
+    p.apagon = Math.max(0, p.apagon - dt);
+    if (p.apagon === 0) {
+        result.back = true;
+        result.lost = p.lost;
+        result.lostWorth = p.lostWorth;
+        p.rot = 0;
+    }
+    return result;
 }
 
 /* ---------- down: feathers, la abuela's pillows, live plucking ---------- */

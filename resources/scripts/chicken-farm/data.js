@@ -220,6 +220,12 @@ export const PLANTA = {
         cost: 3_000_000,
         stop: 0.75,
     },
+    // Against el apagón (APAGON), from the line up. In Colombia a generator is a planta eléctrica: la planta gets a planta.
+    generador: {
+        name: 'Planta eléctrica',
+        desc: 'A diesel generator on a trailer behind the cold room. In Colombia a generator is a planta eléctrica: now la planta has a planta. It starts itself when the power goes, and keeps the line, the cold rooms and la incubadora running. It drinks diesel.',
+        cost: 8_000_000,
+    },
     autoName: 'Viejas a la planta',
     autoDesc: 'Old hens walk to la planta on their own as soon as they get old, and la incubadora fills their seats with pollitos.',
     sendName: 'Beneficiar',
@@ -309,6 +315,27 @@ export const LADRON = {
     x: 700,
     speed: 36,
     flee: 44,
+};
+
+/**
+ * El apagón, from the line up (it draws real power): the power goes out for
+ * `lasts` game seconds. La planta works no hens, la incubadora's eggs stop
+ * hatching, the egg Cuarto frío's eggs age `eggAge`× as fast, and after
+ * `grace` seconds la planta's cold room loses `spoil` of its storage a
+ * minute. La planta's Planta eléctrica (PLANTA.generador) keeps it all
+ * running, for `diesel` minutes of la planta (at least `min`) an outage.
+ * Away, it comes once per absence.
+ */
+export const APAGON = {
+    from: 2,
+    first: [420, 720],
+    every: [900, 1500],
+    lasts: [60, 150],
+    grace: 20,
+    spoil: 0.15,
+    eggAge: 5,
+    diesel: 0.5,
+    min: 100_000,
 };
 
 /**
@@ -1250,6 +1277,8 @@ export const TEXT = {
         inspector: 'The health inspector\'s fine (the family paid)',
         freed: (n) => `Vegans freed ${n === 1 ? 'a hen' : `${n} hens`} from the corral`,
         stolen: 'Pieces a meat thief got away with',
+        apagon: 'An apagón: pieces that went off in the cold room',
+        diesel: 'Diesel for the Planta eléctrica',
         sick: (n) => `Gripe aviar: ${n === 1 ? 'a hen' : `${n} hens`} died. The family burned them`,
         meat: (n) => `Sold ${n} pieces from la planta`,
         almohadas: (n) => `La abuela sold ${n} ${n === '1' ? 'pillow' : 'pillows'}`,
@@ -1404,6 +1433,17 @@ export const TEXT = {
         shot: 'I shot the meat thief. Hoodie and all. The sack is back in the cold room. The police will come, thief or no thief.',
         bought: 'A padlock on the cold room door, a chain through the handles. Let them try now.',
         meta: (n) => (n ? `Thieves it stopped: ${n}` : 'Nobody has tried it yet'),
+    },
+    // El apagón (potrero.js, main.js).
+    apagon: {
+        out: 'Se fue la luz: the power\'s gone! La planta\'s line has stopped, la incubadora is going cold, and so are both cold rooms. It always goes when you need it.',
+        outFirst: 'Se fue la luz: the power\'s gone! La planta\'s line has stopped, la incubadora is going cold, and so are both cold rooms: the meat starts to spoil, the eggs go off five times as fast. A Planta eléctrica, a generator, would keep it all running: it\'s in la planta\'s panel.',
+        generator: (pesos) => `Se fue la luz. The Planta eléctrica coughed, roared and took over: everything's running. ${pesos} of diesel, and the potrero smells like a bus station.`,
+        back: 'The power\'s back. The fans spin, la incubadora hums, la planta clanks back to work.',
+        backLost: (n, pesos) => `The power's back. The cold room didn't make it: ${n} pieces went off, ${pesos} in the trash. The gallinazos are circling the bin.`,
+        bought: 'A Planta eléctrica behind the cold room. La planta has its own planta now. Let the power go.',
+        meta: (n) => (n ? `Outages it ran through: ${n}` : 'No apagón yet'),
+        info: (time) => `APAGÓN: no power, ${time} left`,
     },
     // Activistas veganos at the corral (potrero.js, main.js).
     veganos: {

@@ -8,7 +8,7 @@ import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, 
 import { currentGoal, goalProgress } from './goals.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    almohadasOpen, candadoBlock, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
+    almohadasOpen, candadoBlock, generadorBlock, powerOut, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -1002,6 +1002,14 @@ export function createUI(root, state, sprites, actions) {
                 price: () => PLANTA.candado.cost,
                 buy: actions.buyCandado,
             });
+            // Against el apagón, from the line up.
+            const generadorRow = shopRow(rows, {
+                ...PLANTA.generador,
+                meta: () => generadorBlock(state) || (state.planta.generador ? TEXT.apagon.meta(state.stats.generated) : ''),
+                blocked: () => (state.planta.generador ? '✓ Running' : generadorBlock(state) ? 'Locked' : ''),
+                price: () => PLANTA.generador.cost,
+                buy: actions.buyGenerador,
+            });
 
             let shownLevel = -1;
             return () => {
@@ -1013,7 +1021,8 @@ export function createUI(root, state, sprites, actions) {
                 }
                 const def = plantaDef(state);
                 setText(title, def.name);
-                const sealed = state.planta.sealed > 0 ? ` · ${TEXT.planta.sealed(clock(state.planta.sealed, state.speed))}` : '';
+                const sealed = (state.planta.sealed > 0 ? ` · ${TEXT.planta.sealed(clock(state.planta.sealed, state.speed))}` : '')
+                    + (powerOut(state) ? ` · ${TEXT.apagon.info(clock(state.planta.apagon, state.speed))}` : '');
                 setText(info, TEXT.planta.info(plantaQueue(state), state.planta.stock, def.store, def.product[1]) + sealed);
                 upgradeRow.update();
                 autoRow.update();
@@ -1026,6 +1035,7 @@ export function createUI(root, state, sprites, actions) {
                 desplumeRow.row.classList.toggle('owned', !!state.planta.desplume);
                 ruanasRow.update();
                 candadoRow.update();
+                generadorRow.update();
                 for (const btn of buttons) btn.disabled = spare < 1; // a big batch sends what there is
             };
         });
