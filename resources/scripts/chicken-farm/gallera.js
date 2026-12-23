@@ -9,12 +9,16 @@
  *   espuelas: ids of the espuelas bought (the best one counts),
  *   gallos: [{ name, fuerza, wins, rest }], in their cages; `rest`: game
  *     seconds until he can fight again,
- *   rival: { gallero, name, fuerza, stays } waiting at the pit, or null,
+ *   rival: { gallero, name, fuerza, stays, walk?, tramposo?, poisoned? } at
+ *     the pit, or null; `walk`: { x, phase ('cages', 'pour', 'pit'), t } while
+ *     he walks up past the cages to the pit; a `tramposo` stops at the cages
+ *     to pour, and then `poisoned` is the name of the gallo he got to,
  *   timer: game seconds until the next rival comes (while none is here),
  *   fight: { gallo, rival, bet, win, chance, t } in the pit, or null: `gallo`
  *     is his index in `gallos`; the outcome (`win`) is drawn when the bet is
  *     placed and shown when `t` (game seconds) runs out,
  *   named: how many gallos David has named (the next name in GALLERA.names),
+ *   cuidador: Brayan sleeps by the cages (bought), caught: how many he caught,
  * }
  */
 
@@ -144,12 +148,13 @@ export function winChance(state, i = fighter(state)) {
 /** What a win pays on top of the bet (the house keeps its cut). */
 export const winnings = (bet) => Math.round(bet * (1 - GALLERA.cut));
 
-/** Why no bet can be placed now ('' if one can): a fight on, no rival, nobody rested. */
+/** Why no bet can be placed now ('' if one can): a fight on, no rival, the rival over at the cages, nobody rested. */
 export function betBlock(state) {
     const g = state.gallera;
     if (!g) return 'No gallera';
     if (g.fight) return 'fight';
     if (!g.rival) return 'rival';
+    if (g.rival.walk) return sneaking(g.rival) ? 'sneak' : 'walking';
     if (fighter(state) < 0) return g.gallos.length ? 'resting' : 'gallos';
     return '';
 }
@@ -164,7 +169,11 @@ export function placeBet(state, bet) {
     if (betBlock(state) || !galleraDef(state).bets.includes(bet) || !spend(state, bet)) return null;
     const i = fighter(state);
     const chance = winChance(state, i);
-    g.fight = { gallo: i, rival: g.rival, bet, win: Math.random() < chance, chance, t: GALLERA.fight };
+    // Poisoned, he fights at a fraction of his fuerza; the odds shown (and saved) are the ones the crowd sees.
+    const poisoned = !!g.rival.poisoned && g.rival.poisoned === g.gallos[i].name;
+    const mine = g.gallos[i].fuerza * espuelaEdge(state) * (poisoned ? GALLERA.poison.weak : 1);
+    const real = mine / (mine + g.rival.fuerza);
+    g.fight = { gallo: i, rival: g.rival, bet, win: Math.random() < real, chance, t: GALLERA.fight, poisoned };
     g.rival = null;
     state.stats.peleas += 1;
     state.stats.apostado += bet;
@@ -179,7 +188,7 @@ export function placeBet(state, bet) {
  */
 function endFight(state) {
     const g = state.gallera;
-    const { gallo: i, rival, bet, win } = g.fight;
+    const { gallo: i, rival, bet, win, poisoned } = g.fight;
     const gallo = g.gallos[i];
     g.fight = null;
     g.timer = rand(...GALLERA.every);
@@ -191,12 +200,12 @@ function endFight(state) {
         gallo.wins += 1;
         gallo.fuerza = Math.min(GALLERA.maxFuerza, gallo.fuerza + GALLERA.grow);
         gallo.rest = GALLERA.rest;
-        return { won: true, name: gallo.name, wins: gallo.wins, rival, pesos };
+        return { won: true, name: gallo.name, wins: gallo.wins, rival, pesos, poisoned };
     }
     g.gallos.splice(i, 1);
     state.stats.galleraNet -= bet;
     state.stats.gallosLost += 1;
-    return { won: false, name: gallo.name, wins: gallo.wins, rival, pesos: bet, planta: addGallo(state) };
+    return { won: false, name: gallo.name, wins: gallo.wins, rival, pesos: bet, planta: addGallo(state), poisoned };
 }
 
 /** A rival gallero comes up the hill, his gallo matched to the strongest gallo David could send in (or to the criadero's, without one). */
@@ -204,16 +213,110 @@ function rivalComes(state) {
     const g = state.gallera;
     const best = g.gallos.reduce((max, gallo) => (gallo.guard ? max : Math.max(max, gallo.fuerza)), 0) || randInt(...galleraDef(state).gallo.fuerza);
     g.rival = { gallero: pick(GALLERA.galleros), name: pick(GALLERA.rivals), fuerza: Math.max(1, best + randInt(-GALLERA.match, GALLERA.match)), stays: GALLERA.stays };
+    // He walks up the hill, past the cages, to the pit; a tramposo stops at the cages.
+    g.rival.walk = { x: GALLERA.poison.from, phase: 'cages', t: 0 };
+    if (Math.random() < GALLERA.poison.chance) g.rival.tramposo = true;
     return g.rival;
 }
 
+/* ---------- the tramposo: a rival who poisons the gallos ---------- */
+
+/** Where he stands to pour: in front of the cages. */
+export const CAGE_SPOT = { x: GALLERA.cageAt.x + Math.round((GALLERA.cageAt.cols * GALLERA.cageAt.w) / 2), y: GALLERA.rival.y };
+
+/** Is he a tramposo found out: pouring at the cages, or walking on to the pit after it? */
+export const sneaking = (rival) => !!rival?.walk && !!rival.tramposo && (rival.walk.phase === 'pour' || !!rival.poisoned);
+
+/** Where the rival gallero stands (world px): { x, y, phase } ('cages' and 'pit' walking to them, 'pour' at the cages, 'here' at the pit). Null without one. */
+export function rivalSpot(state) {
+    const r = state.gallera?.rival;
+    if (!r) return null;
+    if (r.walk) return { x: r.walk.x, y: GALLERA.rival.y, phase: r.walk.phase };
+    return { x: GALLERA.rival.x, y: GALLERA.rival.y, phase: 'here' };
+}
+
+/** He goes home (caught, or shot): the next rival comes `every` game seconds later. */
+function rivalGone(g) {
+    g.rival = null;
+    g.timer = rand(...GALLERA.every);
+}
+
+/** A tap catches a tramposo at the cages, or on his way on to the pit: he leaves cursing. Returns his name, or null. */
+export function catchRival(state) {
+    const g = state.gallera;
+    if (!sneaking(g?.rival)) return null;
+    const { gallero } = g.rival;
+    rivalGone(g);
+    state.stats.tramposos += 1;
+    return gallero;
+}
+
+/** Shot (la escopeta): he's dead where he stood. Returns { gallero, x, y }, or null. */
+export function shootRival(state) {
+    const spot = rivalSpot(state);
+    if (!spot) return null;
+    const { gallero } = state.gallera.rival;
+    rivalGone(state.gallera);
+    return { gallero, x: spot.x, y: spot.y };
+}
+
+/** His walk up past the cages to the pit (`dt` game seconds; `real` real seconds pouring). Pushes 'galleraSneak', 'galleraCaught' (by Brayan) and 'galleraPoured'. */
+function stepWalk(state, dt, real, events) {
+    const g = state.gallera;
+    const r = g.rival;
+    const w = r.walk;
+    const step = GALLERA.poison.walk * dt;
+    if (w.phase === 'cages') {
+        w.x = Math.min(CAGE_SPOT.x, w.x + step);
+        if (w.x < CAGE_SPOT.x) return;
+        if (!r.tramposo) {
+            w.phase = 'pit';
+            return;
+        }
+        if (g.cuidador && Math.random() < GALLERA.cuidador.stop) {
+            g.caught = (g.caught || 0) + 1;
+            state.stats.tramposos += 1;
+            events.push({ type: 'galleraCaught', gallero: r.gallero, by: 'brayan' });
+            rivalGone(g);
+            return;
+        }
+        w.phase = 'pour';
+        w.t = GALLERA.poison.pour;
+        events.push({ type: 'galleraSneak', gallero: r.gallero, x: w.x });
+    } else if (w.phase === 'pour') {
+        if ((w.t -= real) > 0) return;
+        const i = fighter(state);
+        r.poisoned = i >= 0 ? g.gallos[i].name : null;
+        if (!r.poisoned) delete r.tramposo; // nobody in the cages to poison
+        w.phase = 'pit';
+    } else {
+        w.x = Math.min(GALLERA.rival.x, w.x + step);
+        if (w.x < GALLERA.rival.x) return;
+        delete r.walk;
+        if (r.poisoned) {
+            state.stats.envenenados += 1;
+            events.push({ type: 'galleraPoured', gallero: r.gallero });
+        }
+    }
+}
+
+/** Why Brayan can't be hired ('' if he can). */
+export const cuidadorBlock = (state) => (!state.gallera ? 'Needs la gallera' : state.gallera.cuidador ? '✓ Hired' : '');
+
+export function buyCuidador(state) {
+    if (cuidadorBlock(state) || !spend(state, GALLERA.cuidador.cost)) return false;
+    state.gallera.cuidador = true;
+    return true;
+}
+
 /**
- * La gallera's step (`dt` game seconds, live only): the gallos rest, a fight
- * runs out, a rival waits or goes home, and the next one comes. Pushes
+ * La gallera's step (`dt` game seconds, `real` real seconds, live only): the
+ * gallos rest, a fight runs out, a rival waits (or walks to the cages with
+ * his little bottle) or goes home, and the next one comes. Pushes
  * 'galleraRival', 'galleraRivalLeft' and 'galleraFight' (with endFight's
- * result) to `events`.
+ * result), and stepWalk's events, to `events`.
  */
-export function stepGallera(state, dt, events) {
+export function stepGallera(state, dt, events, real = dt) {
     const g = state.gallera;
     if (!g) return;
     for (const gallo of g.gallos) gallo.rest = Math.max(0, gallo.rest - dt);
@@ -221,6 +324,10 @@ export function stepGallera(state, dt, events) {
         g.fight.t -= dt;
         if (g.fight.t <= 0) events.push({ type: 'galleraFight', ...endFight(state) });
         return;
+    }
+    if (g.rival?.walk) {
+        stepWalk(state, dt, real, events);
+        return; // he only starts waiting once he's at the pit
     }
     if (g.rival) {
         g.rival.stays -= dt;
@@ -237,14 +344,14 @@ export function stepGallera(state, dt, events) {
 
 /**
  * Time away (`seconds`): the gallos rest, and a rival waits out his time
- * and goes home. No rival comes while David is away (the timer to the next
+ * and goes home (one still walking up goes home at once). No rival comes while David is away (the timer to the next
  * one stands still), and a fight in the pit plays out when he's back.
  */
 export function galleraAway(state, seconds) {
     const g = state.gallera;
     if (!g) return;
     for (const gallo of g.gallos) gallo.rest = Math.max(0, gallo.rest - seconds);
-    if (g.rival && (g.rival.stays -= seconds) <= 0) {
+    if (g.rival && (g.rival.walk || (g.rival.stays -= seconds) <= 0)) {
         g.rival = null;
         g.timer = rand(...GALLERA.first);
     }

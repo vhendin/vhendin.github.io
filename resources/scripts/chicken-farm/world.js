@@ -292,7 +292,7 @@ export function stepWorld(world, dt) {
     stepIncubator(world, dt);
     stepPlanta(world, dt);
     stepPotrero(world, dt, dt / state.speed);
-    stepGallera(state, dt, world.events);
+    stepGallera(state, dt, world.events, dt / state.speed);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
     stepDisease(world, dt, dt / state.speed);

@@ -18,6 +18,7 @@
 import { CHANNELS, ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
 import { familyDemand, loseChannel, returnMeat, loseChick, loseHen, losePet, loseWorker, payPolice, policeDemand, threatWait } from './state.js';
 import { roadVisit } from './world.js';
+import { rivalSpot as rivalSpotOf, shootRival } from './gallera.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
@@ -70,7 +71,7 @@ export function fire(world, x, y) {
  */
 export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = {}) {
     const { state } = world;
-    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], ladron: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
+    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], ladron: false, gallero: null, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
@@ -87,9 +88,10 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
         }
     }
     // The police come once, for the worst of it. A shot official or vegan brings the captain, who takes no mordida.
-    if ((result.neighbour || result.vehicles.length || result.inspector || result.veganos || result.ladron) && !world.police) {
+    if ((result.neighbour || result.vehicles.length || result.inspector || result.veganos || result.ladron || result.gallero) && !world.police) {
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
         if (result.ladron) world.policeLater.why = 'ladron';
+        if (result.gallero) world.policeLater.why = 'gallero';
         if (result.vehicles.length) world.policeLater.chiva = result.vehicles[0].kind; // which vehicle: their line, and the bigger fine
         if (result.inspector) Object.assign(world.policeLater, { captain: true, why: 'inspector' });
         if (result.veganos) Object.assign(world.policeLater, { captain: true, why: 'vegano' });
@@ -132,6 +134,13 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
         world.corpses.push({ x: thief.x, y: thief.y, flip: thief.flip, time: THREATS.corpse, kind: 'ladron' });
         world.ladron = null;
         result.ladron = true;
+    }
+    // A rival gallero at la gallera, at the pit or on his way to the cages: dead where he stood, and he goes home no more.
+    const spot = state.gallera?.rival && rivalSpotOf(state);
+    if (spot && hit(spot.x, spot.y, BOX.person)) {
+        const dead = shootRival(state);
+        world.corpses.push({ x: dead.x, y: dead.y, flip: spot.phase === 'go' || spot.phase === 'pour', time: THREATS.corpse, kind: 'gallero' });
+        result.gallero = dead.gallero;
     }
     // The vegans at the corral: the one hit dies, the others run.
     const vg = world.veganos;

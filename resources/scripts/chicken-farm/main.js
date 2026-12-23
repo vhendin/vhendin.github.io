@@ -25,7 +25,7 @@ import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
 import { answerInspector, feedVeganos, shooLadron } from './potrero.js';
-import { buyEspuela, buyGallera, buyGallo, fighter, guardGallo, placeBet, toggleGuard } from './gallera.js';
+import { CAGE_SPOT, buyCuidador, buyEspuela, buyGallera, buyGallo, catchRival, fighter, guardGallo, placeBet, rivalSpot, sneaking, toggleGuard } from './gallera.js';
 import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost, workerAt } from './world.js';
 
 const root = document.getElementById('app');
@@ -214,6 +214,11 @@ function startGame(audio) {
             sfx('fanfare');
             ui.say(TEXT.gallera.espuelas[id], 'worried', 8000);
         },
+        buyCuidador() {
+            if (!buyCuidador(state)) return;
+            sfx('fanfare');
+            ui.say(TEXT.gallera.cuidadorBought, 'happy', 7000);
+        },
         /** The gallo de patio: a campeón out to guard the yard, or back to his cage. */
         toggleGuard() {
             const gallo = toggleGuard(state);
@@ -381,7 +386,7 @@ function startGame(audio) {
      * buys (FANFARE), which play a fanfare of their own when they go through.
      */
     function withSounds(actions) {
-        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop', 'buyPlanta', 'buyGallera', 'buyGallo', 'buyEspuela', 'bet', 'buyGun']); // these play their own sound (buyCoop: when the coop is placed)
+        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop', 'buyPlanta', 'buyGallera', 'buyGallo', 'buyEspuela', 'bet', 'buyGun', 'buyCuidador']); // these play their own sound (buyCoop: when the coop is placed)
         for (const [name, run] of Object.entries(actions)) {
             if (typeof run !== 'function' || name === 'sound') continue;
             actions[name] = (...args) => {
@@ -521,6 +526,7 @@ function startGame(audio) {
         if (shooThreat(world, x, y, radius)) return; // its sound comes with the threatStopped event
         if (feedVeganos(world, x, y, radius) !== null) return; // David's word comes with the veganFed event
         if (shooLadron(world, x, y, radius)) return; // its sound comes with the ladronShooed / ladronDropped event
+        if (catchTramposo(x, y, radius)) return;
         if (vultureAt(world, x, y, radius)) return lime();
         const sick = sickHenAt(world, x, y, radius);
         if (sick && cullHen(world, sick)) return; // its sound comes with the henCulled event
@@ -855,7 +861,7 @@ function startGame(audio) {
      * vacuna man: vehicles going up, sounds and feathers, and David on the
      * worst of it, in the lines of `t`. Returns true if he said anything.
      */
-    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, veganos, viral = [], ladron, vehicles = [] }, t) {
+    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, veganos, viral = [], ladron, gallero, vehicles = [] }, t) {
         vehicles.forEach((v, i) => {
             setTimeout(() => {
                 scene.explode(v.x, v.y);
@@ -864,7 +870,7 @@ function startGame(audio) {
             }, 60 + i * 250); // a chain of them goes off one after another
         });
         if (inspector) closeInspector?.();
-        if (neighbour || nephews.length || pets.length || inspector || veganos || ladron) setTimeout(() => sfx('yelp'), 150);
+        if (neighbour || nephews.length || pets.length || inspector || veganos || ladron || gallero) setTimeout(() => sfx('yelp'), 150);
         else if (robot) setTimeout(() => sfx('zap'), 120);
         else if (hens || chicks) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
@@ -875,6 +881,7 @@ function startGame(audio) {
         else if (veganos) ui.say(viral.length ? TEXT.veganos.shot : TEXT.veganos.shotNoBuyers, 'sad', 10000);
         else if (inspector) ui.say(TEXT.inspector.shot, 'surprised', 9000);
         else if (ladron) ui.say(TEXT.ladron.shot, 'surprised', 8000);
+        else if (gallero) ui.say(TEXT.gallera.shot(gallero), 'surprised', 9000);
         else if (neighbour) ui.say(t.neighbour(neighbour), 'sad', 9000);
         else if (pets.length) ui.say(t.pet(pets), 'sad', 9000);
         else if (hens) ui.say(t.hen(hens), 'sad', 8000);
@@ -1134,9 +1141,34 @@ function startGame(audio) {
      * and the camera goes over), one goes home unfought while a gallo was
      * ready, and a fight ends: the winnings, or the dead gallo.
      */
+    /** A tap on a rival gallero away from the pit, on his way to the cages or back: caught. Returns true if he was there. */
+    function catchTramposo(x, y, radius) {
+        const spot = sneaking(state.gallera?.rival) && rivalSpot(state);
+        if (!spot || Math.abs(spot.x - x) > radius + 7 || y > spot.y + 4 || y < spot.y - 22) return false;
+        const gallero = catchRival(state);
+        sfx('shoo');
+        scene.float('¡Pillado!', spot.x, spot.y - 24, 'small');
+        ui.say(TEXT.gallera.caught(gallero), 'surprised', 7000);
+        return true;
+    }
+
     function onGallera(event) {
         const t = TEXT.gallera;
         const r = GALLERA.rival;
+        // The tramposo: off to the cages (the camera goes over), caught by Brayan, back at the pit after pouring.
+        if (event.type === 'galleraSneak') {
+            sfx('warn');
+            scene.centerOn(CAGE_SPOT.x);
+            const first = !state.tips.includes('galleraSneak');
+            if (first) state.tips.push('galleraSneak');
+            ui.say((first ? t.sneakFirst : t.sneak)(event.gallero), 'worried', 9000);
+        }
+        if (event.type === 'galleraCaught') {
+            sfx('shoo');
+            scene.float('¡Pillado!', CAGE_SPOT.x, CAGE_SPOT.y - 24, 'small');
+            ui.say(t.caughtBrayan(event.gallero), 'happy', 7000);
+        }
+        if (event.type === 'galleraPoured') ui.say(t.poured(event.gallero), 'worried', 6000);
         if (event.type === 'galleraRival') {
             sfx('crow');
             if (scene.onScreen(r.x)) scene.float('¡Pelea!', r.x, r.y - 24, 'small');
@@ -1155,14 +1187,14 @@ function startGame(audio) {
             if (event.won) {
                 sfx('fanfare');
                 scene.float(`+${formatPesos(event.pesos)}`, GALLERA.x, GALLERA.y - 24, 'gold');
-                ui.say(t.won(event.name, event.rival.name, formatPesos(event.pesos), event.wins), 'surprised', 7000);
+                ui.say(`${t.won(event.name, event.rival.name, formatPesos(event.pesos), event.wins)}${event.poisoned ? ` ${t.poisonedWon(event.name)}` : ''}`, 'surprised', 8000);
                 return;
             }
             sfx('sad');
             scene.float('✝', GALLERA.x - 8, GALLERA.y - 14, 'small');
             const first = event.planta && !state.tips.includes('galleraLoss');
             if (first) state.tips.push('galleraLoss');
-            ui.say(`${t.lost(event.name, event.rival.name, formatPesos(event.pesos), event.planta)}${first ? ` ${t.firstLoss}` : ''}`, 'sad', 8000);
+            ui.say(`${event.poisoned ? `${t.poisonedLost(event.name)} ` : ''}${t.lost(event.name, event.rival.name, formatPesos(event.pesos), event.planta)}${first ? ` ${t.firstLoss}` : ''}`, 'sad', 9000);
         }
     }
 

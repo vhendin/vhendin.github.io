@@ -1636,18 +1636,32 @@ const galleraFront = (() => {
     return p.rows();
 })();
 
-/** A rival gallero (14×19): a sombrero vueltiao, a moustache, a white guayabera; his gallo under his arm (`gallo`), or both arms up at the fight (`cheer`). */
-function gallero({ gallo: holding = true, cheer = false } = {}) {
+/**
+ * A rival gallero (14×19): a sombrero vueltiao, a moustache, a white
+ * guayabera; his gallo under his arm (`gallo`), or both arms up at the fight
+ * (`cheer`). A tramposo walks (`walk`) to the cages and holds out a little
+ * green bottle (`pour`).
+ */
+function gallero({ gallo: holding = true, cheer = false, walk = false, pour = false } = {}) {
     const p = paint(14, 19);
     // The sombrero vueltiao: a cream crown and a wide brim, both with black bands.
     p.rect(5, 0, 4, 2, 'w').rect(5, 1, 4, 1, 'k').rect(1, 2, 12, 1, 'w').px(2, 2, 'k').px(4, 2, 'k').px(9, 2, 'k').px(11, 2, 'k');
     p.rect(5, 3, 4, 3, 'p').px(6, 3, 'k').px(8, 3, 'k').rect(5, 4, 4, 1, 'd').px(7, 5, 'P');
     p.rect(4, 6, 6, 7, 'W').rect(4, 12, 6, 1, 'e').px(5, 8, 'e').px(5, 10, 'e');
-    p.rect(5, 13, 2, 4, 'B').rect(8, 13, 2, 4, 'B').rect(4, 17, 3, 2, 'k').rect(8, 17, 3, 2, 'k');
-    if (cheer) p.rect(2, 3, 1, 4, 'p').rect(11, 3, 1, 4, 'p').px(11, 2, 'h').px(2, 2, 'h');
+    if (walk) p.rect(4, 13, 2, 4, 'B').rect(9, 13, 2, 4, 'B').rect(3, 17, 3, 2, 'k').rect(9, 17, 3, 2, 'k');
+    else p.rect(5, 13, 2, 4, 'B').rect(8, 13, 2, 4, 'B').rect(4, 17, 3, 2, 'k').rect(8, 17, 3, 2, 'k');
+    if (pour) p.rect(3, 7, 1, 5, 'p').rect(10, 7, 3, 1, 'p').rect(12, 8, 2, 3, 'h').px(12, 8, 'W').px(13, 11, 'h');
+    else if (cheer) p.rect(2, 3, 1, 4, 'p').rect(11, 3, 1, 4, 'p').px(11, 2, 'h').px(2, 2, 'h');
     else p.rect(3, 7, 1, 5, 'p').rect(10, 7, 1, 5, 'p');
     if (holding) p.blit(8, 6, ['...r.', '..WWy', '..Wr.', 'aWWW.', 'aaWW.', '.aaa.']); // the gallo giro under his arm
     return p.rows();
+}
+
+/** Brayan, el cuidandero (12×15): a boy sitting on the ground by the cages in a green shirt and a brown cap, asleep (`sleep`: eyes shut) or awake. */
+function brayan(sleep) {
+    const rows = sobrino({ cap: 'n', shirt: 'h' }).slice(0, 11);
+    if (sleep) rows[3] = '....ppPpP...';
+    return [...rows, '..BBBBBBBB..', '..BBBBBBBB..', '.WWW....WWW.', '............'];
 }
 
 /* ---------- registry ---------- */
@@ -1777,7 +1791,9 @@ export const SPRITES = {
     galloDead: { outline: true, frames: { idle: upsideDown(gallo()) } },
     galloRivalDead: { outline: true, frames: { idle: upsideDown(gallo({ rival: true })) } },
     jaula: { outline: true, frames: { empty: jaula(), full: jaula('full'), rest: jaula('rest') } },
-    gallero: { outline: true, frames: { idle: gallero(), stand: gallero({ gallo: false }), cheer: gallero({ gallo: false, cheer: true }) } },
+    gallero: { outline: true, frames: { idle: gallero(), stand: gallero({ gallo: false }), cheer: gallero({ gallo: false, cheer: true }), walk: gallero({ walk: true }), pour: gallero({ gallo: false, pour: true }) } },
+    galleroDead: { outline: true, frames: { idle: lyingDown(gallero({ gallo: false })) } },
+    brayan: { outline: true, frames: { idle: brayan(true), awake: brayan(false) } },
     corralFront: { outline: false, frames: { idle: corralFront } },
     fence: { outline: false, frames: { idle: fence } },
     grass: { outline: false, frames: { idle: grass } },

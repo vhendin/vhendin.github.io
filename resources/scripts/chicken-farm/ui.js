@@ -6,7 +6,7 @@
 
 import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GALLERA, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
-import { betBlock, canGuard, guardCandidate, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, guardGallo, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
+import { betBlock, canGuard, cuidadorBlock, guardCandidate, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, guardGallo, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardGun, guardWage, nextGun, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     almohadasOpen, candadoBlock, generadorBlock, powerOut, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
@@ -1117,6 +1117,14 @@ export function createUI(root, state, sprites, actions) {
                 blocked: () => (hasEspuela(state, def.id) ? '✓ Tied on' : espuelaBlock(state, def) ? 'Locked' : ''),
                 buy: () => actions.buyEspuela(def.id),
             }));
+            // Brayan, against the tramposos.
+            const cuidadorRow = shopRow(rows, {
+                ...GALLERA.cuidador,
+                meta: () => (state.gallera.cuidador ? t.cuidadorMeta(state.gallera.caught || 0) : ''),
+                price: () => GALLERA.cuidador.cost,
+                blocked: () => cuidadorBlock(state),
+                buy: actions.buyCuidador,
+            });
 
             let shownLevel = -1;
             return () => {
@@ -1144,6 +1152,8 @@ export function createUI(root, state, sprites, actions) {
                 if (g.fight) setText(fightDesc, t.fighting(g.gallos[g.fight.gallo].name, g.fight.rival.name, formatPesos(g.fight.bet)));
                 else if (block === 'rival') setText(fightDesc, t.noRival);
                 else if (block === 'gallos') setText(fightDesc, t.noGallos(g.rival));
+                else if (block === 'sneak') setText(fightDesc, t.sneakBet(g.rival.gallero));
+                else if (block === 'walking') setText(fightDesc, t.walking(g.rival.gallero, g.rival.name));
                 else if (block === 'resting') setText(fightDesc, t.allResting(g.rival, clock(restedIn(state), state.speed)));
                 else {
                     const mine = g.gallos[fighter(state)];
@@ -1159,6 +1169,7 @@ export function createUI(root, state, sprites, actions) {
                 guardRow.update();
                 guardRow.row.classList.toggle('owned', !!guardGallo(state));
                 for (const row of espuelaRows) row.update();
+                cuidadorRow.update();
             };
         });
     }

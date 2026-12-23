@@ -14,7 +14,7 @@
 
 import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, PLANTA, ROAD_Y, THREATS, YARD } from './data.js';
 import { corralHens } from './planta.js';
-import { galleraDef } from './gallera.js';
+import { galleraDef, rivalSpot } from './gallera.js';
 import { COLD_DOOR, veganSpots } from './potrero.js';
 import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
@@ -701,7 +701,15 @@ export function createScene(host, sprites, world, { onTap }) {
             things.push([cy + (k < cols ? 0 : -0.01), sprites.jaula[look], cx + (k % cols) * w, y, false]);
         }
         const r = GALLERA.rival;
-        if (g.rival) things.push([r.y, sprites.gallero.idle, r.x, r.y, true]);
+        // The rival at the pit (facing it), or walking up past the cages (a tramposo pours there, facing them).
+        const spot = rivalSpot(state);
+        if (spot?.phase === 'here') things.push([r.y, sprites.gallero.idle, r.x, r.y, true]);
+        else if (spot) {
+            const frame = spot.phase === 'pour' ? 'pour' : Math.floor(time / 200) % 2 ? 'walk' : 'idle';
+            things.push([spot.y, sprites.gallero[frame], Math.round(spot.x), spot.y, spot.phase === 'pour']);
+        }
+        // Brayan by the cages: asleep, or up while a gallero walks past them.
+        if (g.cuidador) things.push([cy + 0.02, sprites.brayan[spot && spot.phase !== 'here' ? 'awake' : 'idle'], GALLERA.cuidador.x, cy + 1, false]);
         if (!fight && galleraOver) {
             // The fight's over: the winner stands over the loser a moment, then the pit is raked.
             const { won } = galleraOver;

@@ -356,6 +356,15 @@ export const APAGON = {
  * pit's front wall), `cages` the bottom-left cage, `rival` where the gallero
  * stands (world px). A campeón can guard the yard (`guard`): a pet in the
  * yard, like Firulais (threats.js), that stops zorros and chuchas.
+ * Every rival walks up the hill from `poison.from`, past the cages, to the
+ * pit (`walk` px a second); no bet until he's there. A tramposo (chance
+ * `chance`) stops at the cages and pours for `pour` real seconds. A tap
+ * catches him (there, or walking on to the pit): he leaves cursing. At the
+ * pit, the gallo who'd fight is poisoned: in the fight his fuerza counts
+ * `weak`×, though the panel shows the odds without it.
+ * Brayan, el cuidandero (`cuidador`, in the gallera's panel), catches him
+ * at the cages with chance `stop`. Shot (la escopeta), he lies there and
+ * the police come.
  */
 export const GALLERA = {
     name: 'La Gallera',
@@ -374,6 +383,8 @@ export const GALLERA = {
     rest: 240,
     fight: 6,
     // A campeón (`wins` wins or more) can patrol the yard instead of fighting: he runs at zorros and chuchas, and stops `stop` of them (`navajas` with the navajas tied on).
+    poison: { chance: 0.3, from: 724, walk: 26, pour: 6, weak: 0.35 },
+    cuidador: { name: 'Brayan, el cuidandero', desc: 'Brayan, fourteen, sleeps on a sack by the cages for a plate of food a day and a gallo of his own one day. He catches 3 of 4 galleros who come to the cages with a little bottle. The fourth gave him a gaseosa.', cost: 6_000_000, stop: 0.75, x: 734 },
     guard: { name: 'Gallo de patio', desc: 'A campeón, a gallo with 5 wins or more, patrols the yard instead of fighting. Zorros and chuchas meet a gallo fino: he stops 5 of 10 (7 of 10 with navajas), on top of the fences and the pets. He doesn\'t fight while he guards.', wins: 5, stop: 0.5, navajas: 0.7, threats: ['fox', 'chucha'] },
     levels: [
         {
@@ -1306,6 +1317,7 @@ export const TEXT = {
             why: {
                 inspector: (pesos) => `The police captain at the gate, hat in his hands. "An inspector de sanidad was shot on the road to your planta, don David. A public servant." No mordida for that. The fine: ${pesos}.`,
                 ladron: (pesos) => `A policeman at the gate. "A man was shot at your planta, don David. Yes, we know he was stealing. Still." The fine: ${pesos}.`,
+                gallero: (pesos) => `A policeman at the gate, out of breath from the hill. "A gallero was shot at your gallera, don David, in front of forty witnesses. Forty-one: one was my cousin." The fine: ${pesos}.`,
                 vegano: (pesos) => `The police captain at the gate, a news van behind him. "Half the country has seen the video, don David. Half the country wants you in jail. The other half wants your recipe." No mordida, with the cameras on. The fine: ${pesos}.`,
             },
         },
@@ -1535,6 +1547,18 @@ export const TEXT = {
         guardNone: (wins) => `Needs a campeón: a gallo with ${wins} wins`,
         guardSend: 'Send him',
         guardBack: 'To the cage',
+        sneak: (gallero) => `${gallero} stopped at your cages. With a little bottle. Tap him, ¡rápido!`,
+        sneakFirst: (gallero) => `Wait. ${gallero} stopped at our cages on his way up, with a little bottle in his hand. Galleros poison each other\'s gallos, parce: tap him before he's done!`,
+        sneakBet: (gallero) => `${gallero} stopped at your cages on his way up. With a little bottle. No bets until he's at the pit.`,
+        walking: (gallero, rival) => `${gallero} is walking up to the pit with ${rival}. Bets when he's there.`,
+        caught: (gallero) => `¡Pillado! ${gallero} says he was "just admiring the plumage". He took his gallo and went down the hill, cursing.`,
+        caughtBrayan: (gallero) => `Brayan caught ${gallero} at the cages with a little bottle. He said it was holy water. He went down the hill fast.`,
+        poured: (gallero) => `${gallero} strolled on to the pit, whistling. I don't like that whistle.`,
+        poisonedLost: (mine) => `${mine} was foaming at the beak before the first pass. Poison. That hijueputa did something to the water.`,
+        poisonedWon: (mine) => `${mine} won with poison in him! He staggered, he foamed, he killed. A campeón.`,
+        cuidadorBought: 'Brayan moved his sack next to the cages. He says nobody gets past him. He\'s asleep already.',
+        cuidadorMeta: (n) => (n ? `Caught ${n} at the cages` : 'Sleeping by the cages'),
+        shot: (gallero) => `${gallero} is dead by the pit, and his gallo walked off into the monte. The crowd saw everything. Somebody already called the police.`,
         firstLoss: 'He fought well, parce. Que descanse. In la planta he\'s worth something, at least. That\'s more than most of us.',
     },
     // El inspector de sanidad at la planta (potrero.js, main.js).
