@@ -662,6 +662,12 @@ export function collectEgg(world, egg) {
     return true;
 }
 
+/** The worker under a tap (within `radius` world px of his sprite), for his panel. */
+export function workerAt(world, x, y, radius) {
+    const pad = Math.min(radius, 4) / 2;
+    return world.workers.find((w) => Math.abs(w.x - x) < 6 + pad && y < w.y + pad && y > w.y - 19 - pad) || null;
+}
+
 /** The hen under a tap, for a cluck (hens inside a coop can't be poked). */
 export function henAt(world, x, y) {
     return world.hens.find((hen) => hen.mode !== 'inside' && Math.abs(hen.x - x) < 8 && y < hen.y && y > hen.y - 15) || null;

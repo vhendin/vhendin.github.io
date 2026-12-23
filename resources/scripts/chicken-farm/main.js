@@ -8,7 +8,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, GUARD, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, YARD } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GUARD, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, YARD } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -24,7 +24,7 @@ import { applySlice, rollSlice } from './ruleta.js';
 import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
-import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
+import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost, workerAt } from './world.js';
 
 const root = document.getElementById('app');
 const sprites = buildSprites();
@@ -163,9 +163,6 @@ function startGame(audio) {
             sfx('cluck');
             ui.say(TEXT.planta.sent(count), 'sad', 5000);
         },
-        openPlanta() {
-            ui.openPlanta();
-        },
         buyEngorde() {
             const count = buyBroilers(world);
             if (count) ui.say(TEXT.planta.engorde(count), 'sad', 5000);
@@ -235,8 +232,17 @@ function startGame(audio) {
             if (aiming) return setAiming(false);
             if (!canShoot(world)) return;
             if (state.shells <= 0) {
-                sfx('nope');
-                return ui.say(TEXT.escopeta.noShells, 'worried', 6000);
+                // Out of shells: offer a box right here, if there's money for one.
+                const price = S.shellCost(state);
+                if (state.pesos < price) {
+                    sfx('nope');
+                    return ui.say(TEXT.escopeta.noShells, 'worried', 6000);
+                }
+                ui.ask(TEXT.escopeta.buyShells(ESCOPETA.shells, formatPesos(price)), [
+                    { label: TEXT.escopeta.buyYes, primary: true, run: () => S.buyShells(state) && sfx('buy') },
+                    { label: TEXT.escopeta.buyNo },
+                ]);
+                return;
             }
             setAiming(true);
             ui.say(TEXT.escopeta.aim, 'surprised', 4000);
@@ -440,7 +446,7 @@ function startGame(audio) {
         const pesos = S.sellCoop(state, i);
         if (!pesos) return sfx('nope');
         forgetTrays(world);
-        ui.closeCoop();
+        ui.closePanel();
         sfx('coin');
         scene.float(`+${formatPesos(pesos)}`, x, y - 20, '');
         ui.say(TEXT.coopSold, 'sad', 5000);
@@ -493,8 +499,12 @@ function startGame(audio) {
             if (state.groundEggs.length < EGG.groundCap) warned.yardFull = false;
             return;
         }
+        const worker = workerAt(world, x, y, radius);
+        if (worker) return ui.openWorker(worker.id);
         if (scene.towerAt(x, y)) return ui.openTower();
         if (scene.plantaAt(x, y)) return ui.openPlanta();
+        if (scene.incubatorAt(x, y)) return ui.openIncubator();
+        if (scene.basketAt(x, y)) return ui.openBasket();
         const coop = scene.coopAt(x, y);
         if (coop >= 0) {
             // A coop with eggs in its roll-out tray: empty it. Otherwise open its panel.

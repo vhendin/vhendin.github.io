@@ -5,7 +5,7 @@
  * they talk about with a short highlight.
  */
 
-import { BELT, CHANNELS, FEED_ORDER, INCUBATOR, TEXT } from './data.js';
+import { BELT, CHANNELS, FEED_ORDER, INCUBATOR, PERKS, TEXT } from './data.js';
 import { addonCost, addonDef, channelDef, freeSpins, hasArea, hasRollout, henCost, nearDeath, nextArea, oldHens, ruletaOpen, totalCapacity, upgradeBlock, upgradeCost, workerCost, workerDef } from './state.js';
 
 const GAP = 8; // seconds of quiet between two tips
@@ -27,6 +27,12 @@ const RULES = [
     { id: 'feedLow', when: (s) => s.feed > 0 && s.feed < 15, target: 'feed', mood: 'worried' },
     { id: 'upgrade', when: (s) => s.coops.some((c, i) => !upgradeBlock(s, i) && s.pesos >= upgradeCost(s, i)), target: 'coops' },
     { id: 'sobrino', when: (s) => !s.workers.includes('sobrino') && s.pesos >= workerDef('sobrino').cost, target: 'sobrino' },
+    {
+        // The sobrino's perks are in his panel now, not in the shop: say where, once one is affordable.
+        id: 'perks',
+        when: (s) => s.workers.includes('sobrino') && PERKS.some((p) => p.worker === 'sobrino' && !s.perks.includes(p.id) && s.pesos >= p.cost),
+        target: 'sobrino',
+    },
     {
         id: 'primo',
         when: (s) => s.workers.includes('sobrino') && !s.workers.includes('primo') && s.groundEggs.length >= 20 && s.pesos >= workerCost(s, 'primo'),

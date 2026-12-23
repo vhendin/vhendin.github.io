@@ -1111,6 +1111,23 @@ export function createScene(host, sprites, world, { onTap }) {
         });
     }
 
+    /** True if a tap (world px) is on la incubadora, once it's bought. */
+    function incubatorAt(x, y) {
+        if (!state.incubator) return false;
+        const level = Math.min(2, state.incubator.level);
+        const img = sprites[`incubator${level}`].idle;
+        const left = INCUBATOR_SPOT.x - (level === 2 ? 6 : 0) - img.width / 2;
+        return x >= left - 2 && x <= left + img.width + 2 && y <= INCUBATOR_SPOT.y + 3 && y >= INCUBATOR_SPOT.y - img.height - 2;
+    }
+
+    /** True if a tap (world px) is on the basket, or on the room behind it from the cuarto de huevos on. */
+    function basketAt(x, y) {
+        const near = (spot, img) => Math.abs(x - spot.x) <= img.width / 2 + 2 && y <= spot.y + 3 && y >= spot.y - img.height - 2;
+        if (near(BASKET_SPOT, sprites[state.basket ? 'huacal' : 'canasta'].full)) return true;
+        if (state.basket >= 3) return near(ROOM_SPOT, sprites.coldroom.idle);
+        return state.basket === 2 && near(ROOM_SPOT, sprites.storeroom.idle);
+    }
+
     /** True if a tap (world px) is on la torre, once it's built. */
     function towerAt(x, y) {
         if (!state.guard) return false;
@@ -1123,7 +1140,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */

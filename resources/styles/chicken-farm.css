@@ -16,6 +16,8 @@
     --shadow: 4px 4px 0 var(--roast);
     --font-pixel: 'Pixelify Sans', monospace;
     --font-text: 'IBM Plex Sans', system-ui, sans-serif;
+    /* The tallest a dialog gets: the screen less the backdrop's padding, which keeps clear of a phone's status bar and home bar. */
+    --dialog-max: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 
 * {
@@ -491,10 +493,23 @@ a {
     background: var(--red);
 }
 
-/* Room around the rows, so a tip's dashed frame isn't cut off where the panel scrolls. */
+/*
+ * Room around the rows, so a tip's dashed frame isn't cut off where the panel scrolls.
+ * A column of rows, so the ones already bought can sink to the bottom.
+ */
 .shop-panel {
+    display: flex;
+    flex-direction: column;
     margin: 0 -8px;
     padding: 0 8px 6px;
+}
+
+.shop-panel > * {
+    flex-shrink: 0;
+}
+
+.shop-panel > .shop-item.done {
+    order: 1;
 }
 
 .btn:disabled {
@@ -518,6 +533,34 @@ a {
 
 .shop-item[hidden] {
     display: none;
+}
+
+/* Bought, nothing more to do: one short line (name, what it does now, ✓). Tap the name for the description. */
+.shop-item.done {
+    padding: 6px 0;
+}
+
+.shop-item.done h3 {
+    font-size: 0.95rem;
+    cursor: pointer;
+}
+
+.shop-item.done .desc {
+    display: none;
+}
+
+.shop-item.done.open .desc {
+    display: block;
+}
+
+.shop-item.done .meta {
+    margin-top: 0;
+}
+
+.shop-item.done .price {
+    min-width: 0;
+    padding: 4px 10px;
+    font-size: 0.85rem;
 }
 
 .shop-text {
@@ -564,6 +607,11 @@ a {
     padding-bottom: 10px;
 }
 
+/* The coops' buttons sit in the same row as the basket's, la incubadora's and la planta's. */
+.coop-chips {
+    display: contents;
+}
+
 .coop-chip {
     font-family: var(--font-pixel);
     font-size: 0.85rem;
@@ -577,7 +625,8 @@ a {
 .dialog.coop-panel {
     position: relative;
     width: min(420px, 100%);
-    max-height: calc(100vh - 32px);
+    max-width: none;
+    max-height: var(--dialog-max);
     overflow-y: auto;
     text-align: left;
 }
@@ -591,6 +640,27 @@ a {
     margin: 0 0 8px;
     text-align: center;
     font-size: 0.85rem;
+}
+
+/* A panel with many rows: two columns where they fit, one on a phone. */
+.coop-panel.wide {
+    width: min(840px, 100%);
+}
+
+.panel-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 24px;
+}
+
+.coop-panel.wide .panel-rows {
+    grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+}
+
+/* Headings and the row about the building itself (its next level) run across both columns. */
+.panel-rows > h3,
+.panel-rows > .lead {
+    grid-column: 1 / -1;
 }
 
 .coop-pic {
@@ -645,7 +715,8 @@ a {
     z-index: 10;
     display: grid;
     place-items: center;
-    padding: 16px;
+    /* Clear of a phone's status bar, notch and home bar (the page runs under them: viewport-fit=cover). */
+    padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
     background: rgba(42, 26, 18, 0.6);
 }
 
@@ -684,7 +755,7 @@ a {
 /* The vacation report: what happened, one row each, and the pesos gained or lost. */
 .report {
     max-width: 380px;
-    max-height: calc(100vh - 32px);
+    max-height: var(--dialog-max);
     overflow-y: auto;
 }
 
@@ -1136,7 +1207,7 @@ a {
 
 /* La ruleta's card: the wheel under a pointer, what it landed on, the slices. */
 .ruleta {
-    max-height: calc(100vh - 32px);
+    max-height: var(--dialog-max);
     overflow-y: auto;
 }
 
@@ -1229,7 +1300,7 @@ a {
 .pause-menu {
     width: 100%;
     max-width: 320px;
-    max-height: calc(100dvh - 32px);
+    max-height: var(--dialog-max);
     overflow-y: auto;
 }
 

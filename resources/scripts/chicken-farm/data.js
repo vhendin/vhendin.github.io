@@ -892,7 +892,8 @@ export const TEXT = {
         feedOrder: 'Buying feed by hand all day? The agropecuaria, the feed store, delivers when we run low. "Pedido de la agropecuaria", in the shop.',
         oldAge: 'The oldest hens are ancient now, parce. Hens don\'t live forever: in a couple of minutes they start dropping dead in the yard, worth nothing. Retire them, make sancocho (chicken soup), or let la incubadora replace them.',
         oldHens: 'Some hens are getting old, parce: they lay less than half, but eat just as much and keep their seat. Look under "Gallinas viejas" (old hens) in the shop: the pasture or the soup pot.',
-        basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket: eggs keep longer in it.',
+        basketRot: 'Eggs went bad in the basket, parce. We sell the oldest first, but they only keep a few minutes. When the egg count up top turns orange, some are about to go. Sell faster, or get a bigger basket (tap the basket by the house): eggs keep longer in it.',
+        perks: 'My sobrino could learn a thing or two, parce. Tap him on the farm, or "Perks" under Helpers: lunch, a bucket, fewer phone breaks.',
         speed: 'Slow day? The ⏩ button on the farm makes time run faster. Eggs on the ground go bad faster too, so keep up.',
         incubator: 'Old hens and no money to replace them? Hatch our own, parce. An "Incubadora casera", a homemade incubator, turns basket eggs into pollitos (chicks), and each one takes an old hen\'s seat when it grows up. In the shop, under the old hens.',
         ruleta: 'My tío won a ruleta, a prize wheel, at the fair in Girardota and gave it to me. A free spin every 15 minutes, parce: the 🎡 button on the farm. It mostly pays. Mostly.',
@@ -1033,7 +1034,10 @@ export const TEXT = {
         shellsDesc: (have) => `Shells for la escopeta, a box at a time. ${have ? `${have} in the drawer.` : 'The drawer is empty.'}`,
         bought: 'My abuelo\'s escopeta. It smells of oil and old arguments. I\'ll buy shells.',
         aim: '¡Apunte… y dispare! Aim… and fire! Tap where to shoot.',
-        noShells: 'No shells, parce. A box of cartuchos (shells) is in the shop, under Defence.',
+        noShells: 'No shells, parce, and no money for a box. Cartuchos are in the shop, under Defence.',
+        buyShells: (n, price) => `No shells, parce. A box of ${n} cartuchos for ${price}?`,
+        buyYes: 'Buy them',
+        buyNo: 'Not now',
         bang: '¡PUM!',
         miss: ['Missed. The monte laughs at us.', 'Nothing. I need glasses. New glasses.', 'Pellets everywhere except where they should be.'],
         killed: {
@@ -1175,7 +1179,21 @@ export const TEXT = {
     sold: (n, name, pesos) => `Sold ${n} eggs to ${name}: ${pesos} pesos. ¡Bacano!`,
     buyerHere: ['¿Hay huevitos?', '¡Buenas, vecino!', '¿Fiado no?', 'Quiubo pues…'],
     buyerLeft: (name) => `${name} left with an empty bag. Now the whole vereda will know.`,
-    basketFull: 'The basket is full, parce. Sell some eggs, or get something bigger to keep them in.',
+    basketFull: 'The basket is full, parce. Sell some eggs, or get something bigger: tap the basket by the house.',
+    basketInfo: (eggs, cap, minutes) => `${eggs}/${cap} eggs · they keep ${minutes} min`,
+    // The next level in a panel, when there is none.
+    biggest: {
+        name: 'Nothing bigger',
+        incubator: 'The biggest hatchery in the vereda. The peeping can be heard from the road.',
+        basket: 'Nobody sells anything colder. Two thousand eggs, humming in the dark.',
+    },
+    // A worker's panel (tap him on the farm, or his button under Helpers): his perks.
+    perks: {
+        open: 'Perks ›',
+        count: (n, of) => `Perks: ${n} of ${of} · tap him on the farm too`,
+        family: (primos, n) => `Whatever he learns, ${primos} learn too (${n} hired).`,
+        repairName: 'Fix the Recogetrón',
+    },
     basketUp: (name, cap) => `A ${name}! Room for ${cap} eggs. Look at us, so organised.`,
     hired: {
         sobrino: '¡Llegó mi sobrino! He\'ll pick up the eggs. When he\'s not on his phone. Ahorita.',
