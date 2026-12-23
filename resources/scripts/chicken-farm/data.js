@@ -543,10 +543,14 @@ export const ESCOPETA = {
  *   every `backEvery` game seconds, then runs (`run` × his walk).
  * A hit does what la escopeta's would: a dead zorro or chucha, a dead man
  * on the road and nobody coming for the hens.
+ * His orders (state.guard.mode, set by tapping the tower): 'wait' shoots a
+ * vacuna man only after David's no; 'shoot' aims at him as soon as he's on
+ * the road, before he can ask for anything (he still asks at the gate, if
+ * he gets there before the shot).
  */
 export const GUARD = {
     name: 'Torre del vigilante',
-    desc: 'A watchtower by the back fence, and Don Efraín in it: retired from the army, a hunting rifle with a laser pointer taped on, and glasses he refuses to wear. He shoots zorros, chuchas and refused vacuna men. Usually.',
+    desc: 'A watchtower by the back fence, and Don Efraín in it: retired from the army, a hunting rifle with a laser pointer taped on, and glasses he refuses to wear. He shoots zorros, chuchas and refused vacuna men. Usually. Tap the tower to give him his orders.',
     cost: 450_000,
     shift: 300,
     wage: { minutes: 0.5, min: 10_000 },
@@ -840,7 +844,19 @@ export const TEXT = {
         bought: 'Don Efraín climbed the tower, saluted the hens and taped a laser pointer to his rifle. "Nobody touches this finca, patrón." His glasses stayed in his pocket.',
         meta: (wage) => `Wage: ${wage} every 5 minutes · hits 3 shots in 4`,
         asleep: (wage) => `Asleep: unpaid. He wakes up when there's ${wage}`,
-        owned: '✓ Hired',
+        ordersBtn: 'Orders',
+        orders: {
+            title: 'Don Efraín\'s orders',
+            meta: (mode) => (mode === 'shoot' ? 'Orders: shoot first' : 'Orders: wait for David'),
+            wait: { name: 'Wait for me', desc: 'Zorros and chuchas, always. A vacuna man only after I say no: I decide, pay or refuse.' },
+            shoot: { name: 'Shoot first', desc: 'Zorros, chuchas, and any vacuna man on the road, before he reaches the gate. Nobody asks for anything. Nobody pays anything.' },
+            on: '✓ Orders',
+            pick: 'Give order',
+            given: {
+                wait: '"Entendido, patrón. I wait for your word." He sounded disappointed.',
+                shoot: '"Entendido, patrón." He took his glasses out, looked at them, and put them back in his pocket.',
+            },
+        },
         paid: (pesos) => `−${pesos} 💂`,
         sleeps: (wage) => `No money for Don Efraín's wage (${wage}). He says he'll guard "with his eyes closed". Literally: he's asleep in the tower.`,
         wakes: 'Don Efraín got his wage and woke up. He counted it twice.',
@@ -850,6 +866,7 @@ export const TEXT = {
             chucha: ['Don Efraín got the chucha. "Enemy neutralised, patrón."', 'Chucha down. Don Efraín says it was a hard shot. It was standing still.'],
         },
         vacuna: 'Don Efraín put the red dot on the vacuna man\'s back and… down on the road. "Nobody saw anything, patrón." I\'m starting to worry about Don Efraín.',
+        vacunaFirst: 'The vacuna man never got to ask. Don Efraín says he was "approaching in a hostile manner". He was walking. My orders, I suppose.',
         missed: {
             fox: 'Don Efraín missed, and the zorro took it personally. It jumped straight in and went for a hen.',
             chucha: 'Don Efraín missed. The chucha grabbed every egg in reach and ran. I think she was laughing.',

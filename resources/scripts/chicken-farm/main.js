@@ -176,6 +176,15 @@ function startGame(audio) {
             scene.centerOn(GUARD.x);
             ui.say(TEXT.guard.bought, 'happy', 8000);
         },
+        /** Don Efraín's orders, from the tower's panel: 'wait' or 'shoot' (first). */
+        guardOrders(mode) {
+            if (!S.setGuardMode(state, mode)) return;
+            sfx(mode === 'shoot' ? 'laser' : 'pick');
+            ui.say(TEXT.guard.orders.given[mode], mode === 'shoot' ? 'worried' : 'happy', 6000);
+        },
+        openTower() {
+            if (state.guard) ui.openTower();
+        },
         shoot() {
             if (aiming) return setAiming(false);
             if (!canShoot(world)) return;
@@ -434,6 +443,7 @@ function startGame(audio) {
             if (state.groundEggs.length < EGG.groundCap) warned.yardFull = false;
             return;
         }
+        if (scene.towerAt(x, y)) return ui.openTower();
         const coop = scene.coopAt(x, y);
         if (coop >= 0) {
             // A coop with eggs in its roll-out tray: empty it. Otherwise open its panel.
@@ -641,11 +651,13 @@ function startGame(audio) {
         }
         if (type === 'vacunaFled' && event.hens) ui.say(t.shotBack(event.hens), 'sad', 9000);
         if (type !== 'guardShot') return;
+        // Shot at the gate (orders to shoot first): nobody is waiting for an answer any more.
+        if (world.vacuna?.phase !== 'here') closeVacuna?.();
         scene.tracer(event.from, event.x, event.y);
         scene.float(t.crack, event.x, event.y - 10, 'bang');
         sfx('crack');
         if (sayHits(event, t)) return;
-        if (event.vacuna) ui.say(t.vacuna, 'surprised', 8000);
+        if (event.vacuna) ui.say(event.first ? t.vacunaFirst : t.vacuna, 'surprised', 8000);
         else if (event.kill) ui.say(pick(t.killed[event.kill]), 'happy', 6000);
         else ui.say(t.missed[event.target], 'worried', 8000);
     }

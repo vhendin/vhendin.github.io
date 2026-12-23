@@ -62,11 +62,12 @@ export function fire(world, x, y) {
  * vehicles it blows up (one can set off the next), and who comes to the gate
  * about it (the sister, the police). Returns the same result as fire(),
  * without an event. With `vehicles: false` (Don Efraín's bullets) it passes
- * the vehicles by: blowing one up is only ever the player's own doing.
+ * the vehicles by: blowing one up is only ever the player's own doing. With
+ * `gate: true` (his bullets too) it also hits a vacuna man at the gate.
  */
-export function shot(world, ix, iy, radius, { vehicles = true } = {}) {
+export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = {}) {
     const result = { x: ix, y: iy, kill: null, vacuna: false, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
-    strike(world, ix, iy, radius, result, vehicles);
+    strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) {
         if (world.family?.phase === 'coming') world.family.names.push(...result.nephews);
@@ -82,7 +83,7 @@ export function shot(world, ix, iy, radius, { vehicles = true } = {}) {
 }
 
 /** Everything a blast at (ix, iy) reaching `radius` px hits, added to `result`. */
-function strike(world, ix, iy, radius, result, vehicles = true) {
+function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
     const { state } = world;
     const hit = (x, y, box) => hits(ix, iy, x, y, box, radius);
 
@@ -94,8 +95,8 @@ function strike(world, ix, iy, radius, result, vehicles = true) {
         result.kill = t.kind;
     }
     const v = world.vacuna;
-    // Not while he's at the gate (David is busy answering him then).
-    if (v && v.phase !== 'here' && hit(v.x, ROAD_Y, BOX.person)) {
+    // La escopeta not while he's at the gate (David is busy answering him then); Don Efraín's bullets (`gate`) do.
+    if (v && (gate || v.phase !== 'here') && hit(v.x, ROAD_Y, BOX.person)) {
         world.corpses.push({ x: v.x, y: ROAD_Y, flip: true, time: THREATS.corpse, kind: 'vacuna' });
         world.vacuna = null;
         world.revenge = null; // nobody left to send anyone back

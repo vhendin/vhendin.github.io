@@ -7,7 +7,7 @@
 import { ADDONS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import {
-    addonCost, boostDef, boostOn, defenceBlock, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    addonCost, boostDef, boostOn, defenceBlock, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -330,11 +330,13 @@ export function createUI(root, state, sprites, actions) {
         ...GUARD,
         meta: () => {
             const wage = formatPesos(guardWage(state));
-            return state.guard?.asleep ? TEXT.guard.asleep(wage) : TEXT.guard.meta(wage);
+            if (!state.guard) return TEXT.guard.meta(wage);
+            return `${state.guard.asleep ? TEXT.guard.asleep(wage) : TEXT.guard.meta(wage)} · ${TEXT.guard.orders.meta(guardMode(state))}`;
         },
         price: () => GUARD.cost,
-        blocked: () => (state.guard ? TEXT.guard.owned : ''),
-        buy: actions.buyGuard,
+        // Hired: the button opens the tower's panel, for his orders.
+        label: () => (state.guard ? TEXT.guard.ordersBtn : null),
+        buy: () => (state.guard ? actions.openTower() : actions.buyGuard()),
     }));
 
     // One button per coop, opening its upgrade panel (same as tapping it on the farm).
@@ -549,6 +551,7 @@ export function createUI(root, state, sprites, actions) {
         updateGoal();
         updateCoopList();
         coopPanel?.update();
+        towerPanel?.update();
     }
 
     /**
@@ -770,7 +773,7 @@ export function createUI(root, state, sprites, actions) {
         document.body.append(backdrop);
         backdrop.addEventListener('click', (e) => { if (e.target === backdrop) panel.close(); });
         close.addEventListener('click', () => panel.close());
-        const onKey = (e) => { if (e.key === 'Escape') panel.close(); };
+        const onKey = (e) => { if (e.key !== 'Escape') return; e.stopPropagation(); panel.close(); }; // only closes it: no pause behind it
         document.addEventListener('keydown', onKey);
 
         let drawnLevel = -1;
@@ -810,6 +813,74 @@ export function createUI(root, state, sprites, actions) {
             },
         };
         coopPanel = panel;
+        panel.update();
+        close.focus();
+    }
+
+    /* ---------- tower panel: Don Efraín's orders ---------- */
+
+    let towerPanel = null;
+
+    function openTower() {
+        towerPanel?.close();
+        coopPanel?.close();
+        const t = TEXT.guard.orders;
+        const backdrop = el('div', 'dialog-backdrop');
+        const card = el('div', 'dialog card coop-panel');
+        const close = el('button', 'close', '✕');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Close');
+        // The tower with him in it, as on the farm.
+        const tower = sprites.tower.idle;
+        const man = sprites.guard.idle;
+        const pic = el('canvas', 'coop-pic');
+        pic.width = tower.width;
+        pic.height = tower.height;
+        pic.style.width = `${tower.width * 3}px`;
+        const ctx = pic.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(tower, 0, 0);
+        ctx.drawImage(man, Math.round(tower.width / 2 + 4 - man.width / 2), tower.height - 30 - man.height);
+        const title = el('h2', '', GUARD.name);
+        const info = el('p', 'meta');
+        card.append(close, pic, title, info, el('h3', 'addons-title', t.title));
+        const rows = ['wait', 'shoot'].map((mode) => {
+            const row = shopRow(card, {
+                ...t[mode],
+                meta: () => '',
+                label: () => (guardMode(state) === mode ? t.on : t.pick),
+                buy: () => actions.guardOrders(mode),
+            });
+            return { mode, ...row };
+        });
+
+        backdrop.append(card);
+        document.body.append(backdrop);
+        backdrop.addEventListener('click', (e) => { if (e.target === backdrop) panel.close(); });
+        close.addEventListener('click', () => panel.close());
+        const onKey = (e) => { if (e.key !== 'Escape') return; e.stopPropagation(); panel.close(); }; // only closes it: no pause behind it
+        document.addEventListener('keydown', onKey);
+
+        const panel = {
+            update() {
+                if (!state.guard) return panel.close();
+                const wage = formatPesos(guardWage(state));
+                setText(info, state.guard.asleep ? TEXT.guard.asleep(wage) : TEXT.guard.meta(wage));
+                for (const row of rows) {
+                    row.update();
+                    // The order he has is shown as owned (a green, dead button); the other one is the button to give.
+                    const active = guardMode(state) === row.mode;
+                    row.row.classList.toggle('owned', active);
+                    row.row.querySelector('button').disabled = active;
+                }
+            },
+            close() {
+                document.removeEventListener('keydown', onKey);
+                backdrop.remove();
+                towerPanel = null;
+            },
+        };
+        towerPanel = panel;
         panel.update();
         close.focus();
     }
@@ -1277,5 +1348,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, closeCoop: () => coopPanel?.close(), highlight };
+    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, closeCoop: () => coopPanel?.close(), openTower, highlight };
 }

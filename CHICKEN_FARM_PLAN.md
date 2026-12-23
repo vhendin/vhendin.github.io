@@ -346,7 +346,7 @@ docs/CHICKEN-FARM.md
 
 ### Phase 6 — Darker (the arc, section 2)
 - [x] Buildings: tap a coop to sell it (half the base prices of the coop, its levels and add-ons; never the last one), choose the slot when buying one (the free slots light up, the next tap builds there)
-- [ ] Defences can be tapped too, with a response mode: la torre gets *shoot first* (Don Efraín fires on a vacuna man before David is asked) or *wait* (David decides, pay or refuse, and he only shoots a refused one, as now)
+- [x] Defences can be tapped too, with a response mode: la torre gets *shoot first* (Don Efraín fires on a vacuna man before David is asked) or *wait* (David decides, pay or refuse, and he only shoots a refused one, as now)
 - [ ] La Planta de Beneficio on El Potrero: old hens → meat, the upgrade chain up to the salchichón and nuggets, rebalanced with the sim (slaughter becomes a profit loop on purpose)
 - [ ] Down from the planta's feathers: pillows; live plucking, naked hens, la abuela's ruanas
 - [ ] Planta threats: the health inspector, vegan activists, meat thieves, the apagón and the cold room

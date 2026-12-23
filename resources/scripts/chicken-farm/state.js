@@ -41,7 +41,7 @@ export function createState() {
         escopeta: false, // la escopeta is bought
         robotBroken: false, // a shot hit the Recogetrón: it stands still until repaired
         shells: 0, // shells for it
-        guard: null, // { pay, asleep } once la torre is bought: `pay` = game seconds to his next wage; `asleep` = unpaid, he sleeps until there's money
+        guard: null, // { pay, asleep, mode } once la torre is bought: `pay` = game seconds to his next wage; `asleep` = unpaid, he sleeps until there's money; `mode` = his orders, 'wait' or 'shoot' (data.js GUARD)
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
         vacunaTimer: null, // game seconds until la vacuna comes; null until the cash first reaches VACUNA.minPesos
         pending: null, // visitors and a threat a reload must bring back: see pendingVisits in world.js
@@ -783,7 +783,16 @@ export const guardWage = (state) => Math.max(GUARD.wage.min, Math.ceil((ruletaIn
 
 export function buyGuard(state) {
     if (state.guard || !spend(state, GUARD.cost)) return false;
-    state.guard = { pay: GUARD.shift, asleep: false }; // the first shift is in the price
+    state.guard = { pay: GUARD.shift, asleep: false, mode: 'wait' }; // the first shift is in the price
+    return true;
+}
+
+/** Don Efraín's orders: 'wait' (for David's answer to la vacuna) or 'shoot' (first). */
+export const guardMode = (state) => (state.guard?.mode === 'shoot' ? 'shoot' : 'wait');
+
+export function setGuardMode(state, mode) {
+    if (!state.guard || guardMode(state) === mode) return false;
+    state.guard.mode = mode;
     return true;
 }
 

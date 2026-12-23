@@ -983,12 +983,19 @@ export function createScene(host, sprites, world, { onTap }) {
         });
     }
 
+    /** True if a tap (world px) is on la torre, once it's built. */
+    function towerAt(x, y) {
+        if (!state.guard) return false;
+        const img = sprites.tower.idle;
+        return Math.abs(x - GUARD.x) <= img.width / 2 + 2 && y <= GUARD.y + 4 && y >= GUARD.y - img.height - 4;
+    }
+
     resize();
     rebuild();
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */

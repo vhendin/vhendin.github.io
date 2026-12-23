@@ -8,7 +8,9 @@
  * seconds (game time, like the targets' walking, so ⏩ doesn't outrun
  * him), and fires once at it:
  *   - a zorro or a chucha, at the fence or in the yard;
- *   - a vacuna man walking off after a no (not while he's at the gate).
+ *   - a vacuna man walking off after a no (not while he's at the gate);
+ *     with orders to shoot first (state.guard.mode), any vacuna man on the
+ *     road, coming or at the gate, before David's answer.
  * A hit kills it as la escopeta would. A miss (GUARD.miss) lands
  * GUARD.missBy px off and hits whatever is there; the zorro and the chucha
  * get angry (threats.js), and the vacuna man shoots his revenge himself,
@@ -19,7 +21,7 @@
 
 import { GUARD, ROAD_Y, THREATS } from './data.js';
 import { shot } from './escopeta.js';
-import { guardPayday, loseHen, vacunaTakes } from './state.js';
+import { guardMode, guardPayday, loseHen, vacunaTakes } from './state.js';
 import { enrage } from './threats.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -36,19 +38,26 @@ export function aimPoint(world, target) {
     return { x: target.x, y: target.y - 4 };
 }
 
-/** What he'd aim at now: the threat first, then a refused vacuna man walking off. Each only once. */
+/** A vacuna man he may shoot: refused and walking off, or (orders to shoot first) coming or at the gate. On the road, in view. */
+function fairGame(world, v) {
+    if (v.x <= 0) return false;
+    if (v.phase === 'leaving') return !!v.refused;
+    return guardMode(world.state) === 'shoot' && (v.phase === 'coming' || v.phase === 'here');
+}
+
+/** What he'd aim at now: the threat first, then a vacuna man (fairGame). Each only once. */
 function pickTarget(world) {
     const t = world.threat;
     if (t && (t.phase === 'warn' || t.phase === 'hunt') && !t.guardShot) return t;
     const v = world.vacuna;
-    if (v && v.refused && v.phase === 'leaving' && !v.guardShot && v.x > 0) return v;
+    if (v && !v.guardShot && fairGame(world, v)) return v;
     return null;
 }
 
-/** Still worth aiming at: the same threat in the yard or at the fence, or the man still on his way out. */
+/** Still worth aiming at: the same threat in the yard or at the fence, or the same man, still fair game. */
 function stillThere(world, target) {
     if (target === world.threat) return target.phase === 'warn' || target.phase === 'hunt';
-    if (target === world.vacuna) return target.phase === 'leaving' && target.x > 0;
+    if (target === world.vacuna) return fairGame(world, target);
     return false;
 }
 
@@ -80,6 +89,7 @@ export function stepGuard(world, dt) {
 function fireAt(world, target) {
     target.guardShot = true;
     const isVacuna = target === world.vacuna;
+    const first = isVacuna && !target.refused; // shot before David said anything (orders to shoot first)
     const at = aimPoint(world, target);
     const hit = Math.random() >= GUARD.miss;
     let x = at.x;
@@ -91,11 +101,11 @@ function fireAt(world, target) {
         y = Math.max(HORIZON, Math.min(ROAD_Y + 2, y + Math.sin(a) * d * 0.6));
     }
     const from = muzzle(at.x);
-    // A hit goes into the target (as la escopeta would); a miss into whatever is where it lands, never a vehicle.
-    const noVehicles = { vehicles: false };
-    const result = hit ? shot(world, target.x, isVacuna ? ROAD_Y : target.y, GUARD.radius, noVehicles) : shot(world, x, y, GUARD.radius, noVehicles);
+    // A hit goes into the target (as la escopeta would, but also at the gate); a miss into whatever is where it lands, never a vehicle.
+    const opts = { vehicles: false, gate: true };
+    const result = hit ? shot(world, target.x, isVacuna ? ROAD_Y : target.y, GUARD.radius, opts) : shot(world, x, y, GUARD.radius, opts);
     const kind = isVacuna ? 'vacuna' : target.kind;
-    world.events.push({ type: 'guardShot', ...result, from, hit, target: kind, x, y });
+    world.events.push({ type: 'guardShot', ...result, from, hit, target: kind, first, x, y });
     if (hit) return;
     // Missed: the target answers, if the stray bullet didn't get it anyway.
     if (isVacuna) {
