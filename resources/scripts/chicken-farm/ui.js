@@ -366,7 +366,7 @@ export function createUI(root, state, sprites, actions) {
     }));
 
     // Under the coop row, one button per thing on the farm with a panel (same as tapping it there):
-    // every coop, the basket and la planta once it's built (la incubadora has its own row, under the old hens). Their upgrades are in the panels.
+    // every coop, la planta and la gallera once built (the basket and la incubadora have their own rows). Their upgrades are in the panels.
     const coopList = el('div', 'coop-list');
     const coopChips = el('div', 'coop-chips');
     const chip = (open) => {
@@ -375,14 +375,28 @@ export function createUI(root, state, sprites, actions) {
         btn.addEventListener('click', open);
         return btn;
     };
-    const basketChip = chip(() => openBasket());
     const plantaChip = chip(() => openPlanta());
     const galleraChip = chip(() => openGallera());
-    coopList.append(coopChips, basketChip, plantaChip, galleraChip);
+    coopList.append(coopChips, plantaChip, galleraChip);
     items[1].row.after(coopList);
+
+    // The basket (canasta → cuarto frío) on its own row under the coops: what it holds, and opens its panel.
+    const basketRow = shopRow(tabPanel('granja'), {
+        name: '',
+        desc: '',
+        dynamic: () => BASKETS[state.basket],
+        meta: () => {
+            const next = nextBasket(state);
+            return [TEXT.basketInfo(formatNumber(Math.floor(state.eggs)), formatNumber(basketCap(state)), basketLife(state) / 60), next ? `Next: ${next.name}, ${formatPesos(next.cost)}` : ''].filter(Boolean).join(' · ');
+        },
+        price: () => 0,
+        label: () => TEXT.panelOpen,
+        buy: () => openBasket(),
+    });
+    items.push(basketRow);
+    coopList.after(basketRow.row);
     let coopButtons = '';
     function updateCoopList() {
-        setText(basketChip, `${BASKETS[state.basket].name} ›`);
         plantaChip.hidden = !state.planta;
         if (state.planta) setText(plantaChip, `${plantaDef(state).name} ›`);
         galleraChip.hidden = !state.gallera;
@@ -1275,7 +1289,7 @@ export function createUI(root, state, sprites, actions) {
         coop: coopRow.row,
         feed: feedRow.row,
         feedOrder: feedOrderRow.row,
-        basket: basketChip,
+        basket: basketRow.row,
         area: areaRow.row,
         coops: coopList,
         oldHens: flockRow,
