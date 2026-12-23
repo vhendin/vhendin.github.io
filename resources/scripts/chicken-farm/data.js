@@ -471,12 +471,19 @@ export const GOALS = [
  * Defences, bought once. `stop`: the chance a threat of kind `threat` never
  * gets in. Fences hold at the end of the warning; a pet (`pet`) runs at the
  * threat while it lurks. The best fence counts, and a pet on top of it.
+ * Against la vacuna: the cámaras leave `cut` × the hens taken after a no
+ * (at least 1); the palanca adds an answer at the gate, calling the mayor:
+ * the man leaves with nothing, and the campaign gets `fee` × his demand. The
+ * mayor doesn't pick up with chance `miami`: that's a no.
  */
 export const DEFENCES = [
     { id: 'puas', name: 'Cerca de púas', desc: 'Barbed wire along the back fence. Stops 4 of 10 foxes. The rest find the hole.', threat: 'fox', fence: true, stop: 0.4, cost: 150_000 },
     { id: 'electrica', name: 'Cerca eléctrica', desc: 'The barbed wire, now with 12 volts from a car battery. Stops 3 of 4 foxes. Also the sobrino, once.', threat: 'fox', fence: true, stop: 0.75, cost: 2_000_000, needs: 'puas' },
     { id: 'firulais', name: 'Firulais', desc: 'A street dog of no known breed. Sleeps by the house, and runs at any fox he smells: 6 of 10 never get in.', threat: 'fox', pet: 'dog', stop: 0.6, cost: 250_000 },
     { id: 'michi', name: 'Michi', desc: 'A black cat who showed up and stayed. Chases off 6 of 10 chuchas. Ignores you.', threat: 'chucha', pet: 'cat', stop: 0.6, cost: 120_000 },
+    // Against la vacuna (threats.js): the cameras cut what a no costs, the palanca adds an answer at the gate.
+    { id: 'camaras', name: 'Cámaras de seguridad', desc: 'A camera on a pole by the gate, red light blinking. The men who come for the hens after a no work fast on camera: half as many go. Nobody is ever identified. They wear hoodies.', threat: 'vacuna', cut: 0.5, cost: 350_000 },
+    { id: 'palanca', name: 'Palanca con el alcalde', desc: 'Palanca: pull, connections. A donation to the mayor\'s campaign and his personal number. At the gate, call him: the vacuna man takes the call, goes pale, and leaves. The campaign wants a share of what he asked. The mayor is sometimes in Miami.', threat: 'vacuna', fee: 0.4, miami: 0.15, cost: 900_000 },
 ];
 
 /** Internal pixel width of one farm area; the world is AREA_W × AREAS.length wide. */
@@ -759,6 +766,8 @@ export const TEXT = {
         electrica: 'A car battery on the fence. Don\'t touch it, parce. I mean it. Ask the sobrino.',
         firulais: '¡Firulais! He followed me home from the tienda. He sleeps all day, but he smells a zorro a kilometre away.',
         michi: 'This is Michi. Nobody bought Michi. Michi just lives here now. Chuchas hate Michi.',
+        camaras: 'Cameras by the gate. The red light blinks all night. I feel safer. The hens don\'t care.',
+        palanca: 'A photo with el alcalde, his number in my phone, and a sticker of his face on the gate post. Democracy, parce.',
     },
     henKilled: (n) => (n === 1
         ? 'The zorro got one of the hens. Que descanse. I\'ll put a candle by the fence.'
@@ -782,6 +791,13 @@ export const TEXT = {
         taken: (n) => `${n === 1 ? 'One hen is' : `${n} hens are`} gone. No feathers, no tracks. Just gone. I should have paid.`,
         pay: (pesos) => `Pagar ${pesos}`,
         refuse: 'No pago: refuse',
+        // With the cámaras de seguridad.
+        filmed: ' He waves at the camera.',
+        takenFilmed: (n) => `${n === 1 ? 'One hen is' : `${n} hens are`} gone. The cameras got it all: men in hoodies, at three in the morning, in a hurry. The police watched it twice. "Can't identify a hoodie, don David."`,
+        // With palanca con el alcalde.
+        call: (pesos) => `Llamar al alcalde: ${pesos}`,
+        called: (pesos) => `I called el alcalde and passed the phone over the gate. The vacuna man listened, went pale, said "sí, señor" four times and left. The campaign thanks me for my ${pesos}. They're cousins, I think.`,
+        miami: 'El alcalde didn\'t pick up. His voicemail says he\'s in Miami "on official business". The vacuna man heard the whole thing. "Como quiera, patrón."',
     },
     // La escopeta (main.js).
     escopeta: {

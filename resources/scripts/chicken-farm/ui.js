@@ -298,9 +298,13 @@ export function createUI(root, state, sprites, actions) {
     const threatsOn = () => state.threatTimer !== null;
     const defenceRows = DEFENCES.map((def) => shopRow(tabPanel('defensa'), {
         ...def,
+        // The ones against la vacuna show once he's been to the gate.
+        visible: def.threat === 'vacuna' ? () => state.tips.includes('vacuna') || state.defences.includes(def.id) : undefined,
         meta: () => {
             const block = defenceBlock(state, def);
-            const now = `${def.threat === 'fox' ? 'Foxes' : 'Chuchas'} stopped now: ${Math.round(stopChance(state, def.threat) * 100)}%`;
+            const now = def.id === 'camaras' ? `After a no, ${Math.round(def.cut * 100)}% of the hens go`
+                : def.id === 'palanca' ? `A call at the gate: ${Math.round(def.fee * 100)}% of his demand · he picks up ${Math.round((1 - def.miami) * 100)}% of the time`
+                    : `${def.threat === 'fox' ? 'Foxes' : 'Chuchas'} stopped now: ${Math.round(stopChance(state, def.threat) * 100)}%`;
             return block && block !== 'owned' ? block : now;
         },
         price: () => def.cost,

@@ -671,8 +671,17 @@ export function payVacuna(state, demand) {
     return paid;
 }
 
-/** How many hens disappear when la vacuna is refused (never the last one). */
-export const vacunaTakes = (state) => Math.min(state.hens - 1, VACUNA.maxTakes, Math.max(1, Math.round(state.hens * VACUNA.takes)));
+/** How many hens disappear when la vacuna is refused (never the last one); the cámaras cut it, to at least 1. */
+export function vacunaTakes(state) {
+    const cut = hasDefence(state, 'camaras') ? defenceDef('camaras').cut : 1;
+    return Math.min(state.hens - 1, Math.max(1, Math.round(Math.min(VACUNA.maxTakes, state.hens * VACUNA.takes) * cut)));
+}
+
+/** What the mayor's campaign wants for a call that sends la vacuna away: a share of his demand, rounded to 1.000. */
+export const mayorFee = (state, demand) => Math.max(1_000, Math.round((demand * defenceDef('palanca').fee) / 1_000) * 1_000);
+
+/** Pay the mayor's campaign (as much as there is), counted with la vacuna. Returns the pesos paid. */
+export const payMayor = (state, demand) => payVacuna(state, mayorFee(state, demand));
 
 /** How many hens the fox kills on one visit, and how many eggs the chucha eats. */
 export const foxKills = (state) => Math.min(FOX.max, 1 + Math.floor(state.hens / FOX.perHens));

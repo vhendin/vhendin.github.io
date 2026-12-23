@@ -17,11 +17,12 @@
  *
  * La vacuna runs on its own timer, next to the others: a man walks up the
  * road to the gate and waits for an answer (main.js asks the player). Refused,
- * he sends someone back a little later and some hens disappear.
+ * he sends someone back a little later and some hens disappear (fewer on
+ * the cámaras). With palanca, David can call the mayor instead (callMayor).
  */
 
 import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, GUARD, THREATS, VACUNA, YARD } from './data.js';
-import { ageMemorials, chuchaEats, coopSpots, foxKills, hasDefence, loseHen, payVacuna, rollStopper, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
+import { ageMemorials, chuchaEats, coopSpots, defenceDef, foxKills, hasDefence, loseHen, payMayor, payVacuna, rollStopper, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
 
 /** Feet of a threat behind the back fence, and where it lands in the yard. */
 export const FENCE_Y = YARD.top - 6;
@@ -341,6 +342,23 @@ export function answerVacuna(world, pay) {
     return 0;
 }
 
+/**
+ * Palanca con el alcalde: David calls the mayor instead of answering. Mostly
+ * the man takes the call and leaves (not refused: nobody comes for the hens)
+ * and the campaign is paid; with chance `miami` nobody picks up, and that's a
+ * no. Returns { fee } or { miami: true }, or null if he isn't at the gate.
+ */
+export function callMayor(world) {
+    const v = world.vacuna;
+    if (v?.phase !== 'here' || !hasDefence(world.state, 'palanca')) return null;
+    if (Math.random() < defenceDef('palanca').miami) {
+        answerVacuna(world, false);
+        return { miami: true };
+    }
+    v.phase = 'leaving';
+    return { fee: payMayor(world.state, v.demand) };
+}
+
 /** Refused: some hens in the open vanish (they never come back), each leaving a cross by the fence. */
 function takeHens(world) {
     const { state } = world;
@@ -354,7 +372,7 @@ function takeHens(world) {
         loseHen(state, i, hen.x);
         spots.push({ x: hen.x, y: hen.y });
     }
-    if (spots.length) world.events.push({ type: 'hensTaken', spots });
+    if (spots.length) world.events.push({ type: 'hensTaken', spots, filmed: hasDefence(state, 'camaras') });
 }
 
 /** Pets sit at home; the one that stops the lurking threat runs at it, then trots back. */

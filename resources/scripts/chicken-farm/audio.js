@@ -301,6 +301,8 @@ export function createAudio() {
         sad: [() => tune([[0, 0.3], [-4, 0.3], [-9, 0.7]], { type: 'triangle', vol: 0.28, gap: 0.04 }), 2],
         // La vacuna at the gate: two low, slow notes.
         ominous: [() => { tone(0, { freq: note(-24), dur: 0.5, type: 'triangle', vol: 0.3 }); tone(0.45, { freq: note(-23), dur: 0.9, type: 'triangle', vol: 0.3 }); }, 2],
+        // Calling the mayor: a phone's double trill, twice.
+        ring: [() => { for (let i = 0; i < 2; i++) for (let j = 0; j < 6; j++) tone(i * 0.5 + j * 0.05, { freq: j % 2 ? 1300 : 1050, dur: 0.045, vol: 0.09 }); }, 1],
         horn: [() => { tone(0, { freq: 500, dur: 0.18, vol: 0.12 }); tone(0, { freq: 630, dur: 0.18, vol: 0.1 }); tone(0.26, { freq: 500, dur: 0.3, vol: 0.12 }); tone(0.26, { freq: 630, dur: 0.3, vol: 0.1 }); }, 1],
         // The agropecuaria's motorbike: an engine that rises as it comes and falls as it goes.
         moto: [() => { tone(0, { freq: 70, to: 140, dur: 0.6, type: 'sawtooth', vol: 0.1, attack: 0.15, vibrato: 6 }); tone(0.55, { freq: 140, to: 60, dur: 0.7, type: 'sawtooth', vol: 0.1, vibrato: 6 }); }, 2],

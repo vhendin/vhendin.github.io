@@ -30,6 +30,7 @@ const MOTO = { from: -24, stop: 44, ride: 900, stay: 1600 }; // the feed deliver
 const SIGN_SPOT = { x: 26, y: 151 }; // the HUEVOS sign by the road, once the sobrino tends the gate
 const ROOM_SPOT = { x: 70, y: 98 }; // the cuarto de huevos' (later the cuarto frío's) feet, against the house's right wall
 const WIRE_Y = [YARD.top - 20, YARD.top - 12]; // the strands of the cerca de púas: over the posts, and between the rails
+const GATE_POST = { x: 110, y: 151 }; // the post by la vacuna's spot on the road: the cámaras on top, the mayor's sticker on it
 const BATTERY_X = 202; // the cerca eléctrica's car battery, by the fence between the last coop and la torre
 const MIN_VIEW = 300; // px of farm a desktop scene tries to show across, before it grows its pixels
 const MAX_EXTRA = 110; // px of extra sky and foreground a desktop scene adds rather than show less farm
@@ -416,6 +417,60 @@ export function createScene(host, sprites, world, { onTap }) {
         }
     }
 
+    /**
+     * The post by the gate: with the cámaras a tall pole, the camera on a
+     * bracket looking down at the road, its red light blinking; with palanca
+     * the mayor's campaign sticker (his face, the flag's stripes) on it.
+     */
+    function drawGatePost(time) {
+        const { x, y } = GATE_POST;
+        const camaras = hasDefence(state, 'camaras');
+        const top = y - (camaras ? 26 : 14);
+        ctx.fillStyle = PALETTE.k;
+        ctx.fillRect(x - 1, top, 3, y - top);
+        ctx.fillStyle = camaras ? PALETTE.A : PALETTE.n;
+        ctx.fillRect(x, top, 1, y - top);
+        if (camaras) {
+            // The bracket, and the camera on it, its lens to the left (the road and the gate).
+            ctx.fillStyle = PALETTE.k;
+            ctx.fillRect(x - 3, top - 1, 4, 1);
+            ctx.fillRect(x - 9, top - 5, 9, 5);
+            ctx.fillStyle = PALETTE.c;
+            ctx.fillRect(x - 8, top - 4, 7, 3);
+            ctx.fillStyle = PALETTE.a;
+            ctx.fillRect(x - 8, top - 2, 7, 1);
+            ctx.fillStyle = PALETTE.k;
+            ctx.fillRect(x - 10, top - 4, 2, 3);
+            if (Math.floor(time / 600) % 2) {
+                ctx.fillStyle = PALETTE.r;
+                ctx.fillRect(x - 2, top - 4, 1, 1);
+            }
+        }
+        if (!hasDefence(state, 'palanca')) return;
+        // The sticker: 7×8, his face over the stripes.
+        const sx = x - 3;
+        const sy = y - 12;
+        ctx.fillStyle = PALETTE.k;
+        ctx.fillRect(sx - 1, sy - 1, 9, 10);
+        ctx.fillStyle = PALETTE.W;
+        ctx.fillRect(sx, sy, 7, 8);
+        ctx.fillStyle = PALETTE.d;
+        ctx.fillRect(sx + 2, sy + 1, 3, 1);
+        ctx.fillStyle = PALETTE.p;
+        ctx.fillRect(sx + 2, sy + 2, 3, 2);
+        ctx.fillStyle = PALETTE.k;
+        ctx.fillRect(sx + 2, sy + 2, 1, 1);
+        ctx.fillRect(sx + 4, sy + 2, 1, 1);
+        ctx.fillStyle = PALETTE.B;
+        ctx.fillRect(sx + 1, sy + 4, 5, 1);
+        ctx.fillStyle = PALETTE.y;
+        ctx.fillRect(sx, sy + 5, 7, 1);
+        ctx.fillStyle = PALETTE.b;
+        ctx.fillRect(sx, sy + 6, 7, 1);
+        ctx.fillStyle = PALETTE.r;
+        ctx.fillRect(sx, sy + 7, 7, 1);
+    }
+
     /** The blasts in world space (inside the camera transform). */
     /** The cerca eléctrica: now and then a spark jumps somewhere along the wire. */
     function drawSparks(time) {
@@ -694,6 +749,7 @@ export function createScene(host, sprites, world, { onTap }) {
             const face = aim ? facing(aim.x) : 1;
             things.push([GUARD.y + 0.01, sprites.guard[frame], GUARD.x + face * 4, GUARD.y - 30, face < 0]);
         }
+        if (hasDefence(state, 'camaras') || hasDefence(state, 'palanca')) things.push([GATE_POST.y, () => drawGatePost(time)]);
         // A boost in the yard: it bobs, and blinks in its last seconds.
         const b = world.boost;
         if (b && !(b.life < 5 && Math.floor(time / 150) % 2)) {

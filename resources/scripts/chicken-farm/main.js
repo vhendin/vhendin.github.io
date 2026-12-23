@@ -21,7 +21,7 @@ import { showTitle } from './title.js';
 import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
-import { answerVacuna, shooThreat, syncPets } from './threats.js';
+import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { boostAt, collectEgg, createWorld, eggAt, forgetTrays, henAt, pendingVisits, removeHens, scoopEggs, stepWorld, syncHens, syncWorkers, takeBoost } from './world.js';
 
 const root = document.getElementById('app');
@@ -583,7 +583,7 @@ function startGame(audio) {
         if (type === 'hensTaken') {
             for (const spot of event.spots) scene.float('💨', spot.x, spot.y - 10, '');
             sfx('sad');
-            ui.say(TEXT.vacuna.taken(event.spots.length), 'sad', 9000);
+            ui.say((event.filmed ? TEXT.vacuna.takenFilmed : TEXT.vacuna.taken)(event.spots.length), 'sad', 9000);
         }
         if (type === 'threatWarn') sfx('warn');
         if (type === 'threatIn') sfx(kind === 'fox' ? 'growl' : 'hiss');
@@ -778,14 +778,15 @@ function startGame(audio) {
     let closeVacuna = null;
 
     /**
-     * La vacuna at the gate: pay or refuse (the first time, David explains
-     * what it is). The bar shows how long he waits before taking silence as a no.
+     * La vacuna at the gate: pay or refuse, or with palanca call the mayor
+     * (the first time, David explains what it is). The bar shows how long he waits before taking silence as a no.
      */
     function askVacuna(demand) {
         const first = !state.tips.includes('vacuna');
         if (first) state.tips.push('vacuna');
         const pesos = formatPesos(demand);
-        closeVacuna = ui.ask(`${TEXT.vacuna.here(pesos)}${first ? `\n\n${TEXT.vacuna.first}` : ''}`, [
+        const filmed = S.hasDefence(state, 'camaras') ? TEXT.vacuna.filmed : '';
+        const choices = [
             { label: TEXT.vacuna.pay(pesos), primary: true, run: () => {
                 const paid = answerVacuna(world, true);
                 if (paid !== null) ui.say(TEXT.vacuna.paid(formatPesos(paid)), 'worried', 6000);
@@ -793,7 +794,16 @@ function startGame(audio) {
             { label: TEXT.vacuna.refuse, run: () => {
                 if (answerVacuna(world, false) !== null) ui.say(TEXT.vacuna.refused, 'worried', 6000);
             } },
-        ], 'worried', () => (world.vacuna?.phase === 'here' ? world.vacuna.wait / world.vacuna.waitFull : 0));
+        ];
+        // Palanca con el alcalde: a third answer, the mayor on the phone.
+        if (S.hasDefence(state, 'palanca')) choices.splice(1, 0, { label: TEXT.vacuna.call(formatPesos(S.mayorFee(state, demand))), run: () => {
+            const call = callMayor(world);
+            if (!call) return;
+            sfx('ring');
+            if (call.miami) ui.say(TEXT.vacuna.miami, 'worried', 8000);
+            else ui.say(TEXT.vacuna.called(formatPesos(call.fee)), 'surprised', 9000);
+        } });
+        closeVacuna = ui.ask(`${TEXT.vacuna.here(pesos)}${filmed}${first ? `\n\n${TEXT.vacuna.first}` : ''}`, choices, 'worried', () => (world.vacuna?.phase === 'here' ? world.vacuna.wait / world.vacuna.waitFull : 0));
     }
 
     /**
