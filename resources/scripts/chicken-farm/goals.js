@@ -19,7 +19,7 @@ export function goalMet(state, g) {
         case 'channel': return !!state.channels[g.id];
         case 'area': return hasArea(state, g.id);
         case 'addon': return g.id === 'rollout' ? state.coops.some(hasRollout) : state.coops.some((c) => c.addons.includes(g.id));
-        case 'defence': return state.defences.length > 0;
+        case 'defence': return state.defences.length > 0 || !!state.escopeta || !!state.guard; // anything from the Defence tab
         case 'belt': return state.belt;
         case 'basket': return state.basket >= g.n;
         case 'incubator': return !!state.incubator;

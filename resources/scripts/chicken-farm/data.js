@@ -615,7 +615,7 @@ export const DISEASE = {
  * David's goals, one at a time, in order: reach a mark, get `reward` pesos.
  * `kind` says what's measured (goals.js): hens (flock size), sold (eggs ever
  * sold), coop (a coop at level `n`, 0-based), worker / channel / area /
- * addon (`id` bought), defence (any), belt, basket (level `n`), incubator (any),
+ * addon (`id` bought), defence (anything from the Defence tab: a DEFENCES row, la escopeta or the tower), belt, basket (level `n`), incubator (any),
  * planta (level `n`), almohadas / ruanas (la abuela sewing pillows / knitting ruanas).
  * A goal already met when it comes up is skipped without a reward.
  */
