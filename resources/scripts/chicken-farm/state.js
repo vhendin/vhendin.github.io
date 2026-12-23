@@ -43,7 +43,7 @@ export function createState() {
         escopeta: false, // la escopeta is bought
         robotBroken: false, // a shot hit the Recogetrón: it stands still until repaired
         shells: 0, // shells for it
-        guard: null, // { pay, asleep, mode } once la torre is bought: `pay` = game seconds to his next wage; `asleep` = unpaid, he sleeps until there's money; `mode` = his orders, 'wait' or 'shoot' (data.js GUARD)
+        guard: null, // { pay, asleep, mode, gun } once la torre is bought: `pay` = game seconds to his next wage; `asleep` = unpaid, he sleeps until there's money; `mode` = his orders, 'wait' or 'shoot'; `gun` = his gun, an index in GUARD.guns (data.js GUARD)
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
         vacunaTimer: null, // game seconds until la vacuna comes; null until the cash first reaches VACUNA.minPesos
         diseaseTimer: null, // game seconds until the next outbreak (and its gallinazo); null until the flock first reaches DISEASE.minHens
@@ -1325,7 +1325,20 @@ export const guardWage = (state) => Math.max(GUARD.wage.min, Math.ceil((ruletaIn
 
 export function buyGuard(state) {
     if (state.guard || !spend(state, GUARD.cost)) return false;
-    state.guard = { pay: GUARD.shift, asleep: false, mode: 'wait' }; // the first shift is in the price
+    state.guard = { pay: GUARD.shift, asleep: false, mode: 'wait', gun: 0 }; // the first shift is in the price
+    return true;
+}
+
+/** Don Efraín's gun (GUARD.guns): the iron sights before the tower is bought. A tower from before the guns has no `gun`: it was sold with the laser. */
+export const guardGun = (state) => GUARD.guns[state.guard ? (state.guard.gun ?? 1) : 0];
+/** The next gun for him, or null. */
+export const nextGun = (state) => (state.guard ? GUARD.guns[(state.guard.gun ?? 1) + 1] || null : null);
+
+/** Buy Don Efraín the next gun. */
+export function buyGun(state) {
+    const next = nextGun(state);
+    if (!next || !spend(state, next.cost)) return false;
+    state.guard.gun = GUARD.guns.indexOf(next);
     return true;
 }
 

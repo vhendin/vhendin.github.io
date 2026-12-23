@@ -8,7 +8,7 @@ import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, 
 import { currentGoal, goalProgress } from './goals.js';
 import { betBlock, canGuard, guardCandidate, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, guardGallo, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
 import {
-    addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardWage, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
+    addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardGun, guardWage, nextGun, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
     almohadasOpen, candadoBlock, generadorBlock, powerOut, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
@@ -354,8 +354,8 @@ export function createUI(root, state, sprites, actions) {
         ...GUARD,
         meta: () => {
             const wage = formatPesos(guardWage(state));
-            if (!state.guard) return TEXT.guard.meta(wage);
-            return `${state.guard.asleep ? TEXT.guard.asleep(wage) : TEXT.guard.meta(wage)} · ${TEXT.guard.orders.meta(guardMode(state))}`;
+            if (!state.guard) return TEXT.guard.meta(wage, gunLine(guardGun(state)));
+            return `${state.guard.asleep ? TEXT.guard.asleep(wage) : TEXT.guard.meta(wage, gunLine(guardGun(state)))} · ${TEXT.guard.orders.meta(guardMode(state))}`;
         },
         price: () => GUARD.cost,
         // Hired: the button opens the tower's panel, for his orders.
@@ -903,7 +903,10 @@ export function createUI(root, state, sprites, actions) {
         });
     }
 
-    /* The tower: Don Efraín's orders. */
+    /** A gun of Don Efraín's for a meta line: its name, and how often it hits. */
+    const gunLine = (gun) => TEXT.guard.gun(gun.name, Math.round((1 - gun.miss) * 10), gun.burst);
+
+    /* The tower: Don Efraín's orders, and his next gun. */
     function openTower() {
         if (!state.guard) return;
         const t = TEXT.guard.orders;
@@ -923,10 +926,20 @@ export function createUI(root, state, sprites, actions) {
                     buy: () => actions.guardOrders(mode),
                 }),
             }));
+            rows.append(el('h3', 'addons-title', TEXT.guard.gunsTitle));
+            // The next gun, or the best one bought.
+            const gunRow = shopRow(rows, {
+                dynamic: () => nextGun(state) || guardGun(state),
+                meta: () => (nextGun(state) ? TEXT.guard.gunNow(gunLine(guardGun(state))) : gunLine(guardGun(state))),
+                price: () => nextGun(state)?.cost ?? 0,
+                blocked: () => (nextGun(state) ? '' : '✓ Bought'),
+                buy: actions.buyGun,
+            });
             return () => {
                 if (!state.guard) return false;
                 const wage = formatPesos(guardWage(state));
-                setText(info, state.guard.asleep ? TEXT.guard.asleep(wage) : TEXT.guard.meta(wage));
+                setText(info, state.guard.asleep ? TEXT.guard.asleep(wage) : TEXT.guard.meta(wage, gunLine(guardGun(state))));
+                gunRow.update();
                 for (const row of orders) {
                     row.update();
                     // The order he has is shown as owned (a green, dead button); the other one is the button to give.

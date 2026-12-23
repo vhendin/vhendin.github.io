@@ -20,7 +20,7 @@ import { SHADOW_Y } from './disease.js';
 import { aimPoint, facing, muzzle } from './guard.js';
 import { ANIM, SCENE_H, drawSprite, frameAt, makeCanvas } from './render.js';
 import { PALETTE } from './sprites.js';
-import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, hasArea, hasDefence, hasPerk, housing, naked, oldHens, perkDef, plantaWorks, powerOut, trayCap, workerDef } from './state.js';
+import { basketCap, boostDef, coopSlots, coopSpots, feedPerSecond, guardGun, hasArea, hasDefence, hasPerk, housing, naked, oldHens, perkDef, plantaWorks, powerOut, trayCap, workerDef } from './state.js';
 import { WORLD_W, roadVisit } from './world.js';
 
 const HORIZON = 70; // y where the farm's grass starts
@@ -528,7 +528,7 @@ export function createScene(host, sprites, world, { onTap }) {
             ctx.globalAlpha = 1;
         }
         const aim = world.aim;
-        if (aim) {
+        if (aim && guardGun(state).laser) {
             const at = aimPoint(world, aim.target);
             const shaky = 1 + 5 * (aim.timer / aim.timerFull);
             const x = at.x + Math.sin(time / 70) * shaky;

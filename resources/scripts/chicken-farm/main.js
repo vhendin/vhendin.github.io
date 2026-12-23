@@ -265,6 +265,12 @@ function startGame(audio) {
             ui.say(TEXT.guard.bought, 'happy', 8000);
         },
         /** Don Efraín's orders, from the tower's panel: 'wait' or 'shoot' (first). */
+        buyGun() {
+            if (!S.buyGun(state)) return;
+            sfx('fanfare');
+            scene.centerOn(GUARD.x);
+            ui.say(TEXT.guard.gunBought[S.guardGun(state).id], 'happy', 9000);
+        },
         guardOrders(mode) {
             if (!S.setGuardMode(state, mode)) return;
             sfx(mode === 'shoot' ? 'laser' : 'pick');
@@ -375,7 +381,7 @@ function startGame(audio) {
      * buys (FANFARE), which play a fanfare of their own when they go through.
      */
     function withSounds(actions) {
-        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop', 'buyPlanta', 'buyGallera', 'buyGallo', 'buyEspuela', 'bet']); // these play their own sound (buyCoop: when the coop is placed)
+        const FANFARE = new Set(['hire', 'buyChannel', 'buyIncubator', 'upgradeCoop', 'buyBelt', 'buyArea', 'buyEscopeta', 'buyGuard', 'openRuleta', 'sancocho', 'buyCoop', 'buyPlanta', 'buyGallera', 'buyGallo', 'buyEspuela', 'bet', 'buyGun']); // these play their own sound (buyCoop: when the coop is placed)
         for (const [name, run] of Object.entries(actions)) {
             if (typeof run !== 'function' || name === 'sound') continue;
             actions[name] = (...args) => {
@@ -821,7 +827,7 @@ function startGame(audio) {
     function onGuard(event) {
         const t = TEXT.guard;
         const { type } = event;
-        if (type === 'guardAim') sfx('laser');
+        if (type === 'guardAim') sfx(event.laser ? 'laser' : 'tick');
         if (type === 'guardPaid') scene.float(t.paid(formatPesos(S.guardWage(state))), GUARD.x, GUARD.y - 44, 'small');
         if (type === 'guardAsleep') ui.say(t.sleeps(formatPesos(S.guardWage(state))), 'worried', 8000);
         if (type === 'guardAwake') ui.say(t.wakes, 'happy', 6000);
@@ -838,7 +844,7 @@ function startGame(audio) {
         scene.tracer(event.from, event.x, event.y);
         scene.float(t.crack, event.x, event.y - 10, 'bang');
         sfx('crack');
-        if (sayHits(event, t)) return;
+        if (sayHits(event, t) || !event.last) return; // a burst: David speaks after its last round
         if (event.vacuna) ui.say(event.first ? t.vacunaFirst : t.vacuna, 'surprised', 8000);
         else if (event.kill) ui.say(pick(t.killed[event.kill]), 'happy', 6000);
         else ui.say(t.missed[event.target], 'worried', 8000);

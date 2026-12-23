@@ -4,24 +4,25 @@
  * his events.
  *
  * He's paid every GUARD.shift game seconds (state.js), and sleeps unpaid.
- * Awake, he puts the laser on one target at a time, for GUARD.aim game
- * seconds (game time, like the targets' walking, so ⏩ doesn't outrun
- * him), and fires once at it:
+ * Awake, he aims at one target at a time, for his gun's `aim` game seconds
+ * (game time, like the targets' walking, so ⏩ doesn't outrun him; with a
+ * laser, the red dot shows), and fires at it, once or a burst (guardGun):
  *   - a zorro or a chucha, at the fence or in the yard;
  *   - a vacuna man walking off after a no (not while he's at the gate);
  *     with orders to shoot first (state.guard.mode), any vacuna man on the
  *     road, coming or at the gate, before David's answer.
- * A hit kills it as la escopeta would. A miss (GUARD.miss) lands
- * GUARD.missBy px off and hits whatever is there; the zorro and the chucha
- * get angry (threats.js), and the vacuna man shoots his revenge himself,
- * one hen at a time, then runs.
+ * A hit kills it as la escopeta would. A round that misses (the gun's
+ * `miss`) lands GUARD.missBy px off and hits whatever is there. If the
+ * whole burst missed, the zorro and the chucha get angry (threats.js), and
+ * the vacuna man shoots his revenge himself, one hen at a time, then runs.
  *
- * world.aim = { target, timer, timerFull } while he aims (runtime only).
+ * world.aim = { target, timer, timerFull } while he aims, world.burst =
+ * { target, left, timer } while he fires (runtime only).
  */
 
 import { GUARD, ROAD_Y, THREATS } from './data.js';
 import { shot } from './escopeta.js';
-import { guardMode, guardPayday, loseHen, vacunaTakes } from './state.js';
+import { guardGun, guardMode, guardPayday, loseHen, vacunaTakes } from './state.js';
 import { enrage } from './threats.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
@@ -69,29 +70,53 @@ export function stepGuard(world, dt) {
     if (pay) world.events.push({ type: `guard${pay[0].toUpperCase()}${pay.slice(1)}` }); // guardPaid, guardAsleep, guardAwake
     if (!state.guard || state.guard.asleep) {
         world.aim = null;
+        world.burst = null;
+        return;
+    }
+    if (world.burst) {
+        stepBurst(world, dt);
         return;
     }
     if (world.aim && !stillThere(world, world.aim.target)) world.aim = null;
+    const gun = guardGun(state);
     if (!world.aim) {
         const target = pickTarget(world);
         if (!target) return;
-        world.aim = { target, timer: GUARD.aim, timerFull: GUARD.aim };
-        world.events.push({ type: 'guardAim' });
+        world.aim = { target, timer: gun.aim, timerFull: gun.aim };
+        world.events.push({ type: 'guardAim', laser: !!gun.laser });
         return;
     }
     if ((world.aim.timer -= dt) > 0) return;
     const { target } = world.aim;
     world.aim = null;
-    fireAt(world, target);
+    target.guardShot = true;
+    world.burst = { target, left: gun.burst, timer: 0, hit: false };
+    stepBurst(world, 0);
 }
 
-/** The shot: on the target, or (GUARD.miss) somewhere near it, and the target's answer to a miss. */
-function fireAt(world, target) {
-    target.guardShot = true;
+/** The rounds of a shot, `gap` game seconds apart, until one hits (the target is gone) or they're spent; then the target's answer if none hit. */
+function stepBurst(world, dt) {
+    const b = world.burst;
+    if ((b.timer -= dt) > 0) return;
+    const gun = guardGun(world.state);
+    b.left -= 1;
+    const event = fireRound(world, b.target, gun);
+    if (event.hit) b.hit = true;
+    if (b.left > 0 && stillThere(world, b.target)) {
+        b.timer = gun.gap;
+        return;
+    }
+    event.last = true;
+    world.burst = null;
+    if (!b.hit) answerMiss(world, b.target);
+}
+
+/** One round: on the target, or (the gun's `miss`) somewhere near it. Pushes 'guardShot' and returns it. */
+function fireRound(world, target, gun) {
     const isVacuna = target === world.vacuna;
     const first = isVacuna && !target.refused; // shot before David said anything (orders to shoot first)
     const at = aimPoint(world, target);
-    const hit = Math.random() >= GUARD.miss;
+    const hit = Math.random() >= gun.miss;
     let x = at.x;
     let y = at.y;
     if (!hit) {
@@ -105,11 +130,14 @@ function fireAt(world, target) {
     const opts = { vehicles: false, gate: true };
     const result = hit ? shot(world, target.x, isVacuna ? ROAD_Y : target.y, GUARD.radius, opts) : shot(world, x, y, GUARD.radius, opts);
     const kind = isVacuna ? 'vacuna' : target.kind;
-    world.events.push({ type: 'guardShot', ...result, from, hit, target: kind, first, x, y });
-    if (hit) return;
-    // Missed: the target answers, if the stray bullet didn't get it anyway.
-    if (isVacuna) {
-        if (world.vacuna !== target) return;
+    const event = { type: 'guardShot', ...result, from, hit, target: kind, first, x, y, last: false };
+    world.events.push(event);
+    return event;
+}
+
+/** Every round missed: the target answers, if a stray bullet didn't get it anyway. */
+function answerMiss(world, target) {
+    if (target === world.vacuna) {
         target.phase = 'shooting';
         target.shots = vacunaTakes(world.state);
         target.timer = 0;

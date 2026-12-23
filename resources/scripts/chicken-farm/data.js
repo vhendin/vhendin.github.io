@@ -932,11 +932,13 @@ export const ESCOPETA = {
  * `wage.minutes` of income (as la ruleta counts it, at least `wage.min`).
  * Without the money he sleeps in the tower, and wakes up (paid) as soon as
  * there is enough. He goes home while David is away: no wage, no shots.
- * Awake, he puts his laser sight on a zorro or a chucha (at the fence or in
- * the yard), or on a vacuna man walking off after a no, for `aim` game
- * seconds (so the game speed doesn't outrun him), then fires once at it. With chance `miss` the bullet lands
- * `missBy` px off and hits whatever is there (as la escopeta's shot would,
- * within `radius` px), and the target gets angry:
+ * Awake, he aims at a zorro or a chucha (at the fence or in the yard), or at
+ * a vacuna man walking off after a no, for his gun's `aim` game seconds (so
+ * the game speed doesn't outrun him), then fires at it: one round, or a
+ * `burst` of them `gap` game seconds apart, stopping once one hits. Each
+ * round misses with the gun's chance `miss`: it lands `missBy` px off and
+ * hits whatever is there (as la escopeta's shot would, within `radius` px).
+ * If every round missed, the target gets angry:
  * - the zorro jumps in and kills the nearest hen on the spot;
  * - the chucha grabs a beakful of eggs (everything she came for) and runs;
  * - the vacuna man pulls a gun and shoots his revenge's hens himself, one
@@ -947,15 +949,21 @@ export const ESCOPETA = {
  * vacuna man only after David's no; 'shoot' aims at him as soon as he's on
  * the road, before he can ask for anything (he still asks at the gate, if
  * he gets there before the shot).
+ * His gun (state.guard.gun, an index in `guns`) is bought up from the tower's
+ * panel: iron sights, then a laser taped on (towers bought before the guns
+ * came had it already), then a semi-automatic rifle that fires bursts.
  */
 export const GUARD = {
     name: 'Torre del vigilante',
-    desc: 'A watchtower by the back fence, and Don Efraín in it: retired from the army, a hunting rifle with a laser pointer taped on, and glasses he refuses to wear. He shoots zorros, chuchas and refused vacuna men. Usually. Tap the tower to give him his orders.',
+    desc: 'A watchtower by the back fence, and Don Efraín in it: retired from the army, an old hunting rifle with iron sights, and glasses he refuses to wear. He shoots zorros, chuchas and refused vacuna men. Sometimes. Tap the tower to give him his orders and a better gun.',
     cost: 450_000,
     shift: 300,
     wage: { minutes: 0.5, min: 10_000 },
-    aim: 1.6,
-    miss: 0.25,
+    guns: [
+        { id: 'hierro', name: 'Mira de hierro', aim: 2.2, miss: 0.4, burst: 1 },
+        { id: 'laser', name: 'Mira láser', desc: 'A laser pointer from the papelería, taped to the barrel with electrical tape. A red dot on the target, and on everything else he looks at. He aims faster and hits 8 shots in 10.', cost: 2_500_000, aim: 1.6, miss: 0.2, burst: 1, laser: true },
+        { id: 'semi', name: 'Fusil semiautomático', desc: 'An army rifle, second hand, no questions asked: three rounds a time, the laser moved over. He aims in a second and rarely misses all three. The strays still land somewhere.', cost: 20_000_000, aim: 1, miss: 0.3, burst: 3, gap: 0.15, laser: true },
+    ],
     missBy: [16, 40],
     radius: 3,
     backEvery: 0.5,
@@ -1303,10 +1311,18 @@ export const TEXT = {
         },
     },
     guard: {
-        bought: 'Don Efraín climbed the tower, saluted the hens and taped a laser pointer to his rifle. "Nobody touches this finca, patrón." His glasses stayed in his pocket.',
-        meta: (wage) => `Wage: ${wage} every 5 minutes · hits 3 shots in 4`,
+        bought: 'Don Efraín climbed the tower, saluted the hens and squinted down his rifle\'s iron sights. "Nobody touches this finca, patrón." His glasses stayed in his pocket.',
+        meta: (wage, gun) => `Wage: ${wage} every 5 minutes · ${gun}`,
+        // His gun on the meta line: name, and how often it hits (`burst` rounds a go).
+        gun: (name, hits, burst) => `${name}: hits ${hits} in 10${burst > 1 ? `, ${burst} rounds a go` : ''}`,
+        gunsTitle: 'His rifle',
+        gunNow: (name) => `He has: ${name}`,
+        gunBought: {
+            laser: 'Don Efraín taped the laser to the barrel and spent ten minutes pointing it at the hens. "Calibrating, patrón."',
+            semi: 'Don Efraín held the rifle like a baby. "Ay, patrón. Now we\'re talking." He fired three rounds into the monte to try it. Something screamed.',
+        },
         asleep: (wage) => `Asleep: unpaid. He wakes up when there's ${wage}`,
-        ordersBtn: 'Orders',
+        ordersBtn: 'Orders & gun',
         orders: {
             title: 'Don Efraín\'s orders',
             meta: (mode) => (mode === 'shoot' ? 'Orders: shoot first' : 'Orders: wait for David'),
