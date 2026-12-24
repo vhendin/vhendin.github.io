@@ -1510,6 +1510,7 @@ function startGame(audio) {
             report.almohadas && { icon: '🪶', label: t.almohadas(n(report.almohadas)), value: `+${formatPesos(report.almohadaEarned)}` },
             report.spent && { icon: '🧳', label: t.spent, value: `−${formatPesos(report.spent)}` },
             report.fines && { icon: '📋', label: t.fines, value: `−${formatPesos(report.fines)}`, bad: true },
+            report.seized && { icon: '🚨', label: t.seized, value: `−${formatPesos(report.seized)}`, bad: true },
             report.vacuna && { icon: '🕶️', label: t.vacuna, value: `−${formatPesos(report.vacuna)}`, bad: true },
             report.inspector && { icon: '🥼', label: t.inspector, value: `−${formatPesos(report.inspector)}`, bad: true },
             report.freed && { icon: '🪧', label: t.freed(report.freed), bad: true },
@@ -1527,7 +1528,7 @@ function startGame(audio) {
         const capped = report.away > report.seconds + 60;
         reporting = true;
         ui.report({
-            mood: report.killed || report.sick ? 'sad' : report.hungry || report.fines || report.eaten || report.inspector ? 'worried' : 'happy',
+            mood: report.killed || report.sick ? 'sad' : report.hungry || report.fines || report.seized || report.eaten || report.inspector ? 'worried' : 'happy',
             title: t.title,
             intro: t.trip(formatDuration(report.away), pick(OFFLINE.trips), capped && formatDuration(report.seconds)),
             rows,

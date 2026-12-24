@@ -372,6 +372,8 @@ docs/CHICKEN-FARM.md
 
 ### Bugs
 
+- [x] A Fiscalía raid while away was listed as "Supermercado fines" in the vacation report (found by the browser tests). Fixed: its own row, *Fiscalía raids on la oficina's camioneta*
+
 - [x] Refreshing during la vacuna made the extortionist vanish, unpaid (the visit lived only in the runtime world). Fixed: the save keeps `pending` (`pendingVisits` in world.js): la vacuna, the police and the sister on the road or at the gate walk up again after a reload, a refused vacuna's revenge and police or a sister still to come keep their timers, and a threat at the fence or in the yard comes back to the fence
 
 ---

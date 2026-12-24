@@ -1483,6 +1483,7 @@ export const TEXT = {
         none: 'none',
         spent: 'The trip (worth it)',
         fines: 'Supermercado fines',
+        seized: 'Fiscalía raids on la oficina\'s camioneta',
         spoiled: 'Eggs gone bad',
         hungry: 'The feed ran out',
         killed: (n) => `The zorro got ${n === 1 ? 'a hen' : `${n} hens`}: candles by the fence`,

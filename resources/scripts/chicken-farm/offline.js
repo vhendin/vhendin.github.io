@@ -70,7 +70,7 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, almohadas, almohadaEarned, spent, spoiled, fines, hungry, killed, eaten, stopped, vacuna, inspector, freed, stolen, sicarios, apagon, diesel, sick, rebuy, net }
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, almohadas, almohadaEarned, spent, spoiled, fines, seized, hungry, killed, eaten, stopped, vacuna, inspector, freed, stolen, sicarios, apagon, diesel, sick, rebuy, net }
  * (`away` is the real absence, `seconds` the part that was simulated, `earned`
  * the pesos from egg sales, `meatEarned` from la planta's pieces (`meat`) and
  * `almohadaEarned` from la abuela's pillows (`almohadas`), `net`
@@ -79,7 +79,7 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 export function catchUp(state, seconds) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, freed: 0, stolen: 0, sicarios: 0, apagon: 0, diesel: 0, sick: 0, rebuy: 0, net: 0 };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, seized: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, freed: 0, stolen: 0, sicarios: 0, apagon: 0, diesel: 0, sick: 0, rebuy: 0, net: 0 };
     const once = new Set(); // la planta's threats that came already: each comes once per absence
     if (total < 1) return report;
     // Boosts stand still while you're away: set aside, so no sale runs on aguardiente.
@@ -315,7 +315,10 @@ function stepChannels(state, report) {
             channel.timer += def.every;
             const sell = () => sellToChannel(state, def.id);
             // The plant keeps the other pickups aside on its own; everyone else leaves the contract's eggs (meat buyers take no eggs).
-            report.fines += (def.penalty || def.surplus || def.meat ? sell() : holdBack(state, sell)).fine;
+            const sale = def.penalty || def.surplus || def.meat ? sell() : holdBack(state, sell);
+            // A Fiscalía raid on la oficina's camioneta gets its own row, apart from the súper's fines.
+            if (sale.seized) report.seized += sale.seized;
+            else report.fines += sale.fine;
         }
     }
 }
