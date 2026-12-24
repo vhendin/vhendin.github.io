@@ -1327,7 +1327,8 @@ export function createUI(root, state, sprites, actions) {
         void node.offsetWidth; // restart the animation
         node.classList.add('tip-glow');
         const off = () => node.classList.remove('tip-glow');
-        setTimeout(off, 8000);
+        clearTimeout(node.tipGlowTimer); // a glow started again lasts its full time
+        node.tipGlowTimer = setTimeout(off, 8000);
         node.addEventListener('click', off, { once: true });
     }
 
@@ -1372,6 +1373,8 @@ export function createUI(root, state, sprites, actions) {
         }
         backdrop.append(card);
         document.body.append(backdrop);
+        // Focus moves into the question, so a key press can't reach the button that opened it again.
+        buttons.querySelector('button')?.focus({ preventScroll: true });
         return () => backdrop.remove();
     }
 

@@ -1472,7 +1472,7 @@ function startGame(audio) {
         handleEvents();
         if (!frozen()) checkGoals();
         scene.draw(farmTime, dt / 1000); // real dt: panning still works while paused
-        if (!celebrating && !reporting && !spinning) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
+        if (!celebrating && !reporting && !spinning && !roulette) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
         // La escopeta's button: up while there's something to shoot; aiming ends when the target is gone.
         const shootable = canShoot(world);
         audio.setMood(underAttack() ? 'tense' : 'calm');
