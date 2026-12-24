@@ -332,6 +332,10 @@ export function createAudio() {
         laser: [() => tone(0, { freq: 2400, dur: 0.12, type: 'square', vol: 0.05 }), 0.3],
         whistle: [() => { tone(0, { freq: 2100, dur: 0.25, type: 'sine', vol: 0.12, vibrato: 60 }); tone(0.32, { freq: 2100, dur: 0.45, type: 'sine', vol: 0.12, vibrato: 60 }); }, 2],
         yelp: [() => tone(0, { freq: 500, to: 1400, dur: 0.2, type: 'sawtooth', vol: 0.12 }), 0.5],
+        // La ruleta rusa: the cylinder spun (a run of clicks), the hammer on an empty chamber, a heartbeat.
+        spin: [() => { for (let i = 0; i < 14; i++) noise(i * (0.03 + i * 0.004), { dur: 0.015, vol: 0.12, filter: 'highpass', freq: 3000, attack: 0.001 }); }, 0.5],
+        click: [() => { noise(0, { dur: 0.03, vol: 0.3, filter: 'highpass', freq: 2500, attack: 0.001 }); tone(0, { freq: 1200, to: 600, dur: 0.04, type: 'square', vol: 0.08, attack: 0.001 }); }, 0.2],
+        heart: [() => { tone(0, { freq: 60, to: 40, dur: 0.12, type: 'sine', vol: 0.5 }); tone(0.18, { freq: 55, to: 38, dur: 0.12, type: 'sine', vol: 0.4 }); }, 0.3],
         hatch: [() => { tone(0, { freq: 2200, to: 2600, dur: 0.06, type: 'sine', vol: 0.1 }); tone(0.1, { freq: 2300, to: 2800, dur: 0.07, type: 'sine', vol: 0.1 }); }, 0.5],
     };
 

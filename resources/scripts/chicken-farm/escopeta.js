@@ -20,11 +20,12 @@ import { familyDemand, loseChannel, returnMeat, loseChick, loseHen, losePet, los
 import { roadVisit } from './world.js';
 import { rivalSpot as rivalSpotOf, shootRival } from './gallera.js';
 import { hitSicarios } from './sicarios.js';
+import { camionetaBlown, countDead, messengerShot } from './oficina.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 
 // Half-width and height of a body, over its feet.
-const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], gallo: [5, 13], sicarios: [11, 20], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27], carniceria: [15, 22], frigorifico: [25, 27] };
+const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], gallo: [5, 13], sicarios: [11, 20], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27], carniceria: [15, 22], frigorifico: [25, 27], lavado: [21, 22] };
 // Where the police stand: next to la vacuna's spot at the gate. The sister stands on its other side.
 const POLICE_X = VACUNA.gateX + 12;
 const FAMILY_X = VACUNA.gateX - 12;
@@ -72,10 +73,16 @@ export function fire(world, x, y) {
  */
 export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = {}) {
     const { state } = world;
-    const result = { x: ix, y: iy, kill: null, vacuna: false, inspector: false, veganos: 0, viral: [], ladron: false, gallero: null, sicarios: null, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
+    const result = { x: ix, y: iy, kill: null, vacuna: false, mensajero: false, camioneta: false, inspector: false, veganos: 0, viral: [], ladron: false, gallero: null, sicarios: null, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) mournNephews(world, result.nephews);
+    // The kid on the bicycle: his letter still arrives. La oficina's camioneta: el patrón wants a word.
+    if (result.mensajero) messengerShot(world);
+    if (result.vehicles.some((v) => v.kind === 'lavado')) {
+        camionetaBlown(state);
+        result.camioneta = true;
+    }
     // A shot vegan is on every phone: the meat buyers drop la planta.
     if (result.veganos) {
         for (const def of CHANNELS) {
@@ -85,7 +92,7 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
         }
     }
     // The police come once, for the worst of it. A shot official or vegan brings the captain, who takes no mordida. Dead sicarios bring nobody: un ajuste de cuentas.
-    const wrecked = result.vehicles.filter((v) => v.kind !== 'sicarios');
+    const wrecked = result.vehicles.filter((v) => v.kind !== 'sicarios' && v.kind !== 'lavado'); // nobody calls the police about la oficina's camioneta either
     if ((result.neighbour || wrecked.length || result.inspector || result.veganos || result.ladron || result.gallero) && !world.police) {
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
         if (result.ladron) world.policeLater.why = 'ladron';
@@ -116,6 +123,14 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
         world.vacuna = null;
         world.revenge = null; // nobody left to send anyone back
         result.vacuna = true;
+        countDead(state); // la oficina keeps count (late in the game)
+    }
+    // La oficina's messenger on his bicycle.
+    const kid = world.mensajero;
+    if (kid && hit(kid.x, ROAD_Y, BOX.person)) {
+        world.corpses.push({ x: kid.x, y: ROAD_Y, flip: kid.flip, time: THREATS.corpse, kind: 'mensajero' });
+        world.mensajero = null;
+        result.mensajero = true;
     }
     // El inspector de sanidad on the road (not while he waits for an answer, as with la vacuna).
     const insp = world.inspector;

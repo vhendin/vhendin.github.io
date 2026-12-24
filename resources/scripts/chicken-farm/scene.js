@@ -973,6 +973,10 @@ export function createScene(host, sprites, world, { onTap }) {
             const frame = world.family.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
             things.push([ROAD_Y, sprites.hermana[frame], Math.round(world.family.x), ROAD_Y, world.family.flip]);
         }
+        if (world.mensajero) {
+            const frame = Math.floor(time / 120) % 2 ? 'ride' : 'idle';
+            things.push([ROAD_Y, sprites.mensajero[frame], Math.round(world.mensajero.x), ROAD_Y, world.mensajero.flip]);
+        }
         if (world.police) {
             const frame = world.police.phase !== 'here' && Math.floor(time / 180) % 2 ? 'walk' : 'idle';
             things.push([ROAD_Y, sprites.police[frame], Math.round(world.police.x), ROAD_Y, world.police.flip]);

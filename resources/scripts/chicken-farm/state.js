@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GALLERA, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GALLERA, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OFICINA, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
 } from './data.js';
 
 export function createState() {
@@ -26,6 +26,7 @@ export function createState() {
         incubator: null, // { level, eggs, timer, chicks: [{ n, timer }] } once la incubadora is bought: eggs hatching (`timer` game seconds left), chicks growing
         planta: null, // la planta de beneficio once bought: see buyPlanta
         gallera: null,
+        oficina: null, // { dead, level, letter, deal } once la gallera is built: see oficina.js
         sicarios: null, // { timer } from the first win in the pit: game seconds to the sicarios' next visit (sicarios.js) // la gallera once built: see gallera.js
         coops: [{ level: 0, addons: [], slot: 0 }], // left to right; `slot` = its index in coopSlots(), `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
@@ -55,7 +56,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0, peleas: 0, peleasWon: 0, apostado: 0, galleraNet: 0, gallosLost: 0, tramposos: 0, envenenados: 0, sicarios: 0, sicariosKilled: 0, retenes: 0 },
+        stats: { laid: 0, collected: 0, sold: 0, earned: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0, peleas: 0, peleasWon: 0, apostado: 0, galleraNet: 0, gallosLost: 0, tramposos: 0, envenenados: 0, sicarios: 0, sicariosKilled: 0, retenes: 0, cartas: 0, lavado: 0, incautado: 0 },
     };
 }
 
@@ -310,6 +311,7 @@ export const channelActive = (state, id) => !!state.channels[id]?.on;
 
 /** Why a channel can't be bought yet (empty string if it can). */
 export function channelBlock(state, def) {
+    if (def.oficina && !state.oficina?.deal) return 'Needs a deal with la oficina';
     if (def.needsArea && !hasArea(state, def.needsArea)) return `Needs ${areaDef(def.needsArea).name}`;
     if (def.needsChannel && !state.channels[def.needsChannel]) return `Needs ${channelDef(def.needsChannel).name}`;
     if (def.needsBasket && state.basket < def.needsBasket) return `Needs a ${BASKETS[def.needsBasket].name}`;
@@ -374,7 +376,18 @@ export function sellToChannel(state, id) {
         fine = Math.min(state.pesos, (def.take - count) * def.penalty);
         state.pesos -= fine;
     }
-    return { count, pesos, fine, broken };
+    // La oficina's camioneta: the money is counted, and now and then the Fiscalía followed it (a raid seizes cash).
+    let seized = 0;
+    if (def.oficina) {
+        state.stats.lavado += pesos;
+        if (count && Math.random() < OFICINA.raid.chance) {
+            seized = Math.min(state.pesos, Math.max(OFICINA.raid.min, Math.round((state.pesos * OFICINA.raid.share) / 1_000) * 1_000));
+            state.pesos -= seized;
+            state.stats.incautado += seized;
+            fine = seized;
+        }
+    }
+    return { count, pesos, fine, broken, seized };
 }
 
 /**
@@ -1110,14 +1123,19 @@ export function vacunaDue(state, dt) {
         if (state.pesos < VACUNA.minPesos) return false;
         state.vacunaTimer = rand(...VACUNA.first);
     }
+    // In business with la oficina, he never comes again.
+    if (state.oficina?.deal) return false;
     state.vacunaTimer -= dt;
     if (state.vacunaTimer > 0) return false;
-    state.vacunaTimer = rand(...VACUNA.every);
+    state.vacunaTimer = rand(...VACUNA.every) * (angryOficina(state) ? OFICINA.often : 1);
     return state.pesos >= VACUNA.minPesos;
 }
 
-/** What la vacuna wants: a share of the cash, rounded to 1.000 pesos. */
-export const vacunaDemand = (state) => Math.max(1_000, Math.round((state.pesos * VACUNA.share) / 1_000) * 1_000);
+/** La oficina's sufragio was ignored: until el patrón's invitation is answered, la vacuna comes more often and asks more. */
+export const angryOficina = (state) => !state.oficina?.deal && state.oficina?.level >= 2;
+
+/** What la vacuna wants: a share of the cash (more while la oficina is angry), rounded to 1.000 pesos. */
+export const vacunaDemand = (state) => Math.max(1_000, Math.round((state.pesos * VACUNA.share * (angryOficina(state) ? OFICINA.asks : 1)) / 1_000) * 1_000);
 
 /** Pay la vacuna (as much as there is). Returns the pesos paid. */
 export function payVacuna(state, demand) {

@@ -459,6 +459,42 @@ export const SICARIOS = {
 };
 
 /**
+ * La oficina (oficina.js): whoever employs the vacuna men. Late in the game
+ * (once la gallera is built) it counts the vacuna men who die on the farm;
+ * every `every` dead, a kid on a bicycle (el mensajero) rides up the road at
+ * `speed` px a second, drops a letter at the gate (`gateX`) and rides off.
+ * Shot, he's one more dead, and the letter is still in his backpack.
+ * The letters, by state.oficina.level:
+ *   0 – a polite letter: an indemnización, `letters[0]` (`share` of the cash,
+ *       at least `min`). Paid, it's settled; ignored, the next is level 1.
+ *   1 – a sufragio, a funeral card with David's name on it, and a bigger
+ *       sum (`letters[1]`). Paid, back to level 0; ignored, the vacuna comes
+ *       `often` × as often and asks `asks` × as much until the next letter.
+ *   2 – an invitation: el patrón wants to do business. Accepted, the vacuna
+ *       never comes again and the oficina's camioneta buys eggs (the 'lavado'
+ *       channel), followed now and then by the Fiscalía: with chance
+ *       `raid.chance` a pickup brings a raid that seizes `raid.share` of the
+ *       cash (at least `raid.min`). Refused (or the camioneta blown up), two
+ *       men take David to el patrón's finca for la ruleta rusa: one bullet in
+ *       `chambers`. The bullet ends the game for good (the save is wiped).
+ *       Otherwise fate has spoken: everything with la oficina starts over,
+ *       and el patrón keeps something (`stings`, by weight; `cash`: that
+ *       share of the cash).
+ */
+export const OFICINA = {
+    every: 3,
+    speed: 40,
+    gateX: 84,
+    letters: [{ share: 0.2, min: 10_000_000 }, { share: 0.35, min: 25_000_000 }],
+    often: 0.5,
+    asks: 2,
+    raid: { chance: 0.12, share: 0.1, min: 5_000_000 },
+    chambers: 6,
+    stings: { cash: 3, channel: 2, nothing: 1 },
+    cash: 0.3,
+};
+
+/**
  * Boosts: now and then, while the farm is played, one turns up in the yard
  * for `lies` real seconds; tap it to use it. The first comes `first` game
  * seconds into the game (from `minHens` hens), then one every `every` game
@@ -671,6 +707,19 @@ export const CHANNELS = [
         meat: true,
         needsPlanta: 2,
         visit: { stopX: 676, speed: 40, stay: 6 },
+    },
+    // La oficina's camioneta (oficina.js): never for sale, it comes with the deal David makes with el patrón.
+    {
+        id: 'lavado',
+        name: 'La oficina',
+        short: '💼 Oficina',
+        desc: 'A black camioneta with tinted windows. El patrón buys eggs at ten times what they\'re worth, and the books say the farm sells a lot of very expensive eggs. Sometimes the Fiscalía follows the camioneta.',
+        cost: 0,
+        every: 120,
+        take: 300,
+        price: 10_000,
+        oficina: true,
+        visit: { stopX: 140, speed: 50, stay: 5 },
     },
 ];
 
@@ -1665,6 +1714,49 @@ export const TEXT = {
         neighbour: (name) => `They shot at ${name} on the road! She ran, bleeding from the arm. She'll live. She won't come for eggs for a while. The police took a statement and left.`,
         backAtTower: 'The parrillero is shooting at the tower! Don Efraín ducked. He\'s shouting things about the army.',
         away: (n) => `Sicarios on a moto shot ${n === 1 ? 'a hen' : `${n} hens`}`,
+    },
+    // La oficina: its letters, the deal, the camioneta and la ruleta rusa (oficina.js, main.js).
+    oficina: {
+        coming: 'A kid on a bicycle, pedalling up the road with an envelope in his teeth. Nobody sends letters anymore. Except some people.',
+        shotMessenger: 'I shot the kid on the bicycle. The envelope was in his backpack. It has a bit of him on it now. And it was addressed to me.',
+        letter: [
+            (pesos, n) => `A letter, typed, on good paper:\n\n"Estimado don David: ${n} of our employees went to your farm and did not come home. Their families are asking. An indemnización of ${pesos} would close the matter. Atentamente, La Oficina."`,
+            (pesos, n) => `Another envelope. Inside, a funeral card: "La familia invites you to the funeral of DON DAVID", my name, in gold letters, the date left blank. On the back, in pen: "${n} more. ${pesos} and we forget about the date."`,
+            (_, n) => `A thick envelope, perfumed. A handwritten card:\n\n"Don David: a man who can lose ${n} of my boys and still sell eggs is a man I can do business with. Come to the finca on Sunday. We'll talk about eggs. — El Patrón."\n\nWe both know it isn't about eggs.`,
+        ],
+        pay: (pesos) => `Pagar ${pesos}`,
+        ignore: 'Romperla: tear it up',
+        accept: 'Ir a la finca: talk business',
+        refuse: 'No, gracias',
+        paid: (pesos) => `I sent ${pesos} back with the kid, in a shoebox. The matter is closed. For now.`,
+        broke: (pesos) => `They want ${pesos} and the cash box doesn't have it.`,
+        ignored: 'I tore it up and put it in the stove. That felt good for about a minute.',
+        sufragioIgnored: 'I burned the funeral card too. Since then the vacuna comes twice as often and asks twice as much. The men don\'t smile anymore.',
+        deal: 'I went to the finca. A swimming pool, a hippo, gold everywhere. El patrón buys our eggs now, at ten times the price, and nobody asks why a farm sells that many eggs. The vacuna won\'t come again. We\'re family now, he says.',
+        lavadoSold: (n, pesos) => `La oficina's camioneta took ${n} eggs and left ${pesos}. Clean as a whistle.`,
+        lavadoEmpty: 'La oficina\'s camioneta came, and the basket was empty. The driver wrote something in a little notebook. I don\'t like little notebooks.',
+        raid: (pesos) => `¡Allanamiento! The Fiscalía followed the camioneta: men in vests, dogs, a helicopter. They counted the eggs, counted the money, and seized ${pesos}. "Extinción de dominio, don David." El patrón sends his regards.`,
+        blown: 'I blew up la oficina\'s camioneta. With their money in it. And their driver. Two men in a Toyota came to the gate ten minutes later and asked me, very politely, to get in.',
+        taken: 'Two men in a Toyota came to the gate and asked me, very politely, to get in. Nobody refuses el patrón twice.',
+        // La ruleta rusa (ui.js).
+        rouletteTitle: 'La ruleta rusa',
+        rouletteIntro: 'El patrón\'s finca. A table, a bottle of aguardiente, a revolver with one bullet. "You don\'t want to do business, don David. Fine. Then we let God decide."',
+        spin: 'Girar el tambor: spin',
+        pull: 'Apretar el gatillo: pull',
+        spun: 'The cylinder spins and clicks shut. My hand is shaking. The barrel is cold.',
+        click: '...click.',
+        bang: '¡BANG!',
+        survived: '"El destino ha hablado." Fate has spoken. El patrón pours two aguardientes and says we\'re even. Everything starts over.',
+        stings: {
+            cash: (pesos) => `On the way out, his men took ${pesos} from the farm. "For the trouble."`,
+            channel: (name) => `On the way out, his men took the ${name}. "For the trouble."`,
+            nothing: 'They drove me home. I need new trousers.',
+        },
+        goHome: 'Volver a la finca',
+        dead: 'David\'s Chicken Farm is closed. The hens were sold at the market in the pueblo, by the pound.',
+        deadTitle: 'Q.E.P.D. Don David',
+        deadStats: (hens, earned) => `He had ${hens} hens and had earned ${earned}.`,
+        restart: 'Empezar de cero',
     },
     // El apagón (potrero.js, main.js).
     apagon: {

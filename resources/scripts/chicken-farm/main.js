@@ -21,6 +21,7 @@ import { showTitle } from './title.js';
 import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
+import { answerLetter, pullTrigger, survive } from './oficina.js';
 import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
@@ -75,10 +76,11 @@ function startGame(audio) {
     let celebrating = false; // a met goal's popup is open: the farm holds still behind it
     let reporting = false; // the vacation report is open: same
     let spinning = false; // la ruleta's card is open: same
-    const frozen = () => paused || celebrating || reporting || spinning;
+    let roulette = false; // la ruleta rusa is on: same
+    const frozen = () => paused || celebrating || reporting || spinning || roulette;
     // P or Esc (or the space bar, outside a button) pauses and resumes; in the pause menu P and Esc play on.
     window.addEventListener('keydown', (e) => {
-        if (e.repeat || celebrating || reporting || spinning) return;
+        if (e.repeat || celebrating || reporting || spinning || roulette) return;
         const inMenu = !!e.target.closest?.('.pause-menu');
         if (e.target.closest?.('input, textarea, button') && !inMenu) return;
         if (e.key === 'Escape' && placing) return setPlacing(null);
@@ -654,6 +656,7 @@ function startGame(audio) {
             if (event.type.startsWith('apagon')) onApagon(event);
             if (event.type.startsWith('gallera')) onGallera(event);
             if (event.type.startsWith('sicarios')) onSicarios(event);
+            if (event.type.startsWith('oficina')) onOficina(event);
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -862,7 +865,7 @@ function startGame(audio) {
      * vacuna man: vehicles going up, sounds and feathers, and David on the
      * worst of it, in the lines of `t`. Returns true if he said anything.
      */
-    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, veganos, viral = [], ladron, gallero, sicarios, vehicles = [] }, t) {
+    function sayHits({ x, y, hens, neighbour, nephews, robot, chicks, pets, inspector, veganos, viral = [], ladron, gallero, sicarios, mensajero, camioneta, vehicles = [] }, t) {
         vehicles.forEach((v, i) => {
             setTimeout(() => {
                 scene.explode(v.x, v.y);
@@ -871,7 +874,13 @@ function startGame(audio) {
             }, 60 + i * 250); // a chain of them goes off one after another
         });
         if (inspector) closeInspector?.();
-        if (neighbour || nephews.length || pets.length || inspector || veganos || ladron || gallero) setTimeout(() => sfx('yelp'), 150);
+        // La oficina's camioneta: two men in a Toyota come for David.
+        if (camioneta) {
+            ui.say(TEXT.oficina.blown, 'surprised', 10000);
+            setTimeout(openRuletaRusa, 4000);
+            return true;
+        }
+        if (neighbour || nephews.length || mensajero || pets.length || inspector || veganos || ladron || gallero) setTimeout(() => sfx('yelp'), 150);
         else if (robot) setTimeout(() => sfx('zap'), 120);
         else if (hens || chicks) setTimeout(() => sfx('kill'), 120);
         if (hens) for (const dx of [-6, 0, 6]) scene.float('🪶', x + dx, y, 'small');
@@ -887,7 +896,8 @@ function startGame(audio) {
         if (nephews.length) {
             setTimeout(() => sfx('sad'), 700);
             ui.say(t.nephew(nephews), 'sad', 9000);
-        } else if (vehicles.length) ui.say(t.vehicle[vehicles[0].kind], 'surprised', 10000);
+        } else if (mensajero) ui.say(TEXT.oficina.shotMessenger, 'sad', 9000);
+        else if (vehicles.length) ui.say(t.vehicle[vehicles[0].kind], 'surprised', 10000);
         else if (veganos) ui.say(viral.length ? TEXT.veganos.shot : TEXT.veganos.shotNoBuyers, 'sad', 10000);
         else if (inspector) ui.say(TEXT.inspector.shot, 'surprised', 9000);
         else if (ladron) ui.say(TEXT.ladron.shot, 'surprised', 8000);
@@ -1158,6 +1168,98 @@ function startGame(audio) {
      * (a streak, and feathers if a hen fell, or a ding off the tower), the
      * getaway, and a moto stopped at the checkpoint.
      */
+    /** La oficina: the kid on the bicycle and the letter he drops at the gate. */
+    function onOficina(event) {
+        if (event.type === 'oficinaComing') ui.say(TEXT.oficina.coming, 'worried', 7000);
+        if (event.type === 'oficinaLetter') {
+            sfx('ominous');
+            askLetter();
+        }
+    }
+
+    /**
+     * La oficina's waiting letter (it stays until answered, a reload brings it
+     * back): pay or tear up the first two, accept or refuse the invitation.
+     * Refused, la ruleta rusa.
+     */
+    let closeLetter = null;
+    function askLetter() {
+        const letter = state.oficina?.letter;
+        if (!letter || closeLetter) return;
+        const t = TEXT.oficina;
+        const pesos = formatPesos(letter.demand);
+        const answer = (choice, then) => () => {
+            closeLetter = null;
+            const result = answerLetter(state, choice);
+            if (result) then(result);
+            persist();
+        };
+        const choices = letter.level < 2 ? [
+            { label: t.pay(pesos), primary: true, run: answer('pay', (r) => {
+                if (r.broke) {
+                    ui.say(t.broke(pesos), 'worried', 6000);
+                    setTimeout(askLetter, 3000);
+                    return;
+                }
+                sfx('buy');
+                ui.say(t.paid(pesos), 'worried', 7000);
+            }) },
+            { label: t.ignore, run: answer('ignore', (r) => ui.say(r.level === 2 ? t.sufragioIgnored : t.ignored, 'worried', 9000)) },
+        ] : [
+            { label: t.accept, primary: true, run: answer('accept', () => {
+                sfx('fanfare');
+                ui.say(t.deal, 'surprised', 14000);
+            }) },
+            { label: t.refuse, run: answer('refuse', () => {
+                ui.say(t.taken, 'worried', 8000);
+                setTimeout(openRuletaRusa, 3500);
+            }) },
+        ];
+        closeLetter = ui.ask(t.letter[letter.level](pesos, letter.n), choices, letter.level === 2 ? 'surprised' : 'worried');
+    }
+
+    /**
+     * La ruleta rusa at el patrón's finca, over the farm standing still (a
+     * reload brings it back: there's no getting out of it). The bullet wipes
+     * the save on the spot and the game is over; otherwise la oficina starts
+     * over and el patrón keeps something.
+     */
+    function openRuletaRusa() {
+        if (roulette || !state.oficina?.ruleta) return;
+        roulette = true;
+        closeLetter?.();
+        closeLetter = null;
+        const t = TEXT.oficina;
+        ui.ruletaRusa({
+            pull() {
+                if (!pullTrigger()) return false;
+                resetting = true; // nothing saves over the end
+                S.wipe();
+                return true;
+            },
+            survived() {
+                const sting = survive(state);
+                persist();
+                if (sting.kind === 'cash' && sting.pesos) return t.stings.cash(formatPesos(sting.pesos));
+                if (sting.kind === 'channel') return t.stings.channel(S.channelDef(sting.id).name);
+                return t.stings.nothing;
+            },
+            dead: { hens: formatNumber(state.hens), earned: formatPesos(state.stats.earned) },
+        }, (dead) => {
+            if (dead) {
+                try {
+                    sessionStorage.setItem(FRESH_KEY, '1');
+                } catch {
+                    // No storage: the title screen shows first.
+                }
+                location.reload();
+                return;
+            }
+            roulette = false;
+            goalsFrom = Math.max(goalsFrom, performance.now() + 3000);
+        });
+    }
+
     function onSicarios(event) {
         const t = TEXT.sicarios;
         if (event.type === 'sicariosComing') {
@@ -1283,7 +1385,7 @@ function startGame(audio) {
     }
 
     /** A sales channel collected: a pesos floater over the gate, and a word from David now and then. */
-    function onChannelSold({ id, count, pesos, fine, broken, sealed, picket }) {
+    function onChannelSold({ id, count, pesos, fine, broken, sealed, picket, seized }) {
         const def = S.channelDef(id);
         if (def.meat) {
             if (picket) {
@@ -1301,7 +1403,7 @@ function startGame(audio) {
             return;
         }
         if (count) warned.basketFull = false;
-        if (fine) sfx('nope');
+        if (fine && !seized) sfx('nope');
         else if (count && id !== 'tienda') sfx('coin');
         if (broken) scene.float(TEXT.broke(broken), NEIGHBOUR.gateX, 126, 'small');
         if (id === 'tienda') {
@@ -1314,6 +1416,12 @@ function startGame(audio) {
             else ui.say(TEXT.superSold(formatNumber(count), formatPesos(pesos)));
         } else if (id === 'liquido' && count) {
             ui.say(TEXT.liquidoSold(formatNumber(count), formatPesos(pesos)));
+        } else if (id === 'lavado') {
+            if (count) scene.float(`+${formatPesos(pesos)}`, def.visit.stopX, 132, 'gold');
+            if (seized) {
+                setTimeout(() => sfx('whistle'), 400);
+                ui.say(TEXT.oficina.raid(formatPesos(seized)), 'surprised', 11000);
+            } else ui.say(count ? TEXT.oficina.lavadoSold(formatNumber(count), formatPesos(pesos)) : TEXT.oficina.lavadoEmpty, count ? 'happy' : 'worried', 6000);
         }
     }
 
@@ -1430,6 +1538,9 @@ function startGame(audio) {
             hiddenAt = 0;
         }
     });
+
+    // La oficina's unanswered letter, or la ruleta rusa it led to, is still waiting after a reload.
+    setTimeout(() => (state.oficina?.ruleta ? openRuletaRusa() : askLetter()), 1500);
 
     if (params.has('nointro')) state.seenIntro = true;
     if (!state.seenIntro) {

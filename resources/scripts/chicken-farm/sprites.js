@@ -1319,6 +1319,90 @@ function ladron({ run = false, sack = false } = {}) {
     return p.rows();
 }
 
+/**
+ * La oficina's messenger (20×18, facing right): a kid in a red cap on a red
+ * bicycle, a backpack, and the envelope between his teeth. `pedal` swaps the legs.
+ */
+function mensajero({ pedal = false } = {}) {
+    const p = paint(20, 18);
+    p.rect(7, 0, 5, 2, 'r').rect(11, 1, 3, 1, 'r'); // cap, brim forward
+    p.rect(7, 2, 5, 3, 'p').px(10, 3, 'k').px(7, 2, 'd'); // face, eye, hair under the cap
+    p.rect(11, 4, 3, 2, 'W').px(12, 4, 'e'); // the envelope
+    p.rect(7, 5, 4, 5, 'c'); // shirt, leaning forward
+    p.rect(10, 6, 3, 1, 'c').px(13, 6, 'p'); // arm to the handlebar
+    p.rect(5, 5, 2, 4, 'b'); // backpack
+    p.rect(5, 10, 4, 1, 'k'); // saddle
+    if (pedal) p.rect(8, 10, 2, 3, 'B').rect(9, 13, 2, 1, 'k').rect(6, 11, 2, 2, 'B');
+    else p.rect(7, 10, 2, 2, 'B').rect(8, 12, 2, 2, 'B').rect(8, 14, 2, 1, 'k');
+    p.rect(7, 11, 1, 4, 'r'); // seat tube
+    p.rect(7, 14, 7, 1, 'r'); // down tube
+    p.rect(14, 7, 1, 8, 'A').rect(13, 6, 3, 1, 'k'); // fork and handlebar
+    for (const x of [1, 12]) {
+        p.rect(x + 1, 12, 4, 1, 'k').rect(x, 13, 1, 4, 'k').rect(x + 5, 13, 1, 4, 'k').rect(x + 1, 17, 4, 1, 'k');
+        p.px(x + 3, 15, 'a');
+    }
+    return p.rows();
+}
+
+/**
+ * La oficina's camioneta (46×24, facing right): a big dark SUV with tinted
+ * windows, roof rails and chrome. `bob` lifts the body a pixel.
+ */
+function camioneta({ bob = 0 } = {}) {
+    const h = 24;
+    const p = paint(46, h);
+    const y0 = 3 - bob;
+    p.rect(1, y0 + 7, 44, 10, 'A'); // body
+    p.rect(4, y0, 31, 8, 'A'); // cabin
+    p.rect(35, y0 + 3, 3, 5, 'A'); // windscreen slope
+    p.rect(3, y0 - 1, 29, 1, 'a'); // roof rails
+    for (const x of [6, 16, 26]) p.rect(x, y0 + 2, 8, 5, 'k'); // tinted windows
+    p.rect(35, y0 + 4, 2, 3, 'k'); // windscreen
+    p.rect(1, y0 + 11, 44, 1, 'a'); // chrome line
+    p.rect(15, y0 + 8, 1, 7, 'k').rect(25, y0 + 8, 1, 7, 'k'); // doors
+    p.px(44, y0 + 8, 'o').px(44, y0 + 9, 'o'); // headlight
+    p.px(1, y0 + 8, 'r').px(1, y0 + 9, 'r'); // tail light
+    p.rect(40, y0 + 14, 5, 1, 'a'); // bumper
+    for (const x of [6, 33]) wheel(p, x, h);
+    return p.rows();
+}
+
+/**
+ * El patrón (32×28, for la ruleta rusa): white hat, dark glasses, black
+ * moustache, open shirt, gold chain, a cigar.
+ */
+const patron = (() => {
+    const p = paint(32, 28);
+    p.rect(6, 4, 20, 2, 'c').rect(10, 0, 12, 5, 'c').rect(10, 3, 12, 1, 'k'); // hat with a black band
+    p.rect(11, 6, 10, 11, 'P'); // face
+    p.rect(10, 9, 1, 3, 'P').rect(21, 9, 1, 3, 'P'); // ears
+    p.rect(11, 8, 4, 2, 'k').rect(17, 8, 4, 2, 'k').rect(15, 8, 2, 1, 'k'); // dark glasses
+    p.px(12, 8, 'A').px(18, 8, 'A'); // glint
+    p.rect(13, 12, 6, 2, 'k'); // moustache
+    p.rect(14, 14, 4, 1, 'R'); // mouth
+    p.rect(18, 14, 6, 1, 'n').px(24, 14, 'r').px(25, 13, 'a'); // cigar, ember, smoke
+    p.rect(14, 17, 4, 2, 'P'); // neck
+    p.rect(5, 19, 22, 9, 'W'); // shirt
+    p.rect(13, 19, 6, 5, 'P'); // open collar
+    for (let i = 0; i < 6; i++) p.px(12 + i, 21 + (i < 3 ? i : 5 - i), 'o'); // gold chain
+    p.px(15, 24, 'O').px(16, 24, 'O'); // its medallion
+    p.rect(5, 19, 2, 9, 'e').rect(25, 19, 2, 9, 'e');
+    return p.rows();
+})();
+
+/** The revolver (16×9, barrel to the left): grey barrel and cylinder, brown grip. */
+const revolver = [
+    '..k.............',
+    'AAAAAAAAAkk.....',
+    'aaaaaaaaAAAk....',
+    '.......kAaaAk...',
+    '.......kAaaAAk..',
+    '........kk.knnn.',
+    '..........k.nnnn',
+    '.............nnn',
+    '..............nn',
+];
+
 /** La escopeta (16×4), for its button: wooden stock, grey double barrel, trigger. */
 const shotgun = [
     'nnn.............',
@@ -1758,6 +1842,13 @@ export const SPRITES = {
     inspector: { outline: true, frames: { idle: inspectorMan, walk: inspectorWalk } },
     ladron: { outline: true, frames: { idle: ladron(), run: ladron({ run: true }), sack: ladron({ sack: true }), sackRun: ladron({ run: true, sack: true }) } },
     ladronDead: { outline: true, frames: { idle: lyingDown(ladron()) } },
+    // La oficina: the messenger on his bicycle (and shot: the kid on his back), the camioneta, el patrón and his revolver.
+    mensajero: { outline: true, frames: { idle: mensajero(), ride: mensajero({ pedal: true }) } },
+    mensajeroDead: { outline: true, frames: { idle: lyingDown(sobrino({ cap: 'r', shirt: 'c' })) } },
+    lavado: { outline: true, frames: { idle: camioneta(), b: camioneta({ bob: 1 }) } },
+    lavadoWreck: { outline: true, frames: { idle: charred(camioneta(), { cargo: 1, hubs: 19 }) } },
+    patron: { outline: false, frames: { idle: patron } },
+    revolver: { outline: true, frames: { idle: revolver } },
     // The vegans at the corral, each with a placard, and shot (lying on the road, the placard beside them).
     ...Object.fromEntries(VEGAN_LOOKS.map((look, i) => [`vegano${i}`, { outline: true, frames: { idle: vegano(look), walk: vegano({ ...look, walk: true }) } }])),
     ...Object.fromEntries(VEGAN_LOOKS.map((look, i) => [`vegano${i}Dead`, { outline: true, frames: { idle: lyingDown(vegano(look)) } }])),

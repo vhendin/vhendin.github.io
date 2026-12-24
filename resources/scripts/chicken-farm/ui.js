@@ -86,6 +86,10 @@ function drawPortrait(canvas, sprites, frame) {
     ctx.drawImage(img, 0, 0, img.width, canvas.height, 0, 0, img.width, canvas.height);
 }
 
+// La ruleta rusa's table, in pixels (scaled up by CSS).
+const RUSA_W = 120;
+const RUSA_H = 72;
+
 function portraitCanvas() {
     const canvas = el('canvas', 'portrait');
     canvas.width = 32;
@@ -252,8 +256,8 @@ export function createUI(root, state, sprites, actions) {
     // Sales channels: buy once, then pause/resume with the same button.
     const channelRows = CHANNELS.map((def) => shopRow(tabPanel('ventas'), {
         ...def,
-        // The meat buyers show once El Potrero is bought.
-        visible: def.meat ? () => hasArea(state, PLANTA.needsArea) || !!state.channels[def.id] : undefined,
+        // The meat buyers show once El Potrero is bought; la oficina's camioneta only comes with the deal.
+        visible: def.oficina ? () => !!state.channels[def.id] : def.meat ? () => hasArea(state, PLANTA.needsArea) || !!state.channels[def.id] : undefined,
         meta: () => {
             const channel = state.channels[def.id];
             const deal = def.meat ? `Up to ${formatNumber(def.take)} pieces, at what they're worth` : `${formatPesos(def.price)} per egg`;
@@ -1506,6 +1510,203 @@ export function createUI(root, state, sprites, actions) {
         }
     }
 
+    /* ---------- la ruleta rusa ---------- */
+
+    /**
+     * El patrón's table: David with the revolver at his head, el patrón across
+     * the table, drawn in pixels (RUSA_W × RUSA_H, scaled up). Spin, then pull:
+     * `pull()` returns true for the bullet (main.js has already ended the
+     * game). A click: `survived()` returns the line on what el patrón kept,
+     * and the button goes home. The bullet: David slumps over the table, and
+     * the card becomes his obituary (`dead`: { hens, earned }); its button
+     * starts over. Closing runs `onClose(dead)`.
+     */
+    function ruletaRusa({ pull, survived, dead: obituary }, onClose) {
+        const t = TEXT.oficina;
+        const backdrop = el('div', 'dialog-backdrop rusa-backdrop');
+        const card = el('div', 'dialog card rusa');
+        const title = el('h2', 'ruleta-title', t.rouletteTitle);
+        const canvas = el('canvas', 'rusa-scene');
+        canvas.width = RUSA_W;
+        canvas.height = RUSA_H;
+        const line = el('p', 'ruleta-line', t.rouletteIntro);
+        const btn = el('button', 'btn btn-primary', t.spin);
+        btn.type = 'button';
+        const buttons = el('div', 'ask-btns');
+        buttons.append(btn);
+        card.append(title, canvas, line, buttons);
+        backdrop.append(card);
+        document.body.append(backdrop);
+        const opened = performance.now();
+        const say = (text, bad = false) => {
+            line.classList.remove('pop');
+            setText(line, text);
+            line.classList.toggle('bad', bad);
+            void line.offsetWidth; // restart the animation
+            line.classList.add('pop');
+        };
+
+        // What the scene shows: 'wait' (still), 'tremble' (the pull coming), 'click', 'done' (the gun put down), 'dead' (since `deadAt`).
+        let view = 'wait';
+        let deadAt = 0;
+        let step = 'spin';
+        const draw = (now) => {
+            if (!backdrop.isConnected) return;
+            drawRusa(canvas, view, now, deadAt);
+            requestAnimationFrame(draw);
+        };
+        requestAnimationFrame(draw);
+        setTimeout(() => btn.focus(), 600);
+
+        btn.addEventListener('click', () => {
+            if (performance.now() - opened < 600 || btn.disabled) return;
+            if (step === 'spin') {
+                actions.sound?.('spin');
+                say(t.spun);
+                setText(btn, t.pull);
+                step = 'pull';
+            } else if (step === 'pull') {
+                step = 'busy';
+                btn.disabled = true;
+                view = 'tremble';
+                const bang = pull();
+                // Three heartbeats, then the hammer falls.
+                for (let i = 0; i < 3; i++) setTimeout(() => actions.sound?.('heart'), i * 700);
+                setTimeout(() => (bang ? die() : live()), 2300);
+            } else if (step === 'home') {
+                backdrop.remove();
+                onClose(false);
+            } else if (step === 'over') {
+                backdrop.remove();
+                onClose(true);
+            }
+        });
+
+        function live() {
+            view = 'click';
+            actions.sound?.('click');
+            say(t.click);
+            setTimeout(() => {
+                view = 'done';
+                say(`${t.survived}\n\n${survived()}`);
+                setText(btn, t.goHome);
+                btn.disabled = false;
+                step = 'home';
+            }, 1500);
+        }
+
+        function die() {
+            view = 'dead';
+            deadAt = performance.now();
+            actions.sound?.('bang');
+            card.classList.add('rusa-flash');
+            say(t.bang, true);
+            setTimeout(() => {
+                setText(title, t.deadTitle);
+                say(`${t.dead} ${t.deadStats(obituary.hens, obituary.earned)}`, true);
+                setText(btn, t.restart);
+                btn.disabled = false;
+                step = 'over';
+            }, 2500);
+        }
+    }
+
+    /**
+     * One frame of la ruleta rusa's table. A dark room, a bottle, el patrón on
+     * the right; David on the left, the revolver at his temple (shaking in
+     * 'tremble'). In 'dead' he lies across the table, the revolver dropped, the
+     * blood spattered on the wall behind him and spreading over the table.
+     */
+    function drawRusa(canvas, view, now, deadAt) {
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+        const tableY = 52;
+        ctx.fillStyle = '#2A1A12';
+        ctx.fillRect(0, 0, RUSA_W, RUSA_H);
+        ctx.fillStyle = '#3B2618';
+        ctx.fillRect(0, 0, RUSA_W, 6); // a beam
+        // A bare bulb over the table, its light on the wall.
+        ctx.fillStyle = '#4A3224';
+        ctx.beginPath();
+        ctx.ellipse(RUSA_W / 2, 20, 46, 26, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#6B6560';
+        ctx.fillRect(RUSA_W / 2, 0, 1, 8);
+        ctx.fillStyle = '#FFD84A';
+        ctx.fillRect(RUSA_W / 2 - 1, 8, 3, 3);
+        // El patrón, across the table.
+        const pat = sprites.patron.idle;
+        ctx.drawImage(pat, 82, tableY - pat.height + 4);
+        const since = view === 'dead' ? now - deadAt : 0;
+        // David: sitting up with the revolver, or (dead) fallen sideways onto the table.
+        const face = view === 'click' ? 'surprised' : 'worried';
+        const img = sprites.david[face];
+        if (view !== 'dead') {
+            const shake = view === 'tremble' ? Math.round(Math.sin(now / 37) * 0.8) : 0;
+            ctx.drawImage(img, 0, 0, img.width, 28, 14 + shake, tableY - 24, img.width, 28);
+            if (view === 'tremble' && Math.floor(now / 300) % 2) {
+                ctx.fillStyle = '#7CC6E6'; // a drop of sweat
+                ctx.fillRect(16 + shake, tableY - 17, 1, 2);
+            }
+            const gun = sprites.revolver.idle;
+            if (view === 'done') {
+                ctx.drawImage(gun, 40, tableY - 4); // put down on the table
+            } else {
+                const gy = tableY - 17 + (view === 'tremble' ? Math.round(Math.sin(now / 23)) : 0);
+                ctx.drawImage(gun, 34 + shake, gy);
+                ctx.fillStyle = '#EDBE98'; // his hand on the grip
+                ctx.fillRect(46 + shake, gy + 5, 3, 3);
+            }
+        } else {
+            // The blood on the wall, on the far side of his head from the gun.
+            ctx.fillStyle = '#8E1F28';
+            for (let i = 0; i < 30; i++) {
+                const a = Math.PI * (0.6 + ((i * 0.37) % 0.8)); // a fan to the left
+                const d = 4 + ((i * 7) % 15);
+                const size = i % 5 === 0 ? 2 : 1;
+                ctx.fillRect(Math.round(22 + Math.cos(a) * d * 1.4), Math.round(tableY - 18 + Math.sin(a) * d * 0.9), size, size + (i % 7 === 0 ? 2 : 0));
+            }
+        }
+        // The table, the bottle of aguardiente and the glasses.
+        ctx.fillStyle = '#8A5A2B';
+        ctx.fillRect(0, tableY, RUSA_W, RUSA_H - tableY);
+        ctx.fillStyle = '#5E3A1C';
+        ctx.fillRect(0, tableY, RUSA_W, 2);
+        ctx.fillStyle = '#3F7A3A';
+        ctx.fillRect(66, tableY - 12, 5, 12);
+        ctx.fillRect(67, tableY - 16, 3, 4);
+        ctx.fillStyle = '#F3ECDD';
+        ctx.fillRect(66, tableY - 8, 5, 3);
+        ctx.fillStyle = '#CFC0A0';
+        ctx.fillRect(58, tableY - 4, 3, 4);
+        ctx.fillRect(76, tableY - 4, 3, 4);
+        if (view === 'dead') {
+            const grow = Math.min(1, since / 1800);
+            ctx.fillStyle = '#8E1F28';
+            ctx.beginPath();
+            ctx.ellipse(10, tableY + 4, 3 + grow * 22, 1 + grow * 5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#C8323A';
+            ctx.beginPath();
+            ctx.ellipse(8, tableY + 3, 2 + grow * 9, 1 + grow * 2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            // He tips over to the left, his head coming down on the table, in the blood.
+            const tip = -1.45 * Math.min(1, since / 350);
+            ctx.save();
+            ctx.translate(30, tableY + 4);
+            ctx.rotate(tip);
+            ctx.drawImage(img, 0, 0, img.width, 28, -16, -28, img.width, 28);
+            ctx.restore();
+            // The revolver where it fell.
+            ctx.drawImage(sprites.revolver.idle, 38, tableY + 7);
+            // The flash of the shot.
+            if (since < 120) {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(0, 0, RUSA_W, RUSA_H);
+            }
+        }
+    }
+
     /** The wheel's face, drawn once at the screen's resolution (it turns as a whole). */
     function wheelCanvas() {
         const size = 200;
@@ -1747,5 +1948,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, openCoop, closePanel: () => panel?.close(), openTower, openPlanta, openGallera, openWorker, openIncubator, openBasket, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, ruletaRusa, openCoop, closePanel: () => panel?.close(), openTower, openPlanta, openGallera, openWorker, openIncubator, openBasket, highlight };
 }
