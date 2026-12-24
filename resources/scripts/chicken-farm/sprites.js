@@ -342,6 +342,43 @@ function david({ blink = false, mood = 'happy' } = {}) {
     return p.rows();
 }
 
+/**
+ * David after la ruleta rusa (34×38), for the title screen: sat on the ground
+ * against the house wall, his head lolled to one side, eyes shut, mouth slack
+ * and bleeding, the back of his head gone in a ragged red hole. Built from his
+ * own sprite: the head and the torso slumped down onto splayed legs.
+ */
+function davidDead() {
+    const base = david({ blink: true });
+    const p = paint(34, 38);
+    // The torso first (shirt, arms limp at his sides, hands on the ground), sunk down.
+    p.blit(2, 18, base.slice(20, 34));
+    // The head, dropped onto his chest and lolled to his left (our right).
+    p.blit(5, 0, base.slice(0, 19));
+    // The slack mouth over the grin, blood running out of it and down the shirt.
+    p.rect(16, 14, 8, 3, 'p');
+    p.blit(17, 14, ['.kkk.', '.kRk.', '..R..']);
+    p.rect(19, 17, 1, 2, 'R');
+    p.rect(19, 19, 1, 5, 'r').px(20, 22, 'r').rect(18, 23, 2, 2, 'r');
+    // The back of his head: a ragged hole in the hair, raw red inside.
+    p.blit(7, 0, [
+        '...R.RR.R.R...',
+        '.RRkRRkRRRkR..',
+        'RkRrRWrrRrRRk.',
+        '.RRrrrrrrWrRR.',
+        '..RkRRrRRkR...',
+        '...R..R..R....',
+    ]);
+    // Legs: the trousers flat out in front, knees apart, alpargatas splayed.
+    p.rect(9, 32, 16, 2, 'B');
+    p.rect(6, 34, 8, 1, 'B').rect(20, 34, 8, 1, 'B');
+    p.rect(3, 35, 7, 2, 'c').rect(24, 35, 7, 2, 'c');
+    p.rect(3, 37, 7, 1, 'n').rect(24, 37, 7, 1, 'n');
+    p.rect(4, 35, 5, 1, 'e').rect(25, 35, 5, 1, 'e');
+    p.rect(8, 32, 1, 2, 'k'); // belt end
+    return p.rows();
+}
+
 /* ---------- coop level 3 (36×28): bigger tiled coop with two windows ---------- */
 
 const coopBig = (() => {
@@ -1832,6 +1869,7 @@ export const SPRITES = {
             sad: david({ mood: 'sad' }),
         },
     },
+    davidDead: { outline: true, frames: { idle: davidDead() } },
     fox: { outline: true, frames: { idle: fox(), run: fox({ run: true }) } },
     chucha: { outline: true, frames: { idle: chucha(), run: chucha({ run: true }) } },
     dog: { outline: true, frames: { idle: dog(), run: dog({ run: true }) } },

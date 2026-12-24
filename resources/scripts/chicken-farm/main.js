@@ -33,6 +33,7 @@ const root = document.getElementById('app');
 const sprites = buildSprites();
 const params = new URLSearchParams(location.search);
 const FRESH_KEY = 'egg-finca-fresh'; // sessionStorage: set by the pause menu's "New game" so the reload skips the title screen
+const RIP_KEY = 'egg-finca-rip'; // localStorage: David lost la ruleta rusa; the title screen shows him dead until a new farm starts
 const ABUELA_X = 40; // where la abuela's pillow sales float up: the house's porch
 
 // iOS Safari ignores user-scalable=no: cancel its pinch gestures so the game never zooms.
@@ -52,8 +53,28 @@ if (params.has('sprites')) {
     } catch {
         // No storage: the title screen shows.
     }
-    if (params.has('nointro') || fresh) startGame(audio);
-    else showTitle(sprites, audio, { save: S.hasSave() ? S.load() : null, wipe: S.wipe }, () => startGame(audio));
+    let rip = false;
+    try {
+        rip = localStorage.getItem(RIP_KEY) === '1';
+    } catch {
+        // No storage: David is alive.
+    }
+    const buryDavid = () => {
+        try {
+            localStorage.removeItem(RIP_KEY);
+        } catch {
+            // No storage: nothing to clear.
+        }
+    };
+    if (params.has('nointro') || fresh) {
+        buryDavid();
+        startGame(audio);
+    } else {
+        showTitle(sprites, audio, { save: S.hasSave() ? S.load() : null, wipe: S.wipe, rip }, () => {
+            buryDavid();
+            startGame(audio);
+        });
+    }
 }
 
 /** "2 h 13 min", "5 min", "40 s". */
@@ -1247,12 +1268,15 @@ function startGame(audio) {
             dead: { hens: formatNumber(state.hens), earned: formatPesos(state.stats.earned) },
         }, (dead) => {
             if (dead) {
+                // Back to the title screen, where David lies against the house.
                 try {
-                    sessionStorage.setItem(FRESH_KEY, '1');
+                    localStorage.setItem(RIP_KEY, '1');
                 } catch {
-                    // No storage: the title screen shows first.
+                    // No storage: the title screen shows him alive.
                 }
-                location.reload();
+                const url = new URL(location.href);
+                url.searchParams.delete('nointro'); // which would skip the title screen
+                location.replace(url);
                 return;
             }
             roulette = false;

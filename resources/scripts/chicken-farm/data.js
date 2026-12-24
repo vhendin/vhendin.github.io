@@ -1152,6 +1152,7 @@ export const TEXT = {
     // The title screen (title.js).
     title: {
         tagline: 'Huevos frescos. Problems included.',
+        ripTagline: 'Q.E.P.D. Don David. The hens are taking it well.',
         continue: 'Continuar',
         saveLine: (hens, pesos) => `🐔 ${hens} · ${pesos}`,
         newGame: 'New game',

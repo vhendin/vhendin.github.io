@@ -8,6 +8,11 @@
  * "New game" (which asks before wiping a save) and the 🔊/🎵 toggles.
  * The first tap anywhere also unlocks the audio (audio.js), so the cumbia
  * starts with the menu.
+ *
+ * After David loses la ruleta rusa (`rip`), the farmhouse wall stands in the
+ * yard instead, with David slumped dead against it: blood up the wall and
+ * a smear where he slid down, his revolver by his hand, a hen pecking at the
+ * pool and a gallinazo circling. That stays until the next farm starts.
  */
 
 import { TEXT } from './data.js';
@@ -36,9 +41,9 @@ function el(tag, className, text) {
 /**
  * Shows the title screen. `save` is the saved game (or null); `onStart(fresh)`
  * runs once a choice is made, `fresh` true for a new game (the save is then
- * already wiped by the caller's `wipe`).
+ * already wiped by the caller's `wipe`). `rip` draws David dead (see above).
  */
-export function showTitle(sprites, audio, { save, wipe }, onStart) {
+export function showTitle(sprites, audio, { save, wipe, rip = false }, onStart) {
     const t = TEXT.title;
     const screen = el('div', 'title-screen');
     const canvas = el('canvas', 'title-art');
@@ -48,7 +53,7 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
     const menu = el('div', 'title-menu');
     const logo = el('h1', 'title-logo');
     logo.append(el('span', 'title-owner', "David's"), el('span', 'title-main', 'Chicken'), el('span', 'title-main', 'Farm'));
-    const tagline = el('p', 'title-tagline', t.tagline);
+    const tagline = el('p', 'title-tagline', rip ? t.ripTagline : t.tagline);
     const buttons = el('div', 'title-buttons');
 
     const button = (label, primary, run) => {
@@ -132,6 +137,8 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
     let land = null; // mountains, slopes and yard, cached (clear above them)
     let hens = [];
     let clouds = [];
+    let wall = null; // rip: the farmhouse wall in the yard, { x, w, top, bottom }, and David against it
+    let front = null; // rip: the wall and the blood, cached (drawn over the bunting)
 
     function offscreen() {
         const c = document.createElement('canvas');
@@ -153,8 +160,14 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
         canvas.style.height = `${H * scale}px`;
         ctx.imageSmoothingEnabled = false;
         groundY = H - 34;
+        if (rip) {
+            const w = 84;
+            const x = Math.round(W / 2 - w / 2);
+            wall = { x, w, top: groundY - 40, bottom: groundY + 14, davidX: x + 30, davidY: groundY + 22 };
+        }
         sky = drawSky();
         land = drawLand();
+        front = rip ? drawFront() : null;
         const rand = seeded(7);
         hens = Array.from({ length: Math.max(4, Math.round(W / 40)) }, () => ({
             x: 10 + rand() * (W - 20),
@@ -164,6 +177,10 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
             rest: 1 + rand() * 4,
             offset: Math.floor(rand() * 2000),
         }));
+        if (rip) {
+            // One hen stays at the pool of blood, pecking.
+            hens[1] = { ...hens[1], x: wall.davidX - 44, y: groundY + 25, dir: 1, walk: 0, rest: Infinity, pecker: true };
+        }
         hens.sort((a, b) => a.y - b.y);
         clouds = Array.from({ length: Math.max(3, Math.round(W / 70)) }, () => ({
             x: rand() * W,
@@ -258,7 +275,7 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
         }
         // The farmhouse up on the slope, and a palm or two.
         const houseX = Math.round(W * 0.32);
-        drawSprite(g, sprites.house.idle, houseX, hill[Math.min(W - 1, houseX)] + 14);
+        if (!rip) drawSprite(g, sprites.house.idle, houseX, hill[Math.min(W - 1, houseX)] + 14);
         drawSprite(g, sprites.palm.idle, Math.round(W * 0.06), groundY + 2);
         if (W > 220) drawSprite(g, sprites.palm.idle, Math.round(W * 0.93), groundY + 2);
 
@@ -270,6 +287,87 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
         g.fillRect(0, groundY, W, 1);
         g.drawImage(sprites.coop.idle, Math.round(W * 0.78) - Math.round(sprites.coop.idle.width / 2), groundY + 22 - sprites.coop.idle.height);
         return c;
+    }
+
+    function drawFront() {
+        const c = offscreen();
+        const g = c.getContext('2d');
+        drawWall(g, (x, y, colour) => {
+            g.fillStyle = colour;
+            g.fillRect(x, y, 1, 1);
+        });
+        return c;
+    }
+
+    /**
+     * rip: the farmhouse up close (whitewash, clay roof, a shuttered window,
+     * the red base stripe), the blood David left on it and on the ground,
+     * and his revolver. David himself is drawn in the loop, among the hens.
+     */
+    function drawWall(g, px) {
+        const { x, w, top, bottom, davidX, davidY } = wall;
+        // Roof tiles over an eave, a little wider than the wall.
+        for (let j = 0; j < 7; j++) {
+            for (let i = x - 4 + Math.max(0, 3 - j); i < x + w + 4 - Math.max(0, 3 - j); i++) px(i, top - 7 + j, (i + 2 * j) % 4 === 0 ? P.T : P.t);
+        }
+        g.fillStyle = P.T;
+        g.fillRect(x - 4, top, w + 8, 1);
+        g.fillStyle = P.c;
+        g.fillRect(x, top + 1, w, bottom - top - 1);
+        g.fillStyle = P.e;
+        g.fillRect(x, top + 1, w, 1);
+        g.fillRect(x + w - 1, top + 1, 1, bottom - top - 1); // the corner in shade
+        g.fillStyle = P.r;
+        g.fillRect(x, bottom - 6, w, 6);
+        // A window with blue shutters and a flower box, clear of David.
+        const wx = x + w - 22;
+        const wy = top + 10;
+        g.fillStyle = P.k;
+        g.fillRect(wx, wy, 9, 9);
+        g.fillStyle = P.n;
+        g.fillRect(wx + 4, wy, 1, 9);
+        g.fillRect(wx, wy + 4, 9, 1);
+        g.fillStyle = P.b;
+        g.fillRect(wx - 3, wy, 3, 9);
+        g.fillRect(wx + 9, wy, 3, 9);
+        [...'grgygrgyg'].forEach((k, i) => px(wx + i, wy + 9, P[k]));
+        g.fillStyle = P.t;
+        g.fillRect(wx, wy + 10, 9, 1);
+
+        const head = { x: davidX - 8, y: davidY - 36 }; // the hole in the back of his head
+        const rand = seeded(13);
+        // The spray up the wall behind his head, thick near it and flecked further out.
+        for (let i = 0; i < 70; i++) {
+            const a = Math.PI * (1.05 + rand() * 0.9);
+            const d = 2 + rand() * rand() * 22;
+            const sx = Math.round(head.x + Math.cos(a) * d * 1.3);
+            const sy = Math.round(head.y - 6 + Math.sin(a) * d);
+            px(sx, sy, d < 9 && rand() < 0.6 ? P.R : P.r);
+            if (rand() < 0.25) px(sx, sy + 1, P.R);
+        }
+        // Drips running down from the spray.
+        for (let i = 0; i < 7; i++) {
+            const dx = Math.round(head.x - 14 + rand() * 22);
+            const dy = Math.round(head.y - 14 + rand() * 6);
+            g.fillStyle = P.R;
+            g.fillRect(dx, dy, 1, 3 + Math.floor(rand() * 7));
+        }
+        // The smear where he slid down the wall, from where his head was to where it is.
+        for (let y = head.y - 12; y < head.y + 4; y++) {
+            const wobble = Math.round(Math.sin(y / 3));
+            g.fillStyle = P.R;
+            g.fillRect(head.x - 2 + wobble, y, 3, 1);
+            if (y % 3) px(head.x - 1 + wobble, y, P.r);
+        }
+        // The pool by his side, and the revolver where his hand dropped it.
+        g.fillStyle = P.R;
+        g.beginPath();
+        g.ellipse(davidX - 25, davidY + 1, 15, 3, 0, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = P.r;
+        g.fillRect(davidX - 31, davidY, 7, 1);
+        g.fillRect(davidX - 20, davidY + 1, 4, 1);
+        drawSprite(g, sprites.revolver.idle, davidX - 12, davidY + 3, true);
     }
 
     /** A Colombian flag on a pole, its cloth waving: half yellow, a quarter blue, a quarter red. */
@@ -338,10 +436,17 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
         const left = drawFlag(Math.round(W * 0.1), now, 0);
         const right = drawFlag(Math.round(W * 0.9) - 19, now, 1.7);
         drawBunting({ x: left.x, y: left.y }, { x: right.x, y: right.y }, now);
+        if (front) ctx.drawImage(front, 0, 0);
 
         // The hens peck about, now and then strolling off a little way.
-        const davidX = Math.round(W / 2);
-        const davidY = groundY + 22;
+        const davidX = rip ? wall.davidX : Math.round(W / 2);
+        const davidY = rip ? wall.davidY : groundY + 22;
+        if (rip) {
+            // A gallinazo circling over him.
+            const a = now / 2400;
+            const vulture = sprites.gallinazo[Math.floor(now / 260) % 2 ? 'up' : 'down'];
+            drawSprite(ctx, vulture, davidX + Math.cos(a) * 40, groundY - 72 + Math.sin(a) * 8, Math.sin(a) > 0);
+        }
         const drawn = [];
         for (const hen of hens) {
             if (hen.walk > 0) {
@@ -354,11 +459,11 @@ export function showTitle(sprites, audio, { save, wipe }, onStart) {
                 if (Math.random() < 0.5) hen.dir *= -1;
             }
             const walking = hen.walk > 0;
-            const frameName = walking ? 'idle' : frameAt(ANIM.hen, now, hen.offset);
+            const frameName = walking ? 'idle' : hen.pecker ? (Math.floor((now + hen.offset) / 220) % 3 ? 'peck' : 'idle') : frameAt(ANIM.hen, now, hen.offset);
             const bob = walking && Math.floor(now / 120) % 2 ? 1 : 0;
             drawn.push([hen.y, sprites.hen[frameName], hen.x, hen.y - bob, hen.dir < 0]);
         }
-        drawn.push([davidY, sprites.david[frameAt(ANIM.david, now)], davidX, davidY, false]);
+        drawn.push([davidY, rip ? sprites.davidDead.idle : sprites.david[frameAt(ANIM.david, now)], davidX, davidY, false]);
         // Two chicks hop after the first hen.
         const lead = hens[0];
         for (const k of [1, 2]) {
