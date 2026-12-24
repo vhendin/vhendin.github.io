@@ -88,7 +88,7 @@ function formatDuration(seconds) {
 function startGame(audio) {
     const state = S.load();
     // Time since the last save (a closed tab) is caught up before the farm is built.
-    const away = state.savedAt ? catchUp(state, (Date.now() - state.savedAt) / 1000) : null;
+    const away = state.savedAt ? catchUp(state, (Date.now() - state.savedAt) / 1000, { threat: !!state.pending?.threat, vacuna: !!state.pending?.vacuna }) : null; // who was at the fence or the gate comes back (restoreVisits), not sent twice
     const world = createWorld(state);
     let resetting = false;
 
@@ -1256,6 +1256,12 @@ function startGame(audio) {
                 if (!pullTrigger()) return false;
                 resetting = true; // nothing saves over the end
                 S.wipe();
+                // David lies against the house on the title screen, even if the page closes before the obituary.
+                try {
+                    localStorage.setItem(RIP_KEY, '1');
+                } catch {
+                    // No storage: the title screen shows him alive.
+                }
                 return true;
             },
             survived() {
@@ -1268,12 +1274,7 @@ function startGame(audio) {
             dead: { hens: formatNumber(state.hens), earned: formatPesos(state.stats.earned) },
         }, (dead) => {
             if (dead) {
-                // Back to the title screen, where David lies against the house.
-                try {
-                    localStorage.setItem(RIP_KEY, '1');
-                } catch {
-                    // No storage: the title screen shows him alive.
-                }
+                // Back to the title screen, where David lies against the house (RIP_KEY, set in pull).
                 const url = new URL(location.href);
                 url.searchParams.delete('nointro'); // which would skip the title screen
                 location.replace(url);
@@ -1484,10 +1485,12 @@ function startGame(audio) {
 
     /* ---------- saving ---------- */
 
+    let hiddenAt = 0; // when the tab was hidden (0: it isn't); see the visibilitychange handler below
     const persist = () => {
         if (resetting) return;
         state.pending = pendingVisits(world); // who's at the gate (or in the yard) comes back after a reload
-        S.save(state);
+        // A hidden tab doesn't run the farm: saved as of when it was hidden, so a load catches up that time too.
+        S.save(state, document.hidden && hiddenAt && !frozen() ? hiddenAt : Date.now());
     };
     setInterval(persist, AUTOSAVE_MS);
     window.addEventListener('pagehide', persist);
@@ -1548,7 +1551,6 @@ function startGame(audio) {
     }
 
     // A background tab doesn't run the game loop: catch up the hidden time on return.
-    let hiddenAt = 0;
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
             hiddenAt = Date.now();
@@ -1556,7 +1558,8 @@ function startGame(audio) {
         } else if (hiddenAt && frozen()) {
             hiddenAt = 0; // paused stays paused: nothing happened while the tab was hidden
         } else if (hiddenAt) {
-            const report = catchUp(state, (Date.now() - hiddenAt) / 1000);
+            // The live world is still there: who's at the fence, the gate or on the road isn't sent again.
+            const report = catchUp(state, (Date.now() - hiddenAt) / 1000, { threat: !!world.threat, vacuna: !!world.vacuna, chiva: !!world.chiva });
             // Hens the fox took while away: their entities go too (from the youngest end, like offline.js).
             world.hens.length = Math.min(world.hens.length, state.hens);
             reportAway(report);

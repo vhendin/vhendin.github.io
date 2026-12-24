@@ -62,9 +62,10 @@ export function createState() {
 
 /* ---------- save / load ---------- */
 
-export function save(state) {
+/** Save `state`, as of `savedAt` (the time the next load catches up from). */
+export function save(state, savedAt = Date.now()) {
     try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, savedAt: Date.now() }));
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ ...state, savedAt }));
     } catch {
         // Private mode or full storage: the game keeps running, it just won't persist.
     }
@@ -93,6 +94,8 @@ export function load() {
         if (saved.hens !== undefined && flock !== saved.hens) saved.henAges = saved.hens ? [{ n: saved.hens, age: 0 }] : [];
         // La planta from before its threats (or a later field): the fields it lacks start fresh.
         if (saved.planta) saved.planta = { ...newPlanta(), ...saved.planta, timers: { ...saved.planta.timers } };
+        // Seats to refill only count with la incubadora (sendToPlanta): without one there are none.
+        if (saved.planta && !saved.incubator) saved.planta.refill = 0;
         return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, ruleta: { ...fresh.ruleta, ...saved.ruleta }, stats: { ...fresh.stats, ...saved.stats } };
     } catch {
         return createState();
@@ -692,7 +695,7 @@ export function sendToPlanta(state, n, auto = false) {
     removeOldest(state, n);
     state.planta.queue.push({ n, cap });
     state.stats.beneficiados += n;
-    if (auto) state.planta.refill += n;
+    if (auto && state.incubator) state.planta.refill += n; // seats la incubadora will fill: without one, they're simply gone
     return n;
 }
 

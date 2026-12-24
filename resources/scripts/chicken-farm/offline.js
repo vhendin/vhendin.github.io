@@ -75,8 +75,11 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
  * the pesos from egg sales, `meatEarned` from la planta's pieces (`meat`) and
  * `almohadaEarned` from la abuela's pillows (`almohadas`), `net`
  * the change in pesos from all of it: sales, the trip, fines, la vacuna, the inspector, feed deliveries).
+ * `live` names what the live world already has under way (a hidden tab's
+ * `threat`, `vacuna` and `chiva`, or a reload's waiting vacuna man): those
+ * aren't sent again on top.
  */
-export function catchUp(state, seconds) {
+export function catchUp(state, seconds, live = {}) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
     const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, seized: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, freed: 0, stolen: 0, sicarios: 0, apagon: 0, diesel: 0, sick: 0, rebuy: 0, net: 0 };
@@ -114,7 +117,7 @@ export function catchUp(state, seconds) {
         });
     };
     // Trays get emptied by the belt, or by helpers (a whole tray per trip).
-    const trayRun = state.belt || state.workers.length > 0;
+    const trayRun = state.belt || state.workers.some((id) => id !== 'robot' || !state.robotBroken); // a shot Recogetrón stands still
     const picking = pickRate(state);
     const work = vacation ? OFFLINE.work : 1;
     const gateSeller = state.workers.some((id) => workerStats(state, id).sells);
@@ -127,8 +130,8 @@ export function catchUp(state, seconds) {
         // Basket eggs past their shelf life are thrown out.
         report.spoiled += ageBasket(state, 1);
         ageMemorials(state, 1);
-        if (threatDue(state, 1) && awayThreat(state, report)) old = -1;
-        if (vacunaDue(state, 1) && !report.vacuna) report.vacuna = payVacuna(state, vacunaDemand(state));
+        if (!live.threat && threatDue(state, 1) && awayThreat(state, report)) old = -1;
+        if (!live.vacuna && vacunaDue(state, 1) && !report.vacuna) report.vacuna = payVacuna(state, vacunaDemand(state));
         vetRound(state, 1);
         if (diseaseDue(state, 1) && !report.sick && awayDisease(state, report)) old = -1;
         if (oldHens(state) !== old) layRates();
@@ -172,12 +175,13 @@ export function catchUp(state, seconds) {
             const sicarios = sicariosAway(state, once);
             report.stopped += sicarios.stopped;
             report.sicarios += sicarios.killed;
+            if (sicarios.killed) old = -1;
         }
         processPlanta(state, 1);
         const pillows = stepDown(state, 1);
         report.almohadas += pillows.count;
         report.almohadaEarned += pillows.pesos;
-        stepChannels(state, report);
+        stepChannels(state, report, live);
     }
 
     galleraAway(state, total);
@@ -295,7 +299,7 @@ function emptyTrays(state, work, report) {
 }
 
 /** One second of the sales channels: pickups when due, and fiado coming due. */
-function stepChannels(state, report) {
+function stepChannels(state, report, live) {
     for (const def of CHANNELS) {
         const channel = state.channels[def.id];
         if (!channel) continue;
@@ -309,7 +313,7 @@ function stepChannels(state, report) {
             }
             channel.owed = channel.owed.filter((debt) => debt.timer > 0);
         }
-        if (!channel.on) continue;
+        if (!channel.on || (def.id === 'chiva' && live.chiva)) continue; // the live bus on the road sells when it leaves
         channel.timer -= 1;
         if (channel.timer <= 0) {
             channel.timer += def.every;
