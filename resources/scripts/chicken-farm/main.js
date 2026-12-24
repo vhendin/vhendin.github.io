@@ -1567,6 +1567,30 @@ function startGame(audio) {
     // La oficina's unanswered letter, or la ruleta rusa it led to, is still waiting after a reload.
     setTimeout(() => (state.oficina?.ruleta ? openRuletaRusa() : askLetter()), 1500);
 
+    // ?test: a handle for the browser tests (tools/egg-finca-e2e.mjs), so they
+    // can skip ahead in game time, shoot, and read the farm. Not used in play.
+    if (params.has('test')) {
+        window.farm = {
+            state,
+            world,
+            frozen,
+            persist,
+            /** Runs `seconds` of game time at once (as the loop would, events and all). */
+            advance(seconds) {
+                for (let i = 0; i < Math.round((seconds * 1000) / TICK_MS); i++) {
+                    if (frozen()) break;
+                    stepWorld(world, TICK_MS / 1000);
+                    handleEvents();
+                }
+            },
+            /** La escopeta, aimed and fired at (x, y), as a tap while aiming. */
+            shoot(x, y) {
+                if (!canShoot(world) || state.shells <= 0) return null;
+                return fire(world, x, y);
+            },
+        };
+    }
+
     if (params.has('nointro')) state.seenIntro = true;
     if (!state.seenIntro) {
         ui.intro(() => {

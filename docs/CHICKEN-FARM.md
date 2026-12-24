@@ -139,6 +139,7 @@ npx http-serve -p 3002 -c-1
 | `resources/scripts/chicken-farm/ui.js` | Top bar, David's portrait dock + speech bubble, sell button, shop with tabs, the panels (coop, basket, incubadora, planta, tower, helpers), questions, goal popup with confetti, intro dialog, number formatting |
 | `resources/scripts/chicken-farm/sprites.js` | Palette and all sprites written as code; outline + pre-render to canvases |
 | `resources/scripts/chicken-farm/render.js` | Canvas helpers (`makeCanvas`, `drawSprite`, `frameAt`), animation loops, gallery + preview scene |
+| `tools/egg-finca-e2e.mjs` | Browser tests: late-game scenarios in headless Chromium on saves built from the game's modules (see *Browser tests*) |
 
 ## Language
 
@@ -167,6 +168,25 @@ node tools/egg-finca-sim.mjs --seeds 1 --log          # one run, every purchase 
 - **Targets** (`TARGETS` at the top, from the plan's section 5) are checked against the medians and marked ✓ / ✗; a share with nothing to measure yet is shown as *no data*.
 
 It measures pacing, not fun: the bot doesn't get bored, misread the shop or play at ×4. Phone playtests still decide how it feels.
+
+## Browser tests
+
+`tools/egg-finca-e2e.mjs` plays the late game in a real browser (headless Chromium), for the paths that take hours to reach by playing: la oficina's letters, the messenger, the deal and the camioneta, la ruleta rusa (both ends) and the Fiscalía while away. Each scenario builds its save in Node with the game's own modules, so the save always matches the code; the script serves the repo itself, puts the save in localStorage and opens `chicken-farm.html?nointro&test`. A whole run takes under a minute.
+
+```bash
+node tools/egg-finca-e2e.mjs                    # every scenario
+node tools/egg-finca-e2e.mjs ruleta camioneta   # the ones whose name contains a word
+node tools/egg-finca-e2e.mjs --list             # the scenario names
+node tools/egg-finca-e2e.mjs --headed           # watch it in a browser window
+```
+
+- **`?test`** gives the page `window.farm` (main.js): the live `state` and `world`, `frozen()`, `persist()`, `advance(seconds)` (runs game time at once, events and all, as the loop would) and `shoot(x, y)` (la escopeta, as a tap while aiming). Nothing in play uses it.
+- **Chance**: `Math.random` is seeded, so a run plays out the same every time; `t.rig(value)` makes every draw return `value` (for one roll, e.g. the bullet) until `t.rig(null)`.
+- **Checks**: each `t.check(ok, what)` prints ✓ / ✗; any error in the page's console fails the scenario too. A failure leaves a screenshot in the system's temp folder (the path is printed), and the exit code is the number of failed scenarios.
+- **Playwright** isn't a dependency of the repo: the script finds it in `PLAYWRIGHT_PATH` (a `node_modules` folder) or npx's cache (`npx playwright --version` once puts it there), and Chromium in Playwright's own install, else the newest in its browser cache, else `CHROMIUM_PATH`. Chromium won't launch inside a macOS sandbox (Claude Code's included).
+- **A new scenario**: a `{ name, save, run(t) }` entry in `SCENARIOS`. `endGame(oficina)` and `withDeal()` build the saves; functions given to `t.farm()` run in the page, so they see only the farm and the one argument passed along.
+
+It checks that things work and don't crash, not how they look or feel: the failure screenshots make that look quick.
 
 ## Numbers
 

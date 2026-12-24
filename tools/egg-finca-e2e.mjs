@@ -1,0 +1,456 @@
+#!/usr/bin/env node
+/*
+ * Browser tests for David's Chicken Farm: real runs of the game in headless
+ * Chromium, for the late-game paths that take hours to reach by playing.
+ *
+ *   node tools/egg-finca-e2e.mjs                 every scenario
+ *   node tools/egg-finca-e2e.mjs ruleta camioneta  the ones whose name contains a word
+ *   node tools/egg-finca-e2e.mjs --list          the scenario names
+ *   node tools/egg-finca-e2e.mjs --headed        watch it in a browser window
+ *
+ * How it works: each scenario builds its save here in Node with the game's
+ * own modules (state.js, gallera.js, …), so the save always matches the
+ * code. The script serves the repo itself, puts the save in localStorage and
+ * opens chicken-farm.html?nointro&test. With ?test, main.js hands the page
+ * a `window.farm` handle: the live state and world, advance(seconds) to run
+ * game time at once, and shoot(x, y). Math.random is seeded, so a run plays
+ * out the same way every time; a scenario can still force one roll.
+ *
+ * A scenario fails on a broken check or on any error in the page's console.
+ * A failure leaves a screenshot in the system's temp folder (its path is
+ * printed). The exit code is the number of failures.
+ *
+ * Playwright isn't a dependency of the repo. The script looks for it in
+ * PLAYWRIGHT_PATH (a node_modules folder), then in npx's cache (any earlier
+ * `npx playwright …` leaves one). Chromium: Playwright's own, else the newest
+ * one in Playwright's browser cache, else CHROMIUM_PATH.
+ */
+
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { tmpdir, homedir } from 'node:os';
+import { dirname, extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const GAME = join(ROOT, 'resources/scripts/chicken-farm');
+
+// The game's modules read localStorage when they load; Node has none.
+globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
+const S = await import(join(GAME, 'state.js'));
+const GA = await import(join(GAME, 'gallera.js'));
+const { CHANNELS, OFICINA, ROAD_Y, SAVE_KEY, TEXT } = await import(join(GAME, 'data.js'));
+const T = TEXT.oficina;
+
+/* ---------- saves ---------- */
+
+const ALL_TIPS = ['firstHen', 'sell', 'tapEgg', 'upgrade', 'coop', 'homeless', 'area', 'oldHens', 'oldAge', 'plantaAuto', 'plantaSell', 'incubator', 'ruleta', 'speed', 'basketRot', 'feedLow', 'sobrino', 'tienda', 'feedOrder', 'perks', 'rollout', 'belt', 'vacunacion', 'escopeta'];
+
+/**
+ * A late-game farm: four areas, 150 hens in three big coops, la planta,
+ * la gallera, la escopeta with shells, the tienda and the súper, 500
+ * millones, and every threat's timer pushed far off (a scenario brings on
+ * the one it tests). `oficina` is merged into la oficina's state.
+ */
+function endGame(oficina = {}) {
+    const s = S.createState();
+    Object.assign(s, {
+        seenIntro: true, hens: 150, henAges: [{ n: 150, age: 0 }], pesos: 5e8, eggs: 2000, basketAges: [{ n: 2000, age: 0 }],
+        areas: ['casa', 'gallinero', 'potrero', 'monte'], basket: 3, feed: 1e5, goal: 35,
+        coops: [3, 4, 5].map((slot) => ({ level: 4, addons: [], slot })),
+        threatTimer: 1e6, vacunaTimer: 1e6, diseaseTimer: 1e6, tips: ALL_TIPS,
+    });
+    for (let i = 0; i <= 4; i++) S.buyPlanta(s);
+    s.planta.timers = { inspector: 1e6, veganos: 1e6, ladron: 1e6, apagon: 1e6 };
+    GA.buyGallera(s);
+    if (s.gallera.timers) for (const k of Object.keys(s.gallera.timers)) s.gallera.timers[k] = 1e6;
+    S.buyEscopeta(s);
+    s.shells = 20;
+    S.buyChannel(s, 'tienda');
+    S.buyChannel(s, 'super');
+    s.pesos = 5e8;
+    s.oficina = { dead: 0, level: 0, letter: null, deal: false, ruleta: false, ...oficina };
+    return s;
+}
+
+/** The end game with el patrón's deal: no vacuna, and la oficina's camioneta under Sales. */
+function withDeal() {
+    const s = endGame();
+    const def = CHANNELS.find((c) => c.oficina);
+    s.oficina.deal = true;
+    s.channels[def.id] = { on: true, timer: def.every };
+    return s;
+}
+
+/* ---------- scenarios ---------- */
+
+const LAVADO = CHANNELS.find((c) => c.oficina);
+const dialog = '.dialog.ask';
+
+/**
+ * Each scenario: a name, the save (or none), and run(t) with the page
+ * helpers below. Functions given to t.farm() run in the page: they see only
+ * the farm and the one argument passed along, not this file's variables.
+ */
+const SCENARIOS = [
+    {
+        name: 'boot: an end-game farm loads and runs ten minutes',
+        save: () => endGame(),
+        async run(t) {
+            await t.farm((f) => f.advance(600));
+            t.check(await t.farm((f) => f.state.hens) > 0, 'the hens are still there');
+            t.check(!(await t.visible(dialog)), 'no dialog came up');
+        },
+    },
+    {
+        name: 'oficina letter: the messenger rides up, the letter is paid',
+        save: () => endGame({ dead: OFICINA.every }),
+        async run(t) {
+            await t.farm((f) => f.advance(2));
+            t.check(await t.farm((f) => !!f.world.mensajero), 'the kid on the bicycle set off');
+            await t.advanceUntil((f) => !!f.state.oficina.letter, 60);
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('Estimado don David'), 'the first letter is the polite one');
+            const before = await t.farm((f) => ({ pesos: f.state.pesos, demand: f.state.oficina.letter.demand }));
+            await t.click(T.pay(''));
+            const after = await t.farm((f) => ({ pesos: f.state.pesos, letter: f.state.oficina.letter, level: f.state.oficina.level }));
+            t.check(after.letter === null && after.level === 0, 'paid: the matter is closed');
+            t.check(before.pesos - after.pesos === before.demand, `paid exactly the demand (${before.demand})`);
+        },
+    },
+    {
+        name: 'oficina letter: torn up twice, then the invitation is accepted',
+        save: () => endGame({ letter: { level: 0, n: 3, demand: 1e8 } }),
+        async run(t) {
+            await t.waitFor(dialog);
+            await t.click(T.ignore);
+            t.check(await t.farm((f) => f.state.oficina.level) === 1, 'torn up: la oficina escalates to the sufragio');
+            await t.farm((f) => { f.state.oficina.letter = { level: 1, n: 3, demand: 1e8 }; });
+            await t.reloadKeepingState();
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('funeral card'), 'the second letter is the funeral card');
+            await t.click(T.ignore);
+            t.check(await t.farm((f) => f.state.oficina.level) === 2, 'torn up again: the vacuna doubles');
+            await t.farm((f) => { f.state.oficina.letter = { level: 2, n: 3, demand: 0 }; });
+            await t.reloadKeepingState();
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('El Patrón'), 'the third is el patrón\'s invitation');
+            await t.click(T.accept);
+            t.check(await t.farm((f) => f.state.oficina.deal && !!f.state.channels.lavado?.on), 'accepted: the deal, and the camioneta under Sales');
+            const stats = await t.farm((f, every) => { f.advance(every * 2 + 5); return { sold: f.state.stats.lavado, vacuna: !!f.world.vacuna }; }, LAVADO.every);
+            t.check(stats.sold > 0, `the camioneta bought eggs (${stats.sold} pesos)`);
+            t.check(!stats.vacuna, 'no vacuna came');
+        },
+    },
+    {
+        name: 'oficina messenger: shot on the road, the letter comes out of his backpack',
+        save: () => endGame({ dead: OFICINA.every }),
+        async run(t) {
+            await t.advanceUntil((f) => f.world.mensajero?.x > 30, 30);
+            const x = await t.farm((f) => f.world.mensajero.x);
+            const shot = await t.farm((f, [x, y]) => f.shoot(x, y), [x, ROAD_Y - 6]);
+            t.check(shot?.mensajero, 'the shot hit the kid');
+            await t.waitFor(dialog);
+            const o = await t.farm((f) => f.state.oficina);
+            t.check(o.letter && o.dead === 1, 'the letter arrived, and he counts as one more dead');
+            t.check(await t.farm((f) => f.world.corpses.some((c) => c.kind === 'mensajero')), 'his body lies on the road');
+        },
+    },
+    {
+        name: 'oficina camioneta: blown up by la escopeta, la ruleta rusa follows',
+        save: () => {
+            const s = withDeal();
+            s.channels.lavado.timer = LAVADO.visit.stay - 1; // parked at the gate
+            return s;
+        },
+        async run(t) {
+            await t.farm((f) => f.advance(0.1));
+            const shot = await t.farm((f, [x, y]) => f.shoot(x, y), [LAVADO.visit.stopX, ROAD_Y - 4]);
+            t.check(shot?.camioneta, 'the camioneta blew up');
+            const o = await t.farm((f) => ({ ruleta: f.state.oficina.ruleta, deal: f.state.oficina.deal, channel: !!f.state.channels.lavado, police: !!f.world.policeLater }));
+            t.check(o.ruleta && !o.deal && !o.channel, 'the deal is off and el patrón wants a word');
+            t.check(!o.police, 'nobody calls the police about it');
+            await t.waitForText(T.spin, 8000);
+            t.check(await t.farm((f) => f.frozen()), 'the farm stands still under la ruleta rusa');
+        },
+    },
+    {
+        name: 'ruleta rusa: survived, el patrón keeps cash, a channel or nothing',
+        save: () => endGame({ ruleta: true }),
+        async run(t) {
+            // pick(OFICINA.stings) draws once: low, middle and high rolls land on the three stings.
+            const seen = new Set();
+            for (const roll of [0.01, 0.6, 0.99]) {
+                await t.reload(endGame({ ruleta: true }));
+                await t.waitForText(T.spin);
+                const before = await t.farm((f) => ({ pesos: f.state.pesos, channels: Object.keys(f.state.channels).length }));
+                await t.click(T.spin);
+                await t.rig(0.99); // the empty chamber
+                await t.click(T.pull);
+                await t.rig(roll); // what el patrón keeps
+                await t.waitForText(T.goHome, 6000);
+                await t.rig(null);
+                const after = await t.farm((f) => ({ pesos: f.state.pesos, channels: Object.keys(f.state.channels).length, o: f.state.oficina }));
+                const kind = after.pesos < before.pesos ? 'cash' : after.channels < before.channels ? 'channel' : 'nothing';
+                seen.add(kind);
+                t.check(!after.o.ruleta && after.o.level === 0 && after.o.dead === 0, `roll ${roll}: la oficina starts over (${kind})`);
+                if (kind === 'cash') t.check(before.pesos - after.pesos === Math.round((before.pesos * OFICINA.cash) / 1000) * 1000, 'the cash sting takes 30%');
+                await t.click(T.goHome);
+                t.check(!(await t.farm((f) => f.frozen())), 'back home, the farm runs again');
+            }
+            t.check(seen.size === 3, `all three stings came up (${[...seen].join(', ')})`);
+        },
+    },
+    {
+        name: 'ruleta rusa: the bullet wipes the save, David lies dead on the title screen',
+        save: () => endGame({ ruleta: true }),
+        async run(t) {
+            await t.waitForText(T.spin);
+            await t.click(T.spin);
+            await t.rig(0); // the bullet
+            await t.click(T.pull);
+            await t.rig(null);
+            await t.waitForText(T.restart, 7000);
+            t.check(await t.page.evaluate((key) => localStorage.getItem(key) === null, SAVE_KEY), 'the save is gone');
+            await t.click(T.restart);
+            await t.page.waitForSelector('.title-screen');
+            t.check(!t.page.url().includes('nointro'), 'the reload shows the title screen');
+            t.check((await t.text('.title-tagline')) === TEXT.title.ripTagline, 'the tagline mourns him');
+            t.check((await t.page.locator('.title-btn').allTextContents()).join('|') === TEXT.title.newGame, 'only New game is offered');
+            await t.page.locator('.title-btn').first().click();
+            await t.page.waitForSelector('.title-screen', { state: 'detached' });
+            t.check(await t.page.evaluate(() => localStorage.getItem('egg-finca-rip') === null), 'a new farm buries him');
+        },
+    },
+    {
+        name: 'oficina away: the camioneta keeps buying, and the Fiscalía raids',
+        save: () => {
+            const s = withDeal();
+            s.savedAt = Date.now() - 3 * 3600 * 1000; // three hours away: ~90 pickups
+            s.channels.tienda.on = s.channels.super.on = false; // every egg goes to the camioneta (a raid needs eggs in the pickup)
+            return s;
+        },
+        async run(t) {
+            await t.waitFor('.dialog.report');
+            const stats = await t.farm((f) => f.state.stats);
+            t.check(stats.lavado > 0, `the camioneta bought while away (${stats.lavado} pesos)`);
+            t.check(stats.incautado > 0, `the Fiscalía seized ${stats.incautado} while away`);
+            const rows = await t.page.locator('.dialog.report .report-label').allTextContents();
+            t.check(rows.some((r) => /fiscal|allanamiento|raid/i.test(r)), `the report has a row for the raids (rows: ${rows.join(', ')})`);
+        },
+    },
+];
+
+/* ---------- the browser ---------- */
+
+function findPlaywright() {
+    const roots = [];
+    if (process.env.PLAYWRIGHT_PATH) roots.push(process.env.PLAYWRIGHT_PATH);
+    const npx = join(homedir(), '.npm/_npx');
+    if (existsSync(npx)) {
+        for (const d of readdirSync(npx)) {
+            const nm = join(npx, d, 'node_modules');
+            if (existsSync(join(nm, 'playwright/package.json'))) roots.push(nm);
+        }
+    }
+    for (const nm of roots) {
+        try {
+            return createRequire(join(nm, 'x.js'))('playwright');
+        } catch {
+            // Try the next one.
+        }
+    }
+    try {
+        return createRequire(import.meta.url)('playwright');
+    } catch {
+        return null;
+    }
+}
+
+/** The newest Chromium in Playwright's browser cache (headless shell first). */
+function cachedChromium() {
+    const cache = process.platform === 'darwin' ? join(homedir(), 'Library/Caches/ms-playwright') : join(homedir(), '.cache/ms-playwright');
+    if (!existsSync(cache)) return null;
+    const dirs = readdirSync(cache).filter((d) => /^chromium(_headless_shell)?-\d+$/.test(d))
+        .sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]) || (a.includes('headless') ? -1 : 1));
+    for (const d of dirs) {
+        const found = walk(join(cache, d), 4).find((p) => /(chrome-headless-shell|Chromium|chrome)$/.test(p) && statSync(p).isFile());
+        if (found) return found;
+    }
+    return null;
+}
+
+function walk(dir, depth) {
+    if (depth < 0) return [];
+    let out = [];
+    for (const name of readdirSync(dir)) {
+        const p = join(dir, name);
+        const st = statSync(p);
+        if (st.isDirectory()) out = out.concat(walk(p, depth - 1));
+        else out.push(p);
+    }
+    return out;
+}
+
+async function launch(chromium, headed) {
+    try {
+        return await chromium.launch({ headless: !headed });
+    } catch (first) {
+        const exe = process.env.CHROMIUM_PATH || cachedChromium();
+        if (!exe) throw first;
+        return chromium.launch({ headless: !headed, executablePath: exe });
+    }
+}
+
+/* ---------- a static server for the repo ---------- */
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.webmanifest': 'application/manifest+json' };
+
+function serve() {
+    const server = createServer((req, res) => {
+        const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
+        const file = join(ROOT, path || 'index.html');
+        if (!file.startsWith(ROOT) || !existsSync(file) || statSync(file).isDirectory()) {
+            res.writeHead(404).end();
+            return;
+        }
+        res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+        res.end(readFileSync(file));
+    });
+    return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+/* ---------- one scenario ---------- */
+
+/**
+ * Math.random, seeded (mulberry32), installed before the game loads. A
+ * scenario can rig it: every draw returns `value` until it's rigged again
+ * or reset with null.
+ */
+function seededRandom(seed) {
+    let a = seed >>> 0;
+    const next = () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let x = a;
+        x = Math.imul(x ^ (x >>> 15), x | 1);
+        x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+        return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+    };
+    window.__rigged = null;
+    Math.random = () => (window.__rigged ?? next());
+}
+
+async function runScenario(browser, base, scenario) {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    await context.addInitScript(seededRandom, 20261224);
+    // The save goes in once per load that asks for it (window.name carries it across a reload).
+    await context.addInitScript(([key]) => {
+        if (window.name.startsWith('save:')) {
+            localStorage.setItem(key, window.name.slice(5));
+            window.name = '';
+        }
+    }, [SAVE_KEY]);
+
+    const failures = [];
+    const t = {
+        page,
+        check(ok, what) {
+            if (!ok) failures.push(what);
+            console.log(`    ${ok ? '✓' : '✗'} ${what}`);
+        },
+        /** Runs fn(window.farm, arg) in the page. */
+        farm: (fn, arg) => page.evaluate(([src, a]) => new Function('f', 'a', `return (${src})(f, a)`)(window.farm, a), [fn.toString(), arg]),
+        /** Game time in 1 s steps until cond(farm) holds, at most `seconds`. */
+        async advanceUntil(cond, seconds) {
+            for (let i = 0; i < seconds; i++) {
+                if (await t.farm(cond)) return true;
+                await t.farm((f) => f.advance(1));
+            }
+            t.check(await t.farm(cond), `reached in ${seconds} s of game time: ${cond.toString().slice(0, 60)}`);
+            return false;
+        },
+        waitFor: (selector, timeout = 5000) => page.waitForSelector(selector, { timeout }),
+        waitForText: (text, timeout = 5000) => page.locator('button', { hasText: text }).first().waitFor({ timeout }),
+        visible: (selector) => page.locator(selector).first().isVisible(),
+        text: (selector) => page.locator(selector).first().textContent(),
+        /** Clicks the button whose label contains `label` (dialogs ignore taps in their first 600 ms). */
+        async click(label) {
+            await page.waitForTimeout(700);
+            await page.locator('button', { hasText: label }).first().click();
+            await page.waitForTimeout(150);
+        },
+        rig: (value) => page.evaluate((v) => { window.__rigged = v; }, value),
+        /** Opens the game on `save` (a state object), or with no save at all. */
+        async load(save) {
+            await page.goto('about:blank');
+            await page.evaluate(([s]) => { window.name = s ? `save:${s}` : ''; }, [save ? JSON.stringify(save) : '']);
+            await page.goto(`${base}/chicken-farm.html?nointro&test`);
+            await page.waitForFunction(() => window.farm, null, { timeout: 8000 });
+        },
+        reload: (save) => t.load(save),
+        /** Saves the live farm (as a closing tab would) and opens it again. */
+        async reloadKeepingState() {
+            const save = await page.evaluate(() => { window.farm.persist(); return JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('egg-finca-save')))); });
+            await t.load(save);
+        },
+    };
+
+    const started = Date.now();
+    let crash = null;
+    try {
+        await t.load(scenario.save?.());
+        await scenario.run(t);
+    } catch (e) {
+        crash = e.message.split('\n')[0];
+    }
+    if (crash) failures.push(`crashed: ${crash}`);
+    for (const e of errors) failures.push(`page error: ${e}`);
+    let shot = null;
+    if (failures.length) {
+        shot = join(tmpdir(), `egg-finca-e2e-${scenario.name.split(':')[0].replace(/\W+/g, '-')}-${Date.now()}.png`);
+        await page.screenshot({ path: shot }).catch(() => { shot = null; });
+    }
+    await context.close();
+    return { failures, shot, ms: Date.now() - started, crash, errors };
+}
+
+/* ---------- main ---------- */
+
+const args = process.argv.slice(2);
+if (args.includes('--list')) {
+    for (const s of SCENARIOS) console.log(s.name);
+    process.exit(0);
+}
+const words = args.filter((a) => !a.startsWith('--'));
+const chosen = SCENARIOS.filter((s) => !words.length || words.some((w) => s.name.toLowerCase().includes(w.toLowerCase())));
+if (!chosen.length) {
+    console.error(`No scenario matches: ${words.join(' ')} (see --list)`);
+    process.exit(1);
+}
+
+const playwright = findPlaywright();
+if (!playwright) {
+    console.error('Playwright not found. Run `npx playwright --version` once (it lands in npx\'s cache), or set PLAYWRIGHT_PATH to a node_modules folder that has it.');
+    process.exit(1);
+}
+const server = await serve();
+const base = `http://127.0.0.1:${server.address().port}`;
+const browser = await launch(playwright.chromium, args.includes('--headed'));
+
+let failed = 0;
+for (const scenario of chosen) {
+    console.log(`\n${scenario.name}`);
+    const r = await runScenario(browser, base, scenario);
+    for (const f of r.failures.filter((f) => f.startsWith('crashed') || f.startsWith('page error'))) console.log(`    ✗ ${f}`);
+    if (r.failures.length) failed++;
+    console.log(`  ${r.failures.length ? '✗ FAIL' : '✓ pass'} (${(r.ms / 1000).toFixed(1)} s)${r.shot ? `  screenshot: ${r.shot}` : ''}`);
+}
+await browser.close();
+server.close();
+console.log(`\n${chosen.length - failed}/${chosen.length} passed`);
+process.exit(failed);
