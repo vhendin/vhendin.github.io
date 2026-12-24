@@ -75,17 +75,17 @@ export function stepOficina(world, dt) {
 function deliver(world, bloody) {
     const { state } = world;
     const o = state.oficina;
-    if (!o || o.letter || o.deal) return;
+    if (!o || o.letter || o.deal || o.ruleta) return;
     o.letter = { level: o.level, n: o.dead, demand: letterDemand(state, o.level) };
     o.dead = 0;
     state.stats.cartas += 1;
     world.events.push({ type: 'oficinaLetter', ...o.letter, bloody });
 }
 
-/** La escopeta (or a stray) got the kid: the letter comes out of his backpack, and he counts as one more dead. */
-export function messengerShot(world) {
+/** La escopeta (or a stray) got the kid: he counts as one more dead, and if he was still on his way (`letter`) the letter comes out of his backpack. */
+export function messengerShot(world, letter) {
     world.mensajero = null;
-    deliver(world, true);
+    if (letter) deliver(world, true);
     countDead(world.state);
 }
 

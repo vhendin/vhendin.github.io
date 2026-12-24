@@ -70,8 +70,8 @@ export function applySlice(world, i, nearX = 120) {
             return { id: slice.id, pesos };
         }
         case 'vacuna':
-            // He only comes to a farm with VACUNA.minPesos in the cash (vacunaDue); a poorer one gets the fox.
-            if (!world.vacuna && state.pesos >= VACUNA.minPesos) {
+            // He only comes to a farm with VACUNA.minPesos in the cash, and never to la oficina's partner (vacunaDue); the others get the fox.
+            if (!world.vacuna && state.pesos >= VACUNA.minPesos && !state.oficina?.deal) {
                 state.vacunaTimer = 0;
                 return { id: slice.id };
             }

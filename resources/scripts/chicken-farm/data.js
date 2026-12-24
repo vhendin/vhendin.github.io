@@ -1721,6 +1721,7 @@ export const TEXT = {
     oficina: {
         coming: 'A kid on a bicycle, pedalling up the road with an envelope in his teeth. Nobody sends letters anymore. Except some people.',
         shotMessenger: 'I shot the kid on the bicycle. The envelope was in his backpack. It has a bit of him on it now. And it was addressed to me.',
+        shotMessengerHome: 'I shot the kid on the bicycle, on his way home. He had already delivered. His backpack had a sandwich in it. I don\'t know why I did that.',
         letter: [
             (pesos, n) => `A letter, typed, on good paper:\n\n"Estimado don David: ${n} of our employees went to your farm and did not come home. Their families are asking. An indemnización of ${pesos} would close the matter. Atentamente, La Oficina."`,
             (pesos, n) => `Another envelope. Inside, a funeral card: "La familia invites you to the funeral of DON DAVID", my name, in gold letters, the date left blank. On the back, in pen: "${n} more. ${pesos} and we forget about the date."`,

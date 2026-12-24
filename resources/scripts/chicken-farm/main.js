@@ -917,7 +917,7 @@ function startGame(audio) {
         if (nephews.length) {
             setTimeout(() => sfx('sad'), 700);
             ui.say(t.nephew(nephews), 'sad', 9000);
-        } else if (mensajero) ui.say(TEXT.oficina.shotMessenger, 'sad', 9000);
+        } else if (mensajero) ui.say(mensajero === 'letter' ? TEXT.oficina.shotMessenger : TEXT.oficina.shotMessengerHome, 'sad', 9000);
         else if (vehicles.length) ui.say(t.vehicle[vehicles[0].kind], 'surprised', 10000);
         else if (veganos) ui.say(viral.length ? TEXT.veganos.shot : TEXT.veganos.shotNoBuyers, 'sad', 10000);
         else if (inspector) ui.say(TEXT.inspector.shot, 'surprised', 9000);

@@ -103,6 +103,11 @@ export function stepGuard(world, dt) {
 function stepBurst(world, dt) {
     const b = world.burst;
     if ((b.timer -= dt) > 0) return;
+    // The target died between rounds (la escopeta, say): the rest stay in the magazine.
+    if (!stillThere(world, b.target)) {
+        world.burst = null;
+        return;
+    }
     const gun = guardGun(world.state);
     b.left -= 1;
     const event = fireRound(world, b.target, gun);

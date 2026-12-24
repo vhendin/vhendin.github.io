@@ -78,7 +78,7 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
     if (result.nephews.length) mournNephews(world, result.nephews);
     // The kid on the bicycle: his letter still arrives. La oficina's camioneta: el patrón wants a word.
-    if (result.mensajero) messengerShot(world);
+    if (result.mensajero) messengerShot(world, result.mensajero === 'letter');
     if (result.vehicles.some((v) => v.kind === 'lavado')) {
         camionetaBlown(state);
         result.camioneta = true;
@@ -93,7 +93,7 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
     }
     // The police come once, for the worst of it. A shot official or vegan brings the captain, who takes no mordida. Dead sicarios bring nobody: un ajuste de cuentas.
     const wrecked = result.vehicles.filter((v) => v.kind !== 'sicarios' && v.kind !== 'lavado'); // nobody calls the police about la oficina's camioneta either
-    if ((result.neighbour || wrecked.length || result.inspector || result.veganos || result.ladron || result.gallero) && !world.police) {
+    if ((result.neighbour || wrecked.length || result.inspector || result.veganos || result.ladron || result.gallero) && (!world.police || world.police.phase === 'leaving')) { // a policeLater waits for the ones walking off
         if (!world.policeLater) world.policeLater = { timer: rand(...ESCOPETA.police.after), captain: false };
         if (result.ladron) world.policeLater.why = 'ladron';
         if (result.gallero) world.policeLater.why = 'gallero';
@@ -130,7 +130,7 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
     if (kid && hit(kid.x, ROAD_Y, BOX.person)) {
         world.corpses.push({ x: kid.x, y: ROAD_Y, flip: kid.flip, time: THREATS.corpse, kind: 'mensajero' });
         world.mensajero = null;
-        result.mensajero = true;
+        result.mensajero = kid.phase === 'coming' ? 'letter' : 'empty'; // on his way home he has already delivered
     }
     // El inspector de sanidad on the road (not while he waits for an answer, as with la vacuna).
     const insp = world.inspector;
@@ -152,7 +152,7 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
     const spot = state.gallera?.rival && rivalSpotOf(state);
     if (spot && hit(spot.x, spot.y, BOX.person)) {
         const dead = shootRival(state);
-        world.corpses.push({ x: dead.x, y: dead.y, flip: spot.phase === 'go' || spot.phase === 'pour', time: THREATS.corpse, kind: 'gallero' });
+        world.corpses.push({ x: dead.x, y: dead.y, flip: spot.phase === 'pour', time: THREATS.corpse, kind: 'gallero' });
         result.gallero = dead.gallero;
     }
     // Los sicarios' moto: a bullet kills a rider (the parrillero first); la escopeta (`vehicles`) hits the tank, and it goes up with both.
