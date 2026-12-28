@@ -309,6 +309,7 @@ docs/CHICKEN-FARM.md
 - [x] Vacation report you can't miss: a card over the paused farm (David's opening line, one row per thing that happened, bad ones in red, the pesos gained or lost since you left), open until *¡Hágale!*; short absences keep their one-line remark
 - [x] Texts readable without Spanish (playtest: some were hard to understand): buttons, shop tabs and labels in English; Spanish names kept, with the descriptions saying what they are; story words glossed where they first come up or where they're a choice (zorro, chucha, sancocho, mordida, la DIAN, concentrado, tinto…); la ruleta's slices named in English (Jackpot, Tax audit, Bird flu…)
 - [ ] Dialogue/notification texts, slang, jokes
+- [x] Polish: taps that talk (`quips.js`). David's face answers about what's going on at the farm half the time (broke, rich, Don Efraín, la planta, naked hens, the deal, the Fiscalía…), with six more everyday lines; hens answer by what they are (old, broiler, plucked, in a ruana); Firulais, Michi and the gallo de patio answer; the title screen's tagline changes each time, sometimes about the saved farm
 - [x] Boosts (tinto, vallenato, aguardiente): pop up in the yard every 2–4 min of play, tap within 20 s, 60 s each: helpers ×2 (and scooping taps), laying ×2, prices ×1,5 with 15% of the eggs broken. Only while playing. Sim: ≈ +4% income, goals 1–3 active min sooner, all targets met
 - [x] La ruleta: a prize wheel from the first threat on, one free spin a day and more bought (3 min of income, doubling per spin that day). 75% good (pesos, hens, a boost, golden eggs, another spin), 25% bad (la DIAN takes 20% of the cash, la vacuna now, gripe aviar kills half the flock at 5%). Sim: one free spin a run, pacing unchanged, all targets met
 - [x] Sound effects (Web Audio): `audio.js`, synthesised, on from the first tap with a 🔊 mute toggle (remembered); every event and purchase has a sound, throttled per effect
@@ -372,6 +373,13 @@ docs/CHICKEN-FARM.md
 - [ ] A later plot: the narco turn
 
 ### Bugs
+
+- [x] Code review sweep (three reviewers over the simulation, the late-game modules and the UI; each finding checked before fixing):
+  - Shooting la oficina's kid on his way home sent a second letter; the wheel's La vacuna slice did nothing during the deal; Don Efraín's burst kept "hitting" a target that had died between rounds; a shot while the police walked off brought no police
+  - A tab closed while hidden lost the hidden time; back in a hidden tab, a threat, a vacuna or a chiva sale could come twice; a reload paid la vacuna twice
+  - `planta.refill` grew without an incubadora, so a later one hatched the flock back for a few eggs; away laying ignored hens los sicarios killed; a shot Recogetrón emptied trays while away
+  - David came back alive on the title screen if the page closed during the ruleta rusa's death; Enter on a focused button could stack two "sell this coop?" dialogs and sell two coops; tips ran behind la ruleta rusa
+  - Left as they are: a threat brought back by a reload rolls its defence again; los sicarios come back with a full magazine after a reload
 
 - [x] A Fiscalía raid while away was listed as "Supermercado fines" in the vacation report (found by the browser tests). Fixed: its own row, *Fiscalía raids on la oficina's camioneta*
 
