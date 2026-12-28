@@ -1601,6 +1601,10 @@ function startGame(audio) {
                 if (!canShoot(world) || state.shells <= 0) return null;
                 return fire(world, x, y);
             },
+            /** A tap on the farm at world (x, y), as with a finger. */
+            tap(x, y) {
+                onTap(x, y, 9);
+            },
         };
     }
 

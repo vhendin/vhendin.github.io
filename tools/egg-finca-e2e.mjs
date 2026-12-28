@@ -145,8 +145,10 @@ const SCENARIOS = [
     },
     {
         name: 'oficina messenger: shot on the road, the letter comes out of his backpack',
-        save: () => endGame({ dead: OFICINA.every }),
+        save: () => endGame({ dead: OFICINA.every - 1 }),
         async run(t) {
+            // One more dead sends the kid now: in game time, not while the page loads in real time.
+            await t.farm((f, n) => { f.state.oficina.dead = n; }, OFICINA.every);
             await t.advanceUntil((f) => f.world.mensajero?.x > 30, 30);
             const x = await t.farm((f) => f.world.mensajero.x);
             const shot = await t.farm((f, [x, y]) => f.shoot(x, y), [x, ROAD_Y - 6]);
@@ -155,6 +157,54 @@ const SCENARIOS = [
             const o = await t.farm((f) => f.state.oficina);
             t.check(o.letter && o.dead === 1, 'the letter arrived, and he counts as one more dead');
             t.check(await t.farm((f) => f.world.corpses.some((c) => c.kind === 'mensajero')), 'his body lies on the road');
+        },
+    },
+    {
+        name: 'oficina messenger: shot on his way home, no second letter',
+        save: () => endGame({ dead: OFICINA.every }),
+        async run(t) {
+            await t.advanceUntil((f) => !!f.state.oficina.letter, 60);
+            await t.waitFor(dialog);
+            await t.click(T.pay(''));
+            // The click waits in real time and the kid may be home already: put him at the gate, riding off, as he was.
+            const x = await t.farm((f, gateX) => { f.world.mensajero = { x: gateX - 20, phase: 'leaving', flip: true }; return gateX - 20; }, OFICINA.gateX);
+            const shot = await t.farm((f, [x, y]) => f.shoot(x, y), [x, ROAD_Y - 6]);
+            t.check(shot?.mensajero, 'the shot hit the kid');
+            await t.page.waitForTimeout(1500);
+            t.check(await t.farm((f) => f.state.oficina.letter) === null, 'no letter came out of his backpack');
+            t.check(!(await t.visible(dialog)), 'no dialog came up');
+            t.check((await t.text('.bubble')) === T.shotMessengerHome, 'David knows he had already delivered');
+        },
+    },
+    {
+        name: 'taps: David talks about the farm, plucked hens shiver, the dog wags',
+        save: () => {
+            const s = endGame();
+            s.planta.desplume = true; // naked, no ruanas
+            s.defences = ['firulais'];
+            return s;
+        },
+        async run(t) {
+            const Q = TEXT.quips;
+            const lines = [];
+            for (let i = 0; i < 8; i++) {
+                await t.page.locator('.face').click();
+                lines.push(await t.text('.bubble'));
+                await t.page.locator('.face').click(); // closes the bubble
+            }
+            const topical = Object.values(Q.david).flat();
+            t.check(lines.every((l) => topical.includes(l) || TEXT.davidTaps.includes(l)), 'every line is one of David\'s');
+            t.check(lines.some((l) => topical.includes(l)), `some are about the farm (${lines.filter((l) => topical.includes(l)).length} of 8)`);
+            t.check(lines.every((l, i) => i === 0 || l !== lines[i - 1]), 'never the same line twice running');
+            const floater = async (fn) => {
+                await t.farm(fn);
+                return t.page.locator('.floater').last().textContent();
+            };
+            const hen = await floater((f) => { const h = f.world.hens.find((h) => h.mode !== 'inside'); f.tap(h.x, h.y - 6); });
+            t.check(Q.hen.naked.includes(hen), `a plucked hen shivers ("${hen}")`);
+            await t.farm((f) => f.advance(5)); // Firulais walks to his spot
+            const dog = await floater((f) => { const p = f.world.pets.find((p) => p.kind === 'dog'); f.tap(p.x, p.y - 6); });
+            t.check(Q.pet.dog.includes(dog), `Firulais answers ("${dog}")`);
         },
     },
     {
@@ -221,6 +271,23 @@ const SCENARIOS = [
             await t.page.locator('.title-btn').first().click();
             await t.page.waitForSelector('.title-screen', { state: 'detached' });
             t.check(await t.page.evaluate(() => localStorage.getItem('egg-finca-rip') === null), 'a new farm buries him');
+        },
+    },
+    {
+        name: 'title screen: a saved farm gets a tagline and Continuar',
+        save: () => withDeal(),
+        async run(t) {
+            const url = new URL(t.page.url());
+            url.search = ''; // no ?nointro: the title screen
+            await t.page.goto(url.href);
+            await t.page.waitForSelector('.title-screen');
+            const all = Object.values(TEXT.quips.tagline).flat();
+            const line = await t.text('.title-tagline');
+            t.check(all.includes(line), `the tagline is one of them ("${line}")`);
+            t.check((await t.page.locator('.title-btn').allTextContents()).some((b) => b.includes(TEXT.title.continue)), 'Continuar is offered');
+            await t.page.locator('.title-btn', { hasText: TEXT.title.continue }).click();
+            await t.page.waitForSelector('.title-screen', { state: 'detached' });
+            t.check(true, 'the farm opens');
         },
     },
     {
