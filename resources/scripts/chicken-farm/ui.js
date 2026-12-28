@@ -6,6 +6,7 @@
 
 import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GALLERA, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
+import { davidQuip } from './quips.js';
 import { betBlock, canGuard, cuidadorBlock, guardCandidate, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, guardGallo, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardGun, guardWage, nextGun, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
@@ -540,11 +541,10 @@ export function createUI(root, state, sprites, actions) {
     let message = null; // { mood, until }
     let baseMood = 'happy';
     let shownFrame = '';
-    let quip = 0;
 
     face.addEventListener('click', () => {
         if (!bubble.hidden) return hideBubble();
-        say(TEXT.davidTaps[quip++ % TEXT.davidTaps.length]);
+        say(davidQuip(state));
     });
     bubble.addEventListener('click', hideBubble);
 

@@ -17,6 +17,7 @@ import { buildSprites } from './sprites.js';
 import * as S from './state.js';
 import { createUI, formatNumber, formatPesos } from './ui.js';
 import { createTips } from './tips.js';
+import { henQuip, petQuip } from './quips.js';
 import { showTitle } from './title.js';
 import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
@@ -601,9 +602,18 @@ function startGame(audio) {
             return;
         }
         const hen = henAt(world, x, y);
-        if (!hen) return;
-        sfx('cluck');
-        scene.float(pick(TEXT.henTaps), hen.x, hen.y - 18, 'small');
+        if (hen) {
+            sfx('cluck');
+            const old = world.hens.indexOf(hen) < S.oldHens(state); // the flock's oldest come first
+            scene.float(henQuip(state, { old, broiler: hen.broiler }), hen.x, hen.y - 18, 'small');
+            return;
+        }
+        // Firulais, Michi or the gallo de patio.
+        const pet = world.pets.find((p) => Math.abs(p.x - x) < 9 && y < p.y + 2 && y > p.y - 14);
+        if (pet) {
+            sfx(pet.kind === 'gallo' ? 'crow' : 'pick');
+            scene.float(petQuip(pet.kind), pet.x, pet.y - 18, 'small');
+        }
     }
 
     function emptyTrayByHand(i) {

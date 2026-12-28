@@ -1151,7 +1151,6 @@ export const AREAS = [
 export const TEXT = {
     // The title screen (title.js).
     title: {
-        tagline: 'Huevos frescos. Problems included.',
         ripTagline: 'Q.E.P.D. Don David. The hens are taking it well.',
         continue: 'Continuar',
         saveLine: (hens, pesos) => `🐔 ${hens} · ${pesos}`,
@@ -1811,7 +1810,7 @@ export const TEXT = {
     areaSoon: (area) => `${area} opens ahorita. Which means… sometime.`,
     retired: (n) => `${n === 1 ? 'One hen' : `${n} hens`} off to the pasture. They'll sit in the sun and judge the young ones. The flock lays a little happier.`,
     sancocho: (n, pesos) => `Sancocho, chicken soup, for the whole vereda: ${n === 1 ? 'one hen' : `${n} hens`}, ${pesos}. With yuca, corn and cilantro. Que descansen.`,
-    henTaps: ['¡Cocoroco!', 'bwak.', '*judges you*', 'bwaaak!', '¿Y qué?', '*stares*'],
+    henTaps: ['¡Cocoroco!', 'bwak.', '*judges you*', 'bwaaak!', '¿Y qué?', '*stares*', '*lays nothing, out of spite*', 'cluck?', '*plots*', '*pecks your shoe*'],
     davidTaps: [
         '¡Qué chimba de finca!',
         'Hágale, parce, those eggs won\'t pick themselves up.',
@@ -1819,5 +1818,94 @@ export const TEXT = {
         'One day: a Willys jeep full of eggs. Today: a basket.',
         '¡Bacano! The hens are working. I am supervising.',
         'Huevos pericos for breakfast. Tomato and onion. Stop asking.',
+        'I talk to the hens. Sometimes they answer. Usually "bwak".',
+        'The secret to a happy hen? Low expectations. It works for me too.',
+        'Gallina que no pone, sopa. My abuela\'s motto. Also her business plan.',
+        'My mother wanted me to be a lawyer. Now I know three lawyers. All of them for the farm.',
+        'An egg a day keeps the DIAN away. That\'s not true. Nothing keeps the DIAN away.',
+        'Which came first, the hen or the egg? The bill. The bill came first.',
     ],
+    // Taps on David, the hens and the pets that depend on the farm (quips.js picks; the conditions are there).
+    quips: {
+        david: {
+            broke: [
+                'The coffee tin echoes. I tapped it to check.',
+                'We\'re not poor, parce. We\'re pre-rich.',
+                'My abuela lends me money at 20% a week. She calls it love.',
+            ],
+            rich: [
+                'I bought a gold chain. The hens didn\'t notice. The vacuna man did.',
+                'So much money, parce. I count it at night instead of sheep. Instead of hens.',
+                'Rich enough for an accountant. Poor enough that he\'s my cousin.',
+            ],
+            hungry: [
+                'The hens are looking at me the way I look at them at lunch.',
+                'No concentrado. They eat bugs, I eat arepa. We\'re all suffering.',
+            ],
+            flock: [
+                'So many hens, and I still know them all. That one\'s Gallina. And that one. And that one.',
+                'The vereda says you can hear our hens from the pueblo. The pueblo agrees.',
+            ],
+            sobrino: [
+                'My sobrino asked for a raise. I asked for an egg. We\'re both still waiting.',
+                'The sobrino has 4.000 followers. He films the hens. The hens should get a cut.',
+            ],
+            robot: ['The Recogetrón still beeps when I walk past. Accusingly.'],
+            fiado: ['Don Chepe owes me so much he waves at me from behind the counter now. Lower each time.'],
+            escopeta: [
+                'My abuelo\'s escopeta hangs by the door. The hens walk the long way round.',
+                'I sleep with the escopeta now. My girlfriend sleeps at her mother\'s.',
+            ],
+            guard: [
+                'Don Efraín says he\'s never lost a finca. He didn\'t say how many he\'s had.',
+                'Don Efraín salutes me every morning. I salute back. Neither of us knows why.',
+            ],
+            shootFirst: ['Don Efraín has orders to shoot first. He asks questions never.'],
+            planta: [
+                'La planta has a smell. You stop noticing it. That\'s the worrying part.',
+                'The hens walk past la planta every day and don\'t look. Smart girls.',
+            ],
+            planted: ['So many hens through la planta, the incubadora thinks it\'s part of the line.'],
+            naked: ['Naked hens everywhere, parce. The neighbours have stopped bringing their kids by.'],
+            ruanas: ['A yard full of hens in ruanas. It looks like a very small, very sad town meeting.'],
+            gallera: [
+                'At la gallera they call me "el pollero". I\'ve decided it\'s a compliment.',
+                'Pichirilo crows at four in the morning. Then at five. Then at me.',
+            ],
+            police: ['The police station has a chair with my name on it. Somebody wrote it in marker.'],
+            vacuna: ['The vacuna man knows my birthday now. He brought a cake. Then he charged for it.'],
+            shots: ['I\'ve fired so many shells the hens don\'t flinch anymore. The neighbours still do.'],
+            deal: [
+                'El patrón sent a fruit basket. Under the fruit: money. Under the money: a photo of my house. They love that photo.',
+                'We\'re "family" now, el patrón says. My real family won\'t sit next to me at Christmas.',
+            ],
+            lavado: ['Our egg money is the cleanest money in Antioquia. It\'s been washed more than my car.'],
+            incautado: ['The Fiscalía has a folder on me. A thick one. Somebody drew a hen on the cover.'],
+        },
+        // A tapped hen, by what she is (an ordinary one gets henTaps).
+        hen: {
+            old: ['*creaks*', 'in my day…', 'bwak. *sighs*', '*remembers the war*'],
+            naked: ['*shivers*', 'brrr', '*covers herself*', '*glares*'],
+            ruana: ['*twirls*', 'bwak (cozy)', '*fashion*'],
+            broiler: ['*can\'t walk*', '*heavy breathing*', 'bwa… *wheeze*'],
+        },
+        // A tapped pet (world.pets kinds).
+        pet: {
+            dog: ['*wag*', 'woof', '*sleeps harder*', '*smells zorro*'],
+            cat: ['*ignores you*', 'mrrp.', '*knocks an egg over*', '*judges harder than the hens*'],
+            gallo: ['¡KIKIRIKÍ!', '*stares at your shins*', '*wants money on it*'],
+        },
+        // The title screen's tagline: any of `any`, or a line for the saved farm.
+        tagline: {
+            any: [
+                'Huevos frescos. Problems included.',
+                'Farm to table. Mostly table.',
+                'Free-range. The hens, not David.',
+                'No hens were harmed. Some were sold.',
+            ],
+            planta: ['From our yard to your nuggets.'],
+            guard: ['Guarded by Don Efraín. God help us.'],
+            deal: ['Huevos frescos. Money even fresher.'],
+        },
+    },
 };

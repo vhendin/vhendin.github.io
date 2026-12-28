@@ -17,6 +17,7 @@
 
 import { TEXT } from './data.js';
 import { ANIM, drawSprite, frameAt } from './render.js';
+import { tagline as pickTagline } from './quips.js';
 import { PALETTE } from './sprites.js';
 import { formatNumber, formatPesos } from './ui.js';
 
@@ -53,7 +54,7 @@ export function showTitle(sprites, audio, { save, wipe, rip = false }, onStart) 
     const menu = el('div', 'title-menu');
     const logo = el('h1', 'title-logo');
     logo.append(el('span', 'title-owner', "David's"), el('span', 'title-main', 'Chicken'), el('span', 'title-main', 'Farm'));
-    const tagline = el('p', 'title-tagline', rip ? t.ripTagline : t.tagline);
+    const tagline = el('p', 'title-tagline', rip ? t.ripTagline : pickTagline(save));
     const buttons = el('div', 'title-buttons');
 
     const button = (label, primary, run) => {
