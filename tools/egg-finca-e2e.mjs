@@ -153,6 +153,22 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'copy save: the pause menu hands over the save, with time played and goals',
+        save: () => endGame(),
+        async run(t) {
+            await t.farm((f) => f.advance(130));
+            // No clipboard (as in some browsers): the JSON shows up to copy by hand.
+            await t.page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+            await t.page.keyboard.press('p');
+            await t.click(TEXT.pause.copy);
+            const json = await t.page.locator('.pause-json').inputValue();
+            const save = JSON.parse(json);
+            t.check(save.stats.played >= 130, `time played is in it (${Math.round(save.stats.played)} s)`);
+            t.check(save.history.length >= 3 && save.history.at(-1)[0] >= 120, `a sample a minute (${save.history.length})`);
+            t.check(save.hens === (await t.farm((f) => f.state.hens)), 'and the farm itself');
+        },
+    },
+    {
         name: 'oficina letter: the messenger rides up, the letter is paid',
         save: () => endGame({ dead: OFICINA.every }),
         async run(t) {
