@@ -1865,7 +1865,9 @@ export function createUI(root, state, sprites, actions) {
     /**
      * The card over the frozen farm while paused (⏸, P or Esc): Continuar,
      * How to play (the basics, one row each), sound and music on/off, back to
-     * the title screen, and a new game behind a "sure?". update() opens and
+     * the title screen, a new game behind a "sure?", and a small link that
+     * copies the save as JSON, for tuning (`actions.saveJson()`; where the
+     * clipboard is refused, it shows the JSON to copy by hand). update() opens and
      * closes it with the pause, through `show(open, muted, music)`, which
      * also keeps the toggles' labels true. Tapping beside the card plays on.
      */
@@ -1885,6 +1887,27 @@ export function createUI(root, state, sprites, actions) {
             return btn;
         };
 
+        // Copy save: to the clipboard, or into a box to copy by hand.
+        const copyBtn = el('button', 'linkish pause-copy', t.copy);
+        copyBtn.type = 'button';
+        copyBtn.addEventListener('click', () => {
+            const json = actions.saveJson();
+            const shown = () => {
+                copyText.value = json;
+                view(copied);
+                copyText.select();
+            };
+            if (!navigator.clipboard?.writeText) return shown();
+            navigator.clipboard.writeText(json).then(() => {
+                copyBtn.textContent = t.copied;
+                setTimeout(() => { copyBtn.textContent = t.copy; }, 2500);
+            }, shown);
+        });
+        const copied = el('div', 'pause-view');
+        const copyText = el('textarea', 'pause-json');
+        copyText.readOnly = true;
+        copyText.rows = 6;
+
         // The menu itself.
         const home = el('div', 'pause-view');
         const soundBtn = button('', false, actions.toggleSound);
@@ -1900,6 +1923,7 @@ export function createUI(root, state, sprites, actions) {
             toggles,
             button(t.menu, false, actions.mainMenu),
             button(t.newGame, false, () => view(sure)),
+            copyBtn,
         );
 
         // Cómo jugar.
@@ -1918,7 +1942,9 @@ export function createUI(root, state, sprites, actions) {
         row.append(button(TEXT.title.wipeNo, true, () => view(home)), button(TEXT.title.wipeYes, false, actions.reset));
         sure.append(el('p', '', TEXT.title.wipeSure), row);
 
-        const views = [home, rules, sure];
+        copied.append(el('p', '', t.copyByHand), copyText, button(t.back, true, () => view(home)));
+
+        const views = [home, rules, sure, copied];
         function view(which) {
             for (const v of views) v.hidden = v !== which;
             card.scrollTop = 0;

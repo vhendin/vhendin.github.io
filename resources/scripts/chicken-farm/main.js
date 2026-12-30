@@ -386,6 +386,10 @@ function startGame(audio) {
             ui.say(`¡Qué chimba! ${area.name} is ours. More room for the hens.`, 'surprised');
         },
         // Main menu: save, and the reload shows the title screen (without ?nointro, which skips it).
+        /** The save as JSON, as it would be saved right now: for tuning (the pause menu's Copy save). */
+        saveJson() {
+            return JSON.stringify({ ...state, savedAt: Date.now() });
+        },
         mainMenu() {
             persist();
             resetting = true; // nothing saves over it on the way out

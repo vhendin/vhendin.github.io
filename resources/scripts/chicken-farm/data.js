@@ -1169,6 +1169,9 @@ export const TEXT = {
         menu: 'Main menu',
         newGame: 'New game',
         back: 'Back',
+        copy: 'Copy save (for tuning)',
+        copied: 'Copied ✓',
+        copyByHand: 'The browser won\'t let me copy it. Select it all and copy it by hand:',
         // How to play: the basics, one row each.
         rules: [
             ['🥚', 'Tap eggs on the ground to put them in the basket. Left in the mud, they go bad.'],
