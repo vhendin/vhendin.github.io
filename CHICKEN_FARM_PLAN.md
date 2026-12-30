@@ -244,7 +244,7 @@ docs/CHICKEN-FARM.md
 Each open item was gone through one at a time; the decisions are marked on the items below. In order:
 1. ~~Quick fixes before prestige~~ (done): browser tests for los sicarios, the colecta and la gallera; the two reload bugs (see *Bugs*); and a check that the first-time cards don't bunch up on a new farm
 2. ~~Prestige~~ (done): *Vender la finca*, las Bendiciones de la Abuela, Los Muchachos and la toma, el patrón's last letter, la abuela's confession
-3. Then: achievements (Mamagallismo titles, shaped by prestige) and *the darkness shows* (a restart then starts bright again)
+3. ~~*The darkness shows*~~ (done: David's face, the colour, the radio; a sold finca starts bright again). Then: achievements (Mamagallismo titles, shaped by prestige)
 4. Waiting on a late-game save from real play: check the sim's pacing against it (`--from`)
 
 Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal events, the narco turn, the rest of the escalating protection (Dóbermans, double barrel, high voltage) and the rest of the threat table.
@@ -388,7 +388,7 @@ Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal 
 - [x] Pacing (playtest: "Get 200 hens" turned into a waiting game, the hens getting dearer with nothing new to buy): the goal is now "Make sancocho of 10 old hens", a taste of la planta right before it. Sim, attentive: El Potrero ≈ 125 active minutes (was ≈ 170), la planta ≈ 133 (was ≈ 170)
 - [x] Pacing after la planta (sim: income levels off at ≈ 1M a minute once the meat runs, bounded by the old hens, and the hens bought in between take most of it; El Monte came at ≈ 330 active minutes in half the runs, the Coliseo never): la planta, El Monte and la gallera cost about 40% less. Desplumadora 8 → 5M, línea 20 → 12M, salchichón 40 → 20M, nuggets 70 → 35M, El Monte 50 → 25M, gallera de patio 20 → 12M, gradería 60 → 36M, coliseo 150 → 90M. Sim, attentive: desplumadora ≈ 152 (was 168), línea ≈ 175 (203), salchichón ≈ 207 (262), El Monte and la gallera ≈ 231 (330, half the runs), gradería ≈ 252, the Coliseo ≈ 329 in 6 of 8 runs (never)
 - [ ] Escalating protection: only **Los Muchachos** (who end up charging their own vacuna), built with prestige as its lead-in (see Phase 5). ~~Dóbermans, the double barrel, high voltage~~ dropped: the existing defences cover them (the pawn-shop gun is Don Efraín's semiautomático)
-- [ ] The darkness shows: David's portrait wears down per act, the radio turns melancholic, the sky desaturates (after prestige)
+- [x] The darkness shows (`darkness.js`): 0–4, one step per act (la planta, la gallera, la oficina's notice, Los Muchachos), the dead pushing it up to a step ahead (3/8/15/25); David's portrait wears down (stubble, bags, grey, the thousand-yard stare), the scene's colour drains (CSS filter, 92% → 55% saturation), the cumbia slows, muffles and loses its instruments. A sold finca starts at 0
 - [x] ~~A later plot: the narco turn~~ dropped: la oficina plays that role, and prestige gives the replay
 
 ### Bugs
