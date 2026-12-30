@@ -240,6 +240,15 @@ docs/CHICKEN-FARM.md
 
 ## 7. Todo
 
+### Next up (backlog review, 30 Dec 2026)
+Each open item was gone through one at a time; the decisions are marked on the items below. In order:
+1. Quick fixes before prestige: browser tests for los sicarios, the colecta and la gallera; the two reload bugs (see *Bugs*); and a check that the first-time cards don't bunch up on a new farm
+2. **Prestige** (*Vender la finca*, Bendiciones de la Abuela), with **Los Muchachos** as its lead-in: the protection that becomes the extortion
+3. Then: achievements (Mamagallismo titles, shaped by prestige) and *the darkness shows* (a restart then starts bright again)
+4. Waiting on a late-game save from real play: check the sim's pacing against it (`--from`)
+
+Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal events, the narco turn, the rest of the escalating protection (Dóbermans, double barrel, high voltage) and the rest of the threat table.
+
 ### Phase 0 — Foundation
 - [x] Resolve open questions (below)
 - [x] Get mood board for visual reference
@@ -297,7 +306,7 @@ docs/CHICKEN-FARM.md
 - [x] First countermeasures + memorials: shop section *Defensa* (from the first threat): Cerca de púas (40% of foxes), Cerca eléctrica (75%, needs púas), Firulais (60% of foxes, runs at it), Michi (60% of chuchas); a pet and a fence stack. Killed hens: body in blood for 6 s, a cross with a candle by the fence for 10 min, David sad (sad messages aren't cut short). First loss without defences: David's advice + highlight
 - [x] Defences re-priced after playtest (they were bought within minutes and the threats felt harmless): Michi 120k, púas 150k, Firulais 250k, electric fence 2M (≈ 10 min of income at 8 hens for the first pet); the "Buy a defence" goal moved to after 25 hens (40k)
 - [x] Don Efraín's rifle, bought up in the tower's panel: iron sights (2,2 s, 6 in 10), Mira láser (2,5M: 1,6 s, 8 in 10; old towers keep it), Fusil semiautomático (20M: 1 s, 3-round bursts at 7 in 10 each). Every missed round is a stray
-- [ ] More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)
+- [x] ~~More countermeasures: floodlights (with a night cycle), raised nests, the per-coop defence add-ons (latch, mesh, padlock)~~ dropped: the defences are deep enough, and a night cycle is a big change for one floodlight
 - [x] Bodies as hen food: a killed hen's body lies 30 s; once the yard is clear, up to 5 nearby hens flock round and peck at it; it shrinks (whole, ribs, bones) and counts as feed while they eat
 - [x] La torre del vigilante (a fun, questionable upgrade): Don Efraín in a watchtower by the fence, 450k plus a wage every 5 min (half a minute of income; unpaid he sleeps until there's money). Laser sight on a zorro, a chucha or a refused vacuna man walking off, one shot each; 1 in 4 misses: the stray hits whatever it lands on, the zorro jumps in and kills a hen on the spot, the chucha grabs all her eggs and runs, the vacuna man shoots his hens himself and runs. Live only
 - [x] La escopeta shoots anything: pollitos die (one fewer young hen coming), Firulais and Michi die (the defence has to be bought again), and the chiva blows up: a big round fireball, flying debris, smoke column, long shake and a boom; the blast hits everything within 30 px; the channel has to be bought again, the wreck burns on the road for a minute, and the police come for a double fine
@@ -310,7 +319,7 @@ docs/CHICKEN-FARM.md
 - [x] Goal popup: a met goal pauses the farm under a card with confetti (goal, reward, next goal); the reward is paid on *¡Cobrar!*
 - [x] Vacation report you can't miss: a card over the paused farm (David's opening line, one row per thing that happened, bad ones in red, the pesos gained or lost since you left), open until *¡Hágale!*; short absences keep their one-line remark
 - [x] Texts readable without Spanish (playtest: some were hard to understand): buttons, shop tabs and labels in English; Spanish names kept, with the descriptions saying what they are; story words glossed where they first come up or where they're a choice (zorro, chucha, sancocho, mordida, la DIAN, concentrado, tinto…); la ruleta's slices named in English (Jackpot, Tax audit, Bird flu…)
-- [ ] Dialogue/notification texts, slang, jokes
+- [x] Dialogue/notification texts, slang, jokes: closed, the lines come with each feature (and the polish run's talking taps)
 - [x] Something new gets a card (playtest: the plague's first warning was easy to miss in the bubble): the first time of each event (threats, boosts, the gallinazo and gripe aviar, the apagón, the meat thief, the vegans, los sicarios, la gallera's rival and tramposo, and the two pieces of Defence advice after a loss) opens a card over the paused farm, one at a time; later visits get a bubble line. Browser test: *first time*
 - [x] The tips about how the farm works go on the card too: hens without a seat, old hens, hens dying of old age, eggs going bad in the basket and la ruleta (`card: true` in `tips.js`); the shop nudges stay in the bubble
 - [x] Polish: taps that talk (`quips.js`). David's face answers about what's going on at the farm half the time (broke, rich, Don Efraín, la planta, naked hens, the deal, the Fiscalía…), with six more everyday lines; hens answer by what they are (old, broiler, plucked, in a ruana); Firulais, Michi and the gallo de patio answer; the title screen's tagline changes each time, sometimes about the saved farm
@@ -327,16 +336,16 @@ docs/CHICKEN-FARM.md
 - [x] La escopeta hits every vehicle on the road, not just the chiva (playtest: "I can't shoot all vehicles"): Don Chepe's tricycle, the súper's truck and the plant's tanker blow up like the chiva: fireball (which can set off the next vehicle), charred wreck, that buyer gone until bought again, the police with a double fine; David and the police have a line for each
 - [x] The rest of what's bought shows on the farm too: the basket at the belt's end by the house, filling up (canasta, then huacal), with a storeroom and then a steel cold room against the house; feed sacks against the house (none to three, by the minutes of feed left) and the agropecuaria's moto riding up the road with each delivery; on every coop level the cama de viruta spilling out, the Virgen sticker, perches with sleeping hens in the windows, the bombillo glowing over the door and the radio with notes rising from it; the helpers' perks (the nephews' bucket, lunch dust and no signal on the phone, a HUEVOS sign by the road for *Atender la puerta*, the robot's oil glint and pincers). Buying an add-on or a basket glides the camera over to it
 - [x] UI review: what's on the farm is upgraded on the farm. Panels for the basket, la incubadora and the helpers' perks (tap them, or their buttons in the shop); la planta's levels only in its panel; the shop sells only what isn't on the farm yet (the perk rows, the basket row and la planta's later levels left it). Bought rows shrink to one line and sink to the bottom of their tab (tap the name for the description). Panels with more than four rows go to two columns where they fit. Dialogs keep clear of the iPhone status bar. An empty escopeta offers a box of shells right there. A tip says where the sobrino's perks went
-- [ ] Achievements: on hold until the game's full shape is known (easier to pick milestones and the Mamagallismo titles then)
+- [ ] Achievements (Mamagallismo titles): after prestige, which shapes them
 - [x] Title screen / main menu (playtest: the game just drops you in): a stylised pixel-art title over a background of Colombian mountains (the Andes, coffee slopes), Colombian flags, chickens and David. "Continuar" when a save exists (with the save's hens and pesos under it), "Nuevo juego" (asks before wiping a save), and the 🔊/🎵 toggles. The first tap there also unlocks audio, so the music can start with the menu. Done in `title.js`: the scene is drawn at a whole-pixel scale of the window (phones get it bigger), and "Start over" in the game skips it on its reload
 - [x] The desktop uses the whole window (after the title screen: it fills the screen, the game was a cramped 1100 px column with the farm a ~700×330 box): the farm fills the left from the top bar to the bottom, at the biggest whole-pixel scale that still shows ~300 px of farm across, with the height left over (rather than stretched pixels) split into a wider road, a grass verge and a strip of jungle in front (two thirds, up to 56 px) and extra sky above (deeper blues, drifting clouds, a far hazy range), so the farm sits in the middle of the screen; a sidebar holds the sell button, pickups, goal and the shop, whose tab scrolls inside. No page scroll. Phone tweaks with it: the top bar fits one row down to 375 px, the scene's buttons are smaller, the shop tabs stick under the top bar while the shop scrolls, and a phone held sideways gets the stacked layout with 2× pixels instead of a 1× strip
 - [x] The farm stays on screen on a phone held upright (playtest: it scrolled away while shopping): it sticks under the top bar and the shop scrolls by under it, with the shop tabs sticking under the farm
 - [x] Home-screen icon (playtest: added to an iPhone home screen, it got a screenshot): David's face, rendered from his sprite by `tools/egg-finca-icon.mjs` to `resources/images/egg-finca-icon.png` (180×180, sky behind), used as `apple-touch-icon` and favicon
 
 ### Phase 5 — Long game
-- [ ] Prestige (Bendiciones de la Abuela)
+- [ ] **Next**: Prestige (Bendiciones de la Abuela), with Los Muchachos as its lead-in (Phase 6); open: whether the ruleta rusa's death keeps the blessings
 - [x] ~~Gota a gota loans, DIAN, paro, El Niño~~ dropped: they didn't seem fun (la DIAN lives on as a slice of la ruleta)
-- [ ] Seasonal events
+- [x] ~~Seasonal events~~ dropped: few would see a calendar event
 - [x] Browser tests (`tools/egg-finca-e2e.mjs`): late-game scenarios in headless Chromium on saves built from the real modules, a `?test` handle (`window.farm`: advance game time, shoot), seeded `Math.random` with rigged rolls; la oficina's letters, messenger, deal, camioneta, la ruleta rusa (stings and death) and the Fiscalía away
 - [x] Pacing simulator (`tools/egg-finca-sim.mjs`): real game modules headless, a goal-following bot, Attentive and Check-in idler profiles, 20 seeds, milestones, income, losses and the section 5 targets; `--set` tries a balance change before it's made
 - [x] Balancing pass 1 with the sim: the mid-game stall (hens ≈ 84 and income flat at ≈ 114.000/min from 50 to 100 min) was the buyers, not the seats: sales sat at 148 eggs/min (neighbour + tienda + chiva) while the hens laid more and the basket was full 70% of the time. The supermarket goal moved up to right after "Get 50 hens" (it came after the belt): super ≈ 56 min (was ≈ 93), belt ≈ 78 (≈ 100), 140 hens and 18,7 M earned at 2 h (108, 12,6 M). Defended threat losses (4%) were the bot only buying Michi: buying a fox defence after losses gives 1,8%. Tried and dropped: capping the fox away at 10% of the flock (the idler kept ≈ 29 hens, away income went over half)
@@ -374,9 +383,9 @@ docs/CHICKEN-FARM.md
   - [x] Gallos as yard guards: a campeón (5 wins) out in the yard, a pet like Firulais: stops 5 in 10 zorros and chuchas (7 with navajas), stacking with the fences and pets; he doesn't fight meanwhile, la escopeta can shoot him. Sim: ≈ 25 threats a run stopped by him
 - [x] Pacing (playtest: "Get 200 hens" turned into a waiting game, the hens getting dearer with nothing new to buy): the goal is now "Make sancocho of 10 old hens", a taste of la planta right before it. Sim, attentive: El Potrero ≈ 125 active minutes (was ≈ 170), la planta ≈ 133 (was ≈ 170)
 - [x] Pacing after la planta (sim: income levels off at ≈ 1M a minute once the meat runs, bounded by the old hens, and the hens bought in between take most of it; El Monte came at ≈ 330 active minutes in half the runs, the Coliseo never): la planta, El Monte and la gallera cost about 40% less. Desplumadora 8 → 5M, línea 20 → 12M, salchichón 40 → 20M, nuggets 70 → 35M, El Monte 50 → 25M, gallera de patio 20 → 12M, gradería 60 → 36M, coliseo 150 → 90M. Sim, attentive: desplumadora ≈ 152 (was 168), línea ≈ 175 (203), salchichón ≈ 207 (262), El Monte and la gallera ≈ 231 (330, half the runs), gradería ≈ 252, the Coliseo ≈ 329 in 6 of 8 runs (never)
-- [ ] Escalating protection: Dóbermans, the double barrel and the pawn-shop gun, high voltage, Los Muchachos (who end up charging their own vacuna)
-- [ ] The darkness shows: David's portrait wears down per act, the radio turns melancholic, the sky desaturates
-- [ ] A later plot: the narco turn
+- [ ] Escalating protection: only **Los Muchachos** (who end up charging their own vacuna), built with prestige as its lead-in. ~~Dóbermans, the double barrel, high voltage~~ dropped: the existing defences cover them (the pawn-shop gun is Don Efraín's semiautomático)
+- [ ] The darkness shows: David's portrait wears down per act, the radio turns melancholic, the sky desaturates (after prestige)
+- [x] ~~A later plot: the narco turn~~ dropped: la oficina plays that role, and prestige gives the replay
 
 ### Bugs
 
@@ -388,6 +397,10 @@ docs/CHICKEN-FARM.md
   - Left as they are: a threat brought back by a reload rolls its defence again; los sicarios come back with a full magazine after a reload
 
 - [x] A Fiscalía raid while away was listed as "Supermercado fines" in the vacation report (found by the browser tests). Fixed: its own row, *Fiscalía raids on la oficina's camioneta*
+
+- [ ] A threat brought back by a reload rolls its defence again (a reload can turn one the fence let through into one it stops); los sicarios come back with a full magazine. Keep the roll and the rounds left in `pending`
+- [ ] Browser tests for los sicarios, the colecta and la gallera (a fight, the tramposo)
+- [ ] The first-time cards on a new farm: check in the sim that no two land within a minute or so of each other
 
 - [x] Refreshing during la vacuna made the extortionist vanish, unpaid (the visit lived only in the runtime world). Fixed: the save keeps `pending` (`pendingVisits` in world.js): la vacuna, the police and the sister on the road or at the gate walk up again after a reload, a refused vacuna's revenge and police or a sister still to come keep their timers, and a threat at the fence or in the yard comes back to the fence
 
