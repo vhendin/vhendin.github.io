@@ -244,6 +244,71 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'vender la finca: their cut at its top brings el patrón\'s letter, sold: la abuela counts the blessings, a new farm',
+        save: () => {
+            const s = endGame();
+            s.gallera.level = 2;
+            s.muchachos = { phase: 'on', timer: 1, cut: 0.4, since: 0, asked: true };
+            Object.assign(s.stats, { earned: 6e8, muertos: 7, sicariosKilled: 2 });
+            s.tips = s.tips.filter((id) => id !== 'bendiciones');
+            return s;
+        },
+        async run(t) {
+            const P = TEXT.muchachos.patron;
+            const B = TEXT.bendiciones;
+            await t.farm((f) => f.advance(2));
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('no son los míos'), 'their 40% reached el patrón: his letter');
+            await t.reloadKeepingState();
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('Le compro la finca'), 'it waits over a reload');
+            const gain = await t.farm(async (f) => (await import(new URL('resources/scripts/chicken-farm/bendiciones.js', location.href))).blessingsFor(f.state));
+            await t.click(P.sell);
+            await t.waitFor('.dialog.report');
+            const card = await t.text('.dialog.report');
+            t.check(card.includes(B.title) && card.includes(B.sins('9')), 'la abuela\'s confession, the dead counted');
+            t.check(gain.sins === 3 && card.includes(`${gain.total} 🙏`), `${gain.earned} blessings for the pesos and ${gain.sins} begged for`);
+            await t.click(B.ok);
+            await t.page.waitForFunction(() => window.farm?.state.hens === 1, null, { timeout: 8000 });
+            const next = await t.farm((f) => ({ b: f.state.bendiciones, pesos: f.state.pesos, muchachos: f.state.muchachos, tips: f.state.tips.length, coops: f.state.coops.length }));
+            t.check(next.b.n === gain.total && next.b.fincas === 1 && next.b.earned >= 6e8, `a new farm with ${next.b.n} blessings`);
+            t.check(next.muchachos === null && next.coops === 1 && next.tips > 10, 'from scratch, but nothing explained twice');
+            await t.waitFor('.dialog.explain', 6000);
+            t.check(await t.text('.explain-title') === TEXT.explainTitle.bendiciones, 'a card says what the blessings do');
+            t.check((await t.page.locator('.stat', { hasText: '🙏' }).locator('.value').textContent()) === String(gain.total), 'and the 🙏 shows them');
+        },
+    },
+    {
+        name: 'vender la finca: after two tomas el patrón writes, a no means la ruleta rusa, and he gets the finca anyway',
+        save: () => {
+            const s = endGame();
+            s.gallera.level = 2;
+            s.muchachos = { phase: 'refused', timer: 1e6, cut: 0, since: 0, asked: true, tomas: 2, letter: 'due' };
+            s.stats.earned = 3e8;
+            return s;
+        },
+        async run(t) {
+            const P = TEXT.muchachos.patron;
+            await t.farm((f) => f.advance(0.1));
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('tiros todas las noches'), 'the war on his road: his letter');
+            await t.click(P.refuse);
+            await t.waitForText(T.spin, 8000);
+            await t.click(T.spin);
+            await t.rig(0.99); // the empty chamber
+            await t.click(T.pull);
+            await t.waitForText(T.goHome, 6000);
+            await t.rig(null);
+            t.check((await t.text('.dialog.rusa')).includes('Usted tiene suerte'), 'he lives, and el patrón takes the finca anyway');
+            await t.click(T.goHome);
+            await t.waitFor('.dialog.report');
+            t.check((await t.text('.dialog.report')).includes('shaking hand'), 'the confession');
+            await t.click(TEXT.bendiciones.ok);
+            await t.page.waitForFunction(() => window.farm?.state.hens === 1, null, { timeout: 8000 });
+            t.check(await t.farm((f) => f.state.bendiciones.fincas === 1 && f.state.bendiciones.n > 0), 'a new farm, the blessings kept');
+        },
+    },
+    {
         name: 'copy save: the pause menu hands over the save, with time played and goals',
         save: () => endGame(),
         async run(t) {
