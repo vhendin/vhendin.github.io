@@ -1408,6 +1408,12 @@ export const TEXT = {
     eaten: (n) => `The chucha ate ${n} ${n === 1 ? 'egg' : 'eggs'}. And left the shells all over the yard. Cochina.`,
     // Back from a short absence (no vacation report) when something came by.
     goalNew: (text) => `Next goal, parce: ${text}.`,
+    // A tap on the goal: where to buy it, when it's in a panel rather than the shop's lists.
+    goalWhere: {
+        planta: 'It\'s in la planta\'s panel: tap la planta on the farm, or its button under Farm.',
+        gallera: 'It\'s in la gallera\'s panel: tap la gallera on the farm, or its button under Farm.',
+        coop: 'Tap a coop on the farm, or its button under Farm, to upgrade it.',
+    },
     goal: {
         title: '¡Meta cumplida!',
         reward: 'My abuela sends this from her coffee tin:',

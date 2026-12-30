@@ -138,7 +138,7 @@ export function createUI(root, state, sprites, actions) {
     // Running boosts, then the next pickups: every active channel's countdown, soonest first.
     const pickups = el('ul', 'pickups');
     pickups.setAttribute('aria-label', 'Next pickups');
-    // David's current goal (goals.js): tap it and he says it again.
+    // David's current goal (goals.js): tap it and he says it again, and where to buy it lights up (goalTarget).
     const goalBtn = el('button', 'goal');
     goalBtn.type = 'button';
     const goalText = el('span', 'goal-text');
@@ -146,7 +146,10 @@ export function createUI(root, state, sprites, actions) {
     goalBtn.append(el('span', 'goal-icon', '🎯'), goalText, goalMeta);
     goalBtn.addEventListener('click', () => {
         const goal = currentGoal(state);
-        if (goal) say(TEXT.goalNew(goal.text));
+        if (!goal) return;
+        const where = goalTarget(goal);
+        say(where?.text ? `${TEXT.goalNew(goal.text)} ${where.text}` : TEXT.goalNew(goal.text), 'happy', 7000);
+        if (where?.node) highlight(where.node);
     });
     farm.append(sceneHost, sellBtn, pickups, goalBtn);
 
@@ -1310,7 +1313,7 @@ export function createUI(root, state, sprites, actions) {
 
     /* ---------- highlights: a tip points at the thing it talks about ---------- */
 
-    const [henRow, coopRow, feedRow, feedOrderRow, areaRow] = items;
+    const [henRow, coopRow, feedRow, feedOrderRow, areaRow, plantaRow, galleraRow] = items;
     const targets = {
         hen: henRow.row,
         coop: coopRow.row,
@@ -1334,9 +1337,36 @@ export function createUI(root, state, sprites, actions) {
         ruleta: ruletaBtn,
     };
 
-    /** Blink a dashed frame around a target for a few seconds (or until it's tapped). */
+    /**
+     * Where goal `g` is bought: { node, text }: the shop row or panel button to
+     * light up, and a line for David when it's inside a panel (la planta's,
+     * la gallera's, a coop's). Null for goals with nothing to buy.
+     */
+    function goalTarget(g) {
+        const W = TEXT.goalWhere;
+        switch (g.kind) {
+            case 'hens': return { node: henRow.row };
+            case 'sold': return { node: sellBtn };
+            case 'sancocho': return { node: flockRow };
+            case 'coop': case 'addon': return { node: coopList, text: W.coop };
+            case 'worker': return { node: workerRows[g.id]?.row };
+            case 'channel': return { node: channelRows[CHANNELS.findIndex((c) => c.id === g.id)]?.row };
+            case 'area': return { node: areaRow.row };
+            case 'defence': return { node: defenceRows[0].row };
+            case 'belt': return { node: beltRow.row };
+            case 'basket': return { node: basketRow.row };
+            case 'incubator': return { node: incubatorRow.row };
+            case 'planta': return state.planta ? { node: plantaChip, text: W.planta } : { node: plantaRow.row };
+            case 'almohadas': case 'ruanas': return { node: plantaChip, text: W.planta };
+            case 'gallera': return state.gallera ? { node: galleraChip, text: W.gallera } : { node: galleraRow.row };
+            case 'peleas': case 'espuelas': return { node: galleraChip, text: W.gallera };
+            default: return null;
+        }
+    }
+
+    /** Blink a dashed frame around a target (a name in `targets`, or a node) for a few seconds (or until it's tapped). */
     function highlight(name) {
-        const node = targets[name];
+        const node = typeof name === 'string' ? targets[name] : name;
         if (!node) return;
         const panel = node.closest('.shop-panel');
         if (panel) {
