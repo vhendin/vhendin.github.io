@@ -14,7 +14,7 @@
  *   node tools/egg-finca-sim.mjs                      # both profiles, 20 seeds, 2 h
  *   node tools/egg-finca-sim.mjs --profile attentive --seeds 5 --minutes 60
  *   node tools/egg-finca-sim.mjs --set HEN.layEvery=12 --set CHANNELS.2.price=1500
- *   node tools/egg-finca-sim.mjs --seeds 1 --log      # one run, with every purchase
+ *   node tools/egg-finca-sim.mjs --seeds 1 --log      # one run, with every purchase and first-time card
  *   node tools/egg-finca-sim.mjs --from save.json --minutes 60   # an hour on from a real farm
  *
  * Times are active play time: minutes on the farm, added up over the
@@ -139,6 +139,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from }) {
     const PL = await import(`${GAME}planta.js`);
     const PO = await import(`${GAME}potrero.js`);
     const GA = await import(`${GAME}gallera.js`);
+    const TP = await import(`${GAME}tips.js`);
 
     const P = PROFILES[profileId];
     const state = from ? S.parseSave(from) : S.createState();
@@ -152,6 +153,24 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from }) {
     let t = 0;
     const lines = [];
     const note = (text) => { if (log) lines.push(`${clock(t)}  ${text}`); };
+    // The first-time cards the game would put up over the paused farm (main.js explainFirst, and tips.js's card tips), for the log.
+    // As in the game, a tip ('wait') or advice ('later') doesn't come within CARD_GAP of the last card: a tip is asked again, advice waits its turn.
+    const CARD_GAP = 30; // real seconds
+    let cardAt = -Infinity;
+    const laterCards = [];
+    const card = (id, hold = null) => {
+        if (state.tips.includes(id) || laterCards.includes(id)) return false;
+        if (hold && (t - cardAt) / P.speed < CARD_GAP) {
+            if (hold === 'later') laterCards.push(id);
+            return false;
+        }
+        state.tips.push(id);
+        cardAt = t;
+        note(`card: ${id}`);
+        return true;
+    };
+    const laterCard = () => { if (laterCards.length && (t - cardAt) / P.speed >= CARD_GAP) card(laterCards.shift()); };
+    const tips = log ? TP.createTips(state, { say() {}, unsay() {}, highlight() {} }, () => true, (id) => card(id, 'wait')) : null;
 
     // What we measure.
     const m = {
@@ -558,8 +577,19 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from }) {
         if (oldest && W.collectEgg(world, oldest) && S.boostOn(state, 'tinto')) W.scoopEggs(world, oldest, D.BOOSTS.kinds.find((b) => b.id === 'tinto').scoop);
     }
 
+    /** Which first-time card an event would bring up in the game (main.js), if any. */
+    function cardFor(e) {
+        const sick = e.type === 'diseaseOver' && e.dead + e.culled > 0 && !S.hasDefence(state, 'vacunacion');
+        const lost = e.type === 'threatGone' && !e.enraged && (e.killed || e.eaten) && !state.defences.length;
+        if (sick || lost) return card(sick ? 'vacunacion' : 'defence', 'later');
+        const id = { threatWarn: `threat-${e.kind}`, boostDrop: `boost-${e.id}`, diseaseOmen: 'disease', diseaseStart: 'sick', veganHere: 'veganos', ladronWarn: 'ladron', sicariosComing: 'sicarios', galleraRival: 'galleraFirst', galleraSneak: 'galleraSneak' }[e.type]
+            || (e.type === 'apagonOut' && !e.generator && 'apagon');
+        if (id) card(id);
+    }
+
     function handleEvents() {
         for (const e of world.events) {
+            if (log) cardFor(e);
             if (e.type === 'spoiled') {
                 m.groundSpoiled += 1;
                 lastSpoil = t;
@@ -769,6 +799,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from }) {
             m.full += dt;
         }
         handleEvents();
+        tips?.(dt / P.speed); // real seconds, as in the game
+        if (log) laterCard();
 
         tapBudget = Math.min(2, tapBudget + (P.taps / P.speed) * dt);
         while (tapBudget >= 1 && (state.groundEggs.length || state.coops.some((c) => (c.tray || 0) >= 10))) {
