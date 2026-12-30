@@ -628,6 +628,10 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from, bless
                     note('los muchachos: accepted');
                     if (log) card('muchachos');
                 });
+            } else if (e.type === 'muchachosLetter') {
+                // El patrón's last letter: where a player sells the finca (the bot plays on, so the farm can be measured past it).
+                m.letterAt ??= active / 60;
+                note(`el patrón's letter (${e.why})`);
             } else if (e.type === 'muchachosCut') {
                 note(`los muchachos: took ${e.pesos} (${Math.round(e.share * 100)}%)`);
             } else if (e.type === 'vacunaHere') {
@@ -900,6 +904,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from, bless
         ruletaShare: s.earned ? m.ruletaPesos / s.earned : 0,
         muchachosShare: s.earned ? (s.muchachos || 0) / s.earned : 0,
         muchachosAt: m.muchachosAt ?? null,
+        letterAt: m.letterAt ?? null,
         brokenShare: state.stats.broken / Math.max(1, state.stats.sold + state.stats.broken),
         buys: m.buys,
     };
@@ -953,6 +958,7 @@ function report(profileId, runs, opts, GOALS) {
     for (const g of GOALS) out.push(`  ${g.text.padEnd(36)} ${spread(runs.map((r) => r.goals[g.text] ?? null), fmtMin, n)}`);
     out.push(`  ${'First threat'.padEnd(36)} ${spread(runs.map((r) => r.firstThreat), fmtMin, n)}`);
     out.push(`  ${'Los muchachos taken on'.padEnd(36)} ${spread(runs.map((r) => r.muchachosAt), fmtMin, n)}`);
+    out.push(`  ${"El patrón's letter (the sale)".padEnd(36)} ${spread(runs.map((r) => r.letterAt), fmtMin, n)}`);
 
     out.push('\nOver time (medians)');
     out.push(`  ${'min'.padStart(5)} ${'hens'.padStart(6)} ${'eggs/s'.padStart(7)} ${'laid/min'.padStart(9)} ${'sold/min'.padStart(9)} ${'income/min'.padStart(12)} ${'cash'.padStart(12)}`);
