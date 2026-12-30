@@ -495,6 +495,21 @@ export const OFICINA = {
 };
 
 /**
+ * Las Bendiciones de la Abuela: what David keeps when he sells the finca
+ * (bendiciones.js). Every blessing pays `each` more for everything the farm
+ * sells (eggs, meat, pillows, sancocho), on every farm after. They come from
+ * the pesos earned on all his farms together: √(earned / `per`) blessings in
+ * all, so each farm adds fewer than the one before; and the darker the farm,
+ * the more he begs for at confession: one more for every `sins` people dead
+ * on it (his shots, la escopeta's fireballs, los sicarios).
+ */
+export const BENDICIONES = {
+    each: 0.1,
+    per: 5_000_000,
+    sins: 3,
+};
+
+/**
  * Boosts: now and then, while the farm is played, one turns up in the yard
  * for `lies` real seconds; tap it to use it. The first comes `first` game
  * seconds into the game (from `minHens` hens), then one every `every` game
@@ -1158,6 +1173,10 @@ export const TEXT = {
         wipeSure: '¿Empezar de cero? Your farm, hens and pesos will be gone.',
         wipeYes: 'Sí, start over',
         wipeNo: 'No',
+    },
+    // Las Bendiciones de la Abuela (bendiciones.js): the top bar's 🙏, from the second farm on.
+    bendiciones: {
+        chip: (n, pct) => `Bendiciones de la Abuela: ${n} ${n === 1 ? 'blessing' : 'blessings'}, everything the farm sells pays +${pct}%`,
     },
     // The pause menu (⏸, P or Esc): a card over the frozen farm (ui.js).
     pause: {

@@ -76,6 +76,9 @@ export function shot(world, ix, iy, radius, { vehicles = true, gate = false } = 
     const result = { x: ix, y: iy, kill: null, vacuna: false, mensajero: false, camioneta: false, inspector: false, veganos: 0, viral: [], ladron: false, gallero: null, sicarios: null, hens: 0, neighbour: null, nephews: [], robot: false, chicks: 0, pets: [], vehicles: [] };
     strike(world, ix, iy, radius, result, vehicles, gate);
     for (let i = 0; i < result.vehicles.length; i++) strike(world, result.vehicles[i].x, result.vehicles[i].y, ESCOPETA.chiva.radius, result);
+    // People dead (la abuela's tally at confession, bendiciones.js): a driver in every vehicle blown up but los sicarios' moto (counted as sicariosKilled).
+    const drivers = result.vehicles.filter((v) => v.kind !== 'sicarios').length;
+    state.stats.muertos += Number(result.vacuna) + Number(!!result.mensajero) + Number(result.inspector) + result.veganos + Number(result.ladron) + Number(!!result.gallero) + Number(!!result.neighbour) + result.nephews.length + drivers;
     if (result.nephews.length) mournNephews(world, result.nephews);
     // The kid on the bicycle: his letter still arrives. La oficina's camioneta: el patrón wants a word.
     if (result.mensajero) messengerShot(world, result.mensajero === 'letter');

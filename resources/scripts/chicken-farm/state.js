@@ -6,7 +6,7 @@
  */
 
 import {
-    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GALLERA, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OFICINA, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
+    ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BENDICIONES, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GALLERA, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OFICINA, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
 } from './data.js';
 
 export function createState() {
@@ -56,9 +56,10 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
+        bendiciones: { n: 0, fincas: 0, earned: 0 }, // what selling farms left him: blessings, farms sold, pesos earned on them (bendiciones.js)
         // For tuning (the pause menu's Copy save): a sample every minute of play, [played, away, earned, pesos, hens] (recordPlay).
         history: [],
-        stats: { played: 0, away: 0, goalsAt: {}, laid: 0, collected: 0, sold: 0, earned: 0, sancocho: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0, peleas: 0, peleasWon: 0, apostado: 0, galleraNet: 0, gallosLost: 0, tramposos: 0, envenenados: 0, sicarios: 0, sicariosKilled: 0, retenes: 0, cartas: 0, lavado: 0, incautado: 0 },
+        stats: { played: 0, away: 0, goalsAt: {}, laid: 0, collected: 0, sold: 0, earned: 0, sancocho: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0, peleas: 0, peleasWon: 0, apostado: 0, galleraNet: 0, gallosLost: 0, tramposos: 0, envenenados: 0, sicarios: 0, sicariosKilled: 0, retenes: 0, cartas: 0, lavado: 0, incautado: 0, muertos: 0 },
     };
 }
 
@@ -125,7 +126,7 @@ export function parseSave(raw) {
     if (saved.planta) saved.planta = { ...newPlanta(), ...saved.planta, timers: { ...saved.planta.timers } };
     // Seats to refill only count with la incubadora (sendToPlanta): without one there are none.
     if (saved.planta && !saved.incubator) saved.planta.refill = 0;
-    return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, ruleta: { ...fresh.ruleta, ...saved.ruleta }, stats: { ...fresh.stats, ...saved.stats } };
+    return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, ruleta: { ...fresh.ruleta, ...saved.ruleta }, bendiciones: { ...fresh.bendiciones, ...saved.bendiciones }, stats: { ...fresh.stats, ...saved.stats } };
 }
 
 export function wipe() {
@@ -142,6 +143,9 @@ export function hasSave() {
 }
 
 /* ---------- prices ---------- */
+
+/** Las Bendiciones de la Abuela: what everything the farm sells pays, × this (1 on a first farm). */
+export const blessed = (state) => 1 + BENDICIONES.each * (state.bendiciones?.n || 0);
 
 /** Classic idle-game price curve, rounded up to a tidy 100 pesos. */
 export function scaledCost({ base, growth }, bought) {
@@ -429,7 +433,7 @@ function handOver(state, count, price) {
     const broken = drunk ? Math.round(count * drunk.breaks) : 0;
     state.stats.sold += count - broken;
     state.stats.broken += broken;
-    return { broken, pesos: Math.round((count - broken) * price * (drunk ? drunk.price : 1)) };
+    return { broken, pesos: Math.round((count - broken) * price * (drunk ? drunk.price : 1) * blessed(state)) };
 }
 
 /* ---------- boosts ---------- */
@@ -565,7 +569,7 @@ export const henFactor = (state, i, old = oldHens(state)) => (i < old ? HEN.oldR
 export function sancochoPay(state) {
     let pesos = 0;
     for (let k = 1; k <= leavingHens(state); k++) pesos += henPrice(state.hens - k) * OLD_HENS.sancocho;
-    return Math.round(pesos / 100) * 100;
+    return Math.round((pesos * blessed(state)) / 100) * 100;
 }
 
 /** Take the leaving (old) hens out of the flock, oldest first. Returns how many left. */
@@ -705,7 +709,7 @@ export const sendableHens = (state) => Math.max(0, state.hens - 1);
 const henCap = (count) => henPrice(Math.max(0, count)) * PLANTA.share;
 
 /** What a piece from the next hen sent is worth at today's level: the level's price, at most her cap. */
-export const pieceWorth = (state) => Math.round(Math.min(plantaDef(state)?.price || 0, henCap(state.hens - 1)));
+export const pieceWorth = (state) => Math.round(Math.min(plantaDef(state)?.price || 0, henCap(state.hens - 1)) * blessed(state));
 
 /**
  * `n` hens from the front of the flock (the oldest) walk to the corral
@@ -1010,7 +1014,7 @@ export function stepDown(state, dt) {
         count += 1;
     }
     if (p.plumas < def.per) p.sewTimer = Math.max(p.sewTimer, 0); // she starts as soon as there's enough
-    const pesos = count * def.price;
+    const pesos = Math.round(count * def.price * blessed(state));
     state.pesos += pesos;
     state.stats.earned += pesos;
     state.stats.almohadas += count;
@@ -1024,9 +1028,10 @@ function sellMeat(state, def) {
     if (plantaSealed(state)) return { count: 0, pesos: 0, fine: 0, broken: 0, sealed: true };
     const count = Math.min(p?.stock || 0, def.take);
     if (!count) return { count: 0, pesos: 0, fine: 0, broken: 0 };
-    const pesos = Math.round((p.worth * count) / p.stock);
+    const worth = Math.round((p.worth * count) / p.stock);
+    const pesos = Math.round(worth * blessed(state));
     p.stock -= count;
-    p.worth = p.stock ? p.worth - pesos : 0;
+    p.worth = p.stock ? p.worth - worth : 0;
     state.pesos += pesos;
     state.stats.earned += pesos;
     state.stats.meat += count;
@@ -1078,7 +1083,7 @@ export function nextSpinIn(state, now = Date.now()) {
 }
 
 /** Pesos a minute, as la ruleta counts them: the flock's laying at the neighbour's price (at least RULETA.minIncome). */
-export const ruletaIncome = (state) => Math.max(RULETA.minIncome, eggsPerSecond(state) * 60 * EGG.price);
+export const ruletaIncome = (state) => Math.max(RULETA.minIncome, eggsPerSecond(state) * 60 * EGG.price * blessed(state));
 
 /** A bought spin: RULETA.costMinutes of income, doubling with each spin bought since the last free one charged. */
 export const spinCost = (state) => Math.ceil((ruletaIncome(state) * RULETA.costMinutes) / 1_000) * 1_000 * RULETA.costGrowth ** state.ruleta.bought;

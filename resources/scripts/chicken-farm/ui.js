@@ -4,7 +4,7 @@
  * The scene (canvas) is mounted into `sceneHost` by main.js.
  */
 
-import { ADDONS, AREAS, BASKETS, BELT, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GALLERA, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
+import { ADDONS, AREAS, BASKETS, BELT, BENDICIONES, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GALLERA, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
 import { currentGoal, goalProgress } from './goals.js';
 import { davidQuip } from './quips.js';
 import { betBlock, canGuard, cuidadorBlock, guardCandidate, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, guardGallo, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
@@ -107,6 +107,9 @@ export function createUI(root, state, sprites, actions) {
     const eggs = stat(bar, '🥚', 'Eggs in the basket / room in the basket');
     const feed = stat(bar, '🌽', 'Feed (raciones)');
     const hens = stat(bar, '🐔', 'Hens / seats in coops');
+    // Las Bendiciones de la Abuela, from the second farm on (bendiciones.js).
+    const blessings = stat(bar, '🙏', '');
+    blessings.parentElement.hidden = true;
     const rate = el('div', 'rate');
     bar.append(rate);
 
@@ -597,6 +600,13 @@ export function createUI(root, state, sprites, actions) {
         setText(hens.of, `/${formatShort(totalCapacity(state))}`);
         hens.parentElement.classList.toggle('warn', housedHens(state) < state.hens);
         setText(rate, `${eggsPerSecond(state).toFixed(2).replace('.', ',')} eggs/s`);
+        const blessed = state.bendiciones.n;
+        blessings.parentElement.hidden = !blessed;
+        if (blessed) {
+            setText(blessings, formatNumber(blessed));
+            const title = TEXT.bendiciones.chip(blessed, Math.round(blessed * BENDICIONES.each * 100));
+            if (blessings.parentElement.title !== title) blessings.parentElement.title = title;
+        }
         updateSell();
         updatePickups();
         setText(pauseBtn, paused ? '▶' : '⏸');
