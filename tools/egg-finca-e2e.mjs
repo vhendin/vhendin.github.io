@@ -141,6 +141,15 @@ const SCENARIOS = [
             await t.click(TEXT.explainOk);
             t.check(!(await t.visible(card)) && !(await t.farm((f) => f.frozen())), 'and then the farm');
             t.check(await t.farm((f) => ['threat-fox', 'sick', 'boost-tinto'].every((id) => f.state.tips.includes(id))), 'all three are remembered');
+            // A tip about how the farm works comes on a card too.
+            await t.farm((f) => {
+                f.state.tips = f.state.tips.filter((id) => id !== 'basketRot');
+                f.state.stats.rotted = 1;
+            });
+            await t.waitFor(card);
+            t.check(await t.text('.explain-title') === TEXT.explainTitle.basketRot, 'eggs gone bad in the basket: a card');
+            await t.click(TEXT.explainOk);
+            t.check(await t.farm((f) => !f.frozen() && f.state.tips.includes('basketRot')), 'closed, and remembered');
         },
     },
     {
