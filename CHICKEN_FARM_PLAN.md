@@ -397,6 +397,7 @@ Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal 
 - [x] **El taser de papá**: a sobrino perk (the primos share it), 400.000. The boys are a defence against el zorro and la chucha: the nearest boy off his phone runs at the fence and zaps it. Four mishaps: himself (flat on the grass), a hen (fried, or a golden egg), the pet (sulks under the house), the Recogetrón (runs wild, then breaks); after one the threat gets in. Later, if it's fun: the human intruders (thieves, vegans, the inspector, the tramposo, a nephew running at los sicarios) and his dad coming back for it
 - [x] David talks less: everyday lines are said 3 times, then only now and then (1 in 4, at most every 3 minutes per line); the golden egg 3 times and never again
 - [x] Tapping the 🎯 goal shows where it's bought (found in play: nobody could find *Línea y cuarto frío*, which lives in la planta's panel)
+- [x] La escopeta couldn't hit the gallinazo (found in play): it's a target now. Shot down, it falls into the yard, and with the cal's odds its omen goes with it; otherwise the outbreak comes at once
 
 ### Bugs
 
