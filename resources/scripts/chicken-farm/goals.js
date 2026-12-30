@@ -51,7 +51,17 @@ function firstOpen(state, i) {
     return i;
 }
 
-const skipMet = (state) => { state.goal = firstOpen(state, state.goal); };
+/** For tuning: the minute of play (stats.played) goal `i` was met or skipped, by its text, the first time. */
+function noteGoal(state, i) {
+    const at = state.stats.goalsAt;
+    if (GOALS[i] && at[GOALS[i].text] === undefined) at[GOALS[i].text] = Math.round(state.stats.played / 6) / 10;
+}
+
+const skipMet = (state) => {
+    const from = state.goal;
+    state.goal = firstOpen(state, from);
+    for (let i = from; i < state.goal; i++) noteGoal(state, i);
+};
 
 /**
  * Check the current goal. Returns what happened, for David to show:
@@ -77,6 +87,7 @@ export function collectGoal(state) {
     const goal = currentGoal(state);
     if (!goal || !goalMet(state, goal)) return null;
     state.pesos += goal.reward;
+    noteGoal(state, state.goal);
     state.goal += 1;
     skipMet(state);
     const next = currentGoal(state);

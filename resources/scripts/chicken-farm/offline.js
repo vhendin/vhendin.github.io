@@ -85,6 +85,7 @@ export function catchUp(state, seconds, live = {}) {
     const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, seized: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, freed: 0, stolen: 0, sicarios: 0, apagon: 0, diesel: 0, sick: 0, rebuy: 0, net: 0 };
     const once = new Set(); // la planta's threats that came already: each comes once per absence
     if (total < 1) return report;
+    state.stats.away += seconds; // for tuning: the time away, past the cap too
     // Boosts stand still while you're away: set aside, so no sale runs on aguardiente.
     const boosts = state.boosts.on;
     state.boosts.on = {};

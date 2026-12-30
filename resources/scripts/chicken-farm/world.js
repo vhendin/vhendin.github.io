@@ -20,7 +20,7 @@ import { pendingPotrero, picketing, restorePotrero, stepPotrero } from './potrer
 import { pendingSicarios, sendSicarios, stepSicarios } from './sicarios.js';
 import { stepOficina } from './oficina.js';
 import {
-    addToBasket, ageBasket, powerOut, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, workerCount, workerDef, workerStats,
+    addToBasket, ageBasket, powerOut, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, recordPlay, workerCount, workerDef, workerStats,
 } from './state.js';
 import { facesBody, spawn, stepThreats, syncPets } from './threats.js';
 
@@ -198,6 +198,7 @@ export function stepWorld(world, dt) {
     let hungry = false;
     let full = false;
     const home = homes(state);
+    recordPlay(state, dt);
     ageFlock(state, dt);
     dieOfOldAge(world, dt);
     const old = oldHens(state);

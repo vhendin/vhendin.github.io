@@ -56,8 +56,30 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
-        stats: { laid: 0, collected: 0, sold: 0, earned: 0, sancocho: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0, peleas: 0, peleasWon: 0, apostado: 0, galleraNet: 0, gallosLost: 0, tramposos: 0, envenenados: 0, sicarios: 0, sicariosKilled: 0, retenes: 0, cartas: 0, lavado: 0, incautado: 0 },
+        // For tuning (the pause menu's Copy save): a sample every minute of play, [played, away, earned, pesos, hens] (recordPlay).
+        history: [],
+        stats: { played: 0, away: 0, goalsAt: {}, laid: 0, collected: 0, sold: 0, earned: 0, sancocho: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0, peleas: 0, peleasWon: 0, apostado: 0, galleraNet: 0, gallosLost: 0, tramposos: 0, envenenados: 0, sicarios: 0, sicariosKilled: 0, retenes: 0, cartas: 0, lavado: 0, incautado: 0 },
     };
+}
+
+/* ---------- time played, for tuning ---------- */
+
+const SAMPLE_EVERY = 60; // game seconds of play between two history samples
+const HISTORY_MAX = 1000; // more than this: every other sample goes, so old history gets coarser
+
+/**
+ * Count `dt` game seconds of play (stats.played) and take a history sample
+ * every minute of it, so an exported save shows how the farm grew: game
+ * seconds played and away (stats.away, offline.js), pesos earned, cash and
+ * hens at that point.
+ */
+export function recordPlay(state, dt) {
+    const s = state.stats;
+    s.played += dt;
+    const last = state.history.at(-1);
+    if (last && s.played < last[0] + SAMPLE_EVERY) return;
+    state.history.push([Math.round(s.played), Math.round(s.away), Math.round(s.earned), Math.round(state.pesos), state.hens]);
+    if (state.history.length > HISTORY_MAX) state.history = state.history.filter((_, i) => i % 2 === 0);
 }
 
 /* ---------- save / load ---------- */
