@@ -58,6 +58,7 @@ export function createState() {
         goalOpen: false, // the current goal has been announced (goals.js)
         seenIntro: false,
         tips: [], // ids of David's tips already shown (tips.js)
+        said: {}, // how often David has said each everyday line (main.js routine)
         bendiciones: { n: 0, fincas: 0, earned: 0 }, // what selling farms left him: blessings, farms sold, pesos earned on them (bendiciones.js)
         // For tuning (the pause menu's Copy save): a sample every minute of play, [played, away, earned, pesos, hens] (recordPlay).
         history: [],

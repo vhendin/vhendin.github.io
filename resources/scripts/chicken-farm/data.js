@@ -9,6 +9,15 @@ export const SAVE_KEY = 'egg-finca-save-v1';
 export const AUTOSAVE_MS = 10_000;
 
 /**
+ * David's everyday lines (a sale, a golden egg, a fox shooed): each is said
+ * the first `always` times, then only now and then, with chance `odds` and
+ * at most once every `quiet` real seconds (main.js `routine`; the counts
+ * live in state.said, so a reload or a new farm doesn't start them over).
+ * Lines with news in them (a fine, a raid, a loss) aren't routine.
+ */
+export const ROUTINE = { always: 3, odds: 0.25, quiet: 180 };
+
+/**
  * Offline progress: time away (closed tab or a tab in the background) is
  * caught up when you come back, up to `maxHours`. An absence longer than
  * `reportAfter` seconds is David's vacation: without him the helpers pick up

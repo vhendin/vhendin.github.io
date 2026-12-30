@@ -36,7 +36,8 @@ export function blessingsFor(state) {
 /**
  * The finca is sold: a new farm from scratch, with the blessings it brought
  * added to his. He keeps the tips he's had (a new farm doesn't explain itself
- * twice) and the intro seen; everything else starts over.
+ * twice), how often he's said his everyday lines, and the intro seen;
+ * everything else starts over.
  * Returns the new state.
  */
 export function sellFinca(state) {
@@ -45,6 +46,7 @@ export function sellFinca(state) {
     const next = createState();
     next.bendiciones = { n: b.n + gain.total, fincas: b.fincas + 1, earned: b.earned + state.stats.earned };
     next.tips = [...state.tips];
+    next.said = { ...state.said };
     next.seenIntro = true;
     return next;
 }
