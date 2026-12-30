@@ -15,7 +15,8 @@
  * meat buyer), and a shot meat thief the police.
  */
 
-import { CHANNELS, ESCOPETA, ROAD_Y, THREATS, VACUNA } from './data.js';
+import { CHANNELS, DISEASE, ESCOPETA, ROAD_Y, THREATS, VACUNA, YARD } from './data.js';
+import { outbreak } from './disease.js';
 import { familyDemand, loseChannel, returnMeat, loseChick, loseHen, losePet, loseWorker, payPolice, policeDemand, threatWait } from './state.js';
 import { roadVisit } from './world.js';
 import { rivalSpot as rivalSpotOf, shootRival } from './gallera.js';
@@ -25,7 +26,7 @@ import { camionetaBlown, countDead, messengerShot } from './oficina.js';
 const rand = (min, max) => min + Math.random() * (max - min);
 
 // Half-width and height of a body, over its feet.
-const BOX = { hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], gallo: [5, 13], sicarios: [11, 20], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27], carniceria: [15, 22], frigorifico: [25, 27], lavado: [21, 22] };
+const BOX = { gallinazo: [8, 6], hen: [4, 9], fox: [7, 9], chucha: [7, 6], person: [4, 16], robot: [6, 15], chick: [4, 8], dog: [7, 11], cat: [6, 8], gallo: [5, 13], sicarios: [11, 20], chiva: [30, 34], tienda: [13, 23], super: [24, 27], liquido: [27, 27], carniceria: [15, 22], frigorifico: [25, 27], lavado: [21, 22] };
 // Where the police stand: next to la vacuna's spot at the gate. The sister stands on its other side.
 const POLICE_X = VACUNA.gateX + 12;
 const FAMILY_X = VACUNA.gateX - 12;
@@ -48,6 +49,7 @@ export const canShoot = (world) => world.state.escopeta;
  * hits everything around it too. Returns { x, y, kill (the threat's kind, or
  * null), vacuna, inspector, veganos (how many), viral (the meat buyers lost
  * over it), ladron, hens, neighbour (her name, or null), nephews (their names),
+ * gallinazo ('clean': its omen is off, 'sick': the outbreak came anyway, or absent),
  * robot, chicks, pets (their names), vehicles (the ones that blew up: { kind,
  * x, y }, kind being the channel's id) }.
  */
@@ -112,6 +114,19 @@ function strike(world, ix, iy, radius, result, vehicles = true, gate = false) {
     const { state } = world;
     const hit = (x, y, box) => hits(ix, iy, x, y, box, radius);
 
+    // The gallinazo circling over the farm (la escopeta's; Don Efraín doesn't shoot birds): it drops into the
+    // yard, and with the cal's odds whatever it smelled goes with it; else the outbreak comes now. It already knew.
+    const d = world.disease;
+    if (vehicles && d?.phase === 'omen' && hit(d.x, d.y + 3, BOX.gallinazo)) {
+        world.corpses.push({ x: Math.round(d.x), y: YARD.top + 14, flip: d.flip, time: THREATS.corpse, kind: 'gallinazo' });
+        if (Math.random() < DISEASE.calStops) {
+            world.disease = null;
+            result.gallinazo = 'clean';
+        } else {
+            outbreak(world);
+            result.gallinazo = 'sick';
+        }
+    }
     const t = world.threat;
     if (t && hit(t.x, t.y, BOX[t.kind])) {
         world.corpses.push({ x: t.x, y: t.y, flip: t.flip, time: THREATS.corpse, kind: t.kind });

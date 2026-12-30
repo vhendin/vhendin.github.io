@@ -156,6 +156,9 @@ const vultureDown = [
     'k.......A.......k',
 ];
 
+// Shot down by la escopeta: on its back in the yard, wings spread, feet up.
+const vultureDead = [...vultureDown].reverse();
+
 /* ---------- chick (8×7) ---------- */
 
 const chick = [
@@ -1893,6 +1896,7 @@ export const SPRITES = {
     henRuana: { outline: true, frames: { idle: inRuana(henIdle), blink: inRuana(henBlink), peck: inRuana(henPeck), sit: inRuana(henSit, 2) } },
     henSick: { outline: true, frames: { idle: sickly(henIdle), blink: sickly(henBlink), peck: sickly(henPeck), sit: sickly(henSit) } },
     gallinazo: { outline: false, frames: { up: vultureUp, down: vultureDown } },
+    gallinazoDead: { outline: true, frames: { idle: vultureDead } },
     chick: { outline: true, frames: { idle: chick, hop: chickHop } },
     egg: { outline: true, frames: { idle: egg } },
     goldenEgg: { outline: true, frames: { idle: goldenEgg } },

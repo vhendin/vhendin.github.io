@@ -960,7 +960,8 @@ function startGame(audio) {
         scene.float(t.bang, result.x, result.y - 10, 'bang');
         sfx('bang');
         if (sayHits(result, t)) return;
-        if (result.vacuna) ui.say(t.vacuna, 'surprised', 8000);
+        if (result.gallinazo) ui.say(result.gallinazo === 'clean' ? t.gallinazo : t.gallinazoSick, result.gallinazo === 'clean' ? 'surprised' : 'worried', 8000);
+        else if (result.vacuna) ui.say(t.vacuna, 'surprised', 8000);
         else if (result.kill) ui.say(pick(t.killed[result.kill]), 'happy', 6000);
         else ui.say(pick(t.miss), 'worried', 5000);
     }

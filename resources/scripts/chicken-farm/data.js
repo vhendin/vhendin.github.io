@@ -1546,6 +1546,8 @@ export const TEXT = {
             chucha: ['¡Chao, chucha! The yard smells better already.', 'One shot, one chucha. My abuelo would be proud.'],
         },
         vacuna: 'Down on the road, sunglasses and all. Nobody\'s coming for the hens. Nobody saw anything, parce. Right?',
+        gallinazo: '¡Pum! The gallinazo came down in the yard like a wet umbrella. My abuela would cross herself. Whatever it smelled went down with it.',
+        gallinazoSick: '¡Pum! The gallinazo came down in the yard. It didn\'t help: it already knew. The hens are coughing.',
         hen: (n) => (n === 1 ? '¡No, no, no! I hit a hen. Forgive me, mija.' : `¡Juemadre! ${n} hens caught the pellets. I'll light the candles.`),
         neighbour: (name) => `¡AY! I hit ${name}! Birdshot, in the… she'll live. She ran off screaming. This won't end well.`,
         nephew: (names) => `¡NO! ${names.join(' and ')}… dead. In the yard. With the hens looking. My sister is going to kill me.`,
