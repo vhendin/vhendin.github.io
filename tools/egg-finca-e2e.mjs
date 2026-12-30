@@ -183,6 +183,54 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'muchachos: turned away, back with the offer, taken on: they shoot the zorro and take their cut',
+        save: () => {
+            const s = endGame();
+            s.gallera.level = 2; // the Coliseo
+            s.muchachos = { phase: 'coming', timer: 1, cut: 0, since: 0 };
+            s.tips = s.tips.filter((id) => id !== 'muchachos');
+            return s;
+        },
+        async run(t) {
+            const M = TEXT.muchachos;
+            await t.farm((f) => f.advance(2));
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('Bonita finca'), 'their jefe at the gate makes the offer');
+            await t.click(M.refuse);
+            t.check(await t.farm((f) => f.state.muchachos.phase) === 'refused', 'turned away');
+            await t.advanceUntil((f) => f.state.muchachos.phase === 'offer', 200);
+            await t.reloadKeepingState();
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('¿Lo pensó'), 'back again, and the offer waits over a reload');
+            await t.click(M.accept);
+            t.check(await t.text('.explain-title') === TEXT.explainTitle.muchachos, 'taken on: a card says what they do');
+            await t.click(TEXT.explainOk);
+            const hens = await t.farm((f) => f.state.hens);
+            await t.farm((f) => import(new URL('resources/scripts/chicken-farm/threats.js', location.href)).then((T) => {
+                f.world.threat = null;
+                T.spawn(f.world, 'fox');
+            }));
+            await t.advanceUntil((f) => !f.world.threat, 20);
+            t.check(await t.farm((f) => f.world.corpses.some((c) => c.kind === 'fox')), 'the zorro lies dead at the fence');
+            t.check(await t.farm((f) => f.state.hens) === hens, 'and no hen was lost');
+            t.check(M.shot.includes(await t.text('.bubble')), 'David says so');
+            const cut = await t.farm((f) => {
+                const before = { pesos: f.state.pesos, earned: f.state.stats.earned };
+                f.advance(125);
+                return { share: 0.05, taken: f.state.stats.muchachos, earned: f.state.stats.earned - before.earned, next: f.state.muchachos.cut, vacuna: f.state.vacunaTimer };
+            });
+            t.check(cut.taken > 0 && Math.abs(cut.taken - cut.earned * cut.share) < cut.earned * 0.01 + 1000, `two minutes on, their 5% (${cut.taken} of ${cut.earned})`);
+            t.check(cut.next === 0.1, 'and the next cut is 10%');
+            const sicarios = await t.farm(async (f) => {
+                const SI = await import(new URL('resources/scripts/chicken-farm/sicarios.js', location.href));
+                f.state.sicarios = { timer: 0.01 };
+                f.advance(0.05);
+                return { moto: !!f.world.sicarios, due: SI.sicariosDue(f.state, 1e6) };
+            });
+            t.check(!sicarios.moto && sicarios.due === 'muchachos', 'los sicarios turn around');
+        },
+    },
+    {
         name: 'copy save: the pause menu hands over the save, with time played and goals',
         save: () => endGame(),
         async run(t) {
