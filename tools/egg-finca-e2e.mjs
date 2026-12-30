@@ -40,7 +40,7 @@ const GAME = join(ROOT, 'resources/scripts/chicken-farm');
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const S = await import(join(GAME, 'state.js'));
 const GA = await import(join(GAME, 'gallera.js'));
-const { CHANNELS, OFICINA, ROAD_Y, SAVE_KEY, TEXT } = await import(join(GAME, 'data.js'));
+const { CHANNELS, GALLERA, OFICINA, ROAD_Y, SAVE_KEY, TEXT } = await import(join(GAME, 'data.js'));
 const T = TEXT.oficina;
 
 /* ---------- saves ---------- */
@@ -336,6 +336,93 @@ const SCENARIOS = [
             await t.page.locator('.title-btn').first().click();
             await t.page.waitForSelector('.title-screen', { state: 'detached' });
             t.check(await t.page.evaluate(() => localStorage.getItem('egg-finca-rip') === null), 'a new farm buries him');
+        },
+    },
+    {
+        name: 'gallera: a rival comes up the hill, a bet is won, and the sicarios are on their way',
+        save: () => {
+            const s = endGame();
+            s.gallera.timer = 1;
+            return s;
+        },
+        async run(t) {
+            await t.advanceUntil((f) => !!f.state.gallera.rival, 10);
+            await t.farm((f) => { f.state.gallera.rival.tramposo = false; }); // an honest one: he walks straight to the pit
+            await t.advanceUntil((f) => f.state.gallera.rival && !f.state.gallera.rival.walk, 60);
+            await t.farm((f, [x, y]) => f.tap(x, y), [GALLERA.x, GALLERA.y]);
+            const bet = GALLERA.levels[0].bets[0];
+            const before = await t.farm((f) => f.state.pesos);
+            await t.page.waitForTimeout(700);
+            await t.page.locator('button.price', { hasText: '💰' }).first().click();
+            const fight = await t.farm((f) => f.state.gallera.fight);
+            t.check(fight && fight.bet === bet, `the bet is placed (${bet}), the gallo is in the pit`);
+            t.check(before - await t.farm((f) => f.state.pesos) === bet, 'and paid');
+            t.check(!(await t.visible('.coop-panel')), 'the panel closed for the fight');
+            await t.farm((f) => { f.state.gallera.fight.win = true; }); // drawn when the bet went in: this one wins
+            const pesos = await t.farm((f) => f.state.pesos);
+            await t.advanceUntil((f) => !f.state.gallera.fight, GALLERA.fight + 2);
+            const g = await t.farm((f) => ({ pesos: f.state.pesos, wins: f.state.gallera.gallos[0].wins, beat: f.state.gallera.beat, sicarios: !!f.state.sicarios }));
+            t.check(g.pesos - pesos >= bet + GA.winnings(bet), `won: the bet back and the winnings (${g.pesos - pesos})`);
+            t.check(g.wins === 1, 'the gallo has a win');
+            t.check(g.beat && g.sicarios, `${g.beat} won't take it well: the sicarios' timer runs`);
+        },
+    },
+    {
+        name: 'sicarios: they shoot hens, come back over a reload, and la escopeta takes the moto',
+        save: () => {
+            const s = endGame();
+            s.gallera.beat = GALLERA.galleros[0];
+            s.sicarios = { timer: 1 };
+            return s;
+        },
+        async run(t) {
+            const hens = await t.farm((f) => f.state.hens);
+            await t.advanceUntil((f) => f.world.sicarios?.phase === 'shooting', 60);
+            await t.advanceUntil((f) => f.world.sicarios?.hit >= 1, 20);
+            const m = await t.farm((f) => ({ shots: f.world.sicarios.shots, hit: f.world.sicarios.hit }));
+            t.check(await t.farm((f) => f.state.hens) <= hens - m.hit, `the parrillero shot ${m.hit} hen${m.hit > 1 ? 's' : ''}`);
+            await t.reloadKeepingState();
+            const back = await t.farm((f) => f.world.sicarios && { shots: f.world.sicarios.shots, hit: f.world.sicarios.hit, phase: f.world.sicarios.phase });
+            t.check(back?.phase === 'coming', 'reloaded: they come back along the road');
+            t.check(back?.shots === m.shots && back?.hit === m.hit, `with the rounds he had left (${back?.shots} of ${m.shots}), not a full magazine`);
+            await t.farm((f) => f.advance(1));
+            const before = await t.farm((f) => f.state.pesos);
+            const x = await t.farm((f) => f.world.sicarios.x);
+            const shot = await t.farm((f, [x, y]) => f.shoot(x, y), [x, ROAD_Y - 10]);
+            t.check(shot?.sicarios?.killed === 2 && shot.sicarios.crashed, 'la escopeta hit the tank: both riders, and the moto is a wreck');
+            t.check(shot?.sicarios?.loot > 0 && await t.farm((f) => f.state.pesos) - before >= shot.sicarios.loot, 'the parrillero\'s jacket paid');
+            const after = await t.farm((f) => ({ moto: f.world.sicarios, bodies: f.world.corpses.filter((c) => c.kind === 'sicario').length, police: !!f.world.policeLater || !!f.world.police }));
+            t.check(!after.moto && after.bodies === 2, 'two bodies on the road');
+            t.check(!after.police, 'nobody calls the police: un ajuste de cuentas');
+        },
+    },
+    {
+        name: 'colecta: a nephew shot by the sicarios, his mother asks, a no costs nothing',
+        save: () => endGame(),
+        async run(t) {
+            const F = TEXT.escopeta.family;
+            const mourn = (f) => import(new URL('resources/scripts/chicken-farm/escopeta.js', location.href)).then((E) => {
+                E.mournNephews(f.world, ['El sobrino'], true);
+                f.world.familyLater.timer = 0.5;
+            });
+            await t.farm(mourn);
+            await t.advanceUntil((f) => f.world.family?.phase === 'here', 60);
+            await t.waitFor(dialog);
+            t.check((await t.text(dialog)).includes('from a moto'), 'she knows it was the sicarios: a colecta, not a demand');
+            let before = await t.farm((f) => f.state.pesos);
+            await t.click(F.decline);
+            t.check(await t.farm((f) => f.state.pesos) === before, 'declined: not a peso gone');
+            t.check(await t.text('.bubble') === F.declined, 'she walks back down the road');
+            // Again, and this time David gives.
+            await t.reload(endGame());
+            await t.farm(mourn);
+            await t.advanceUntil((f) => f.world.family?.phase === 'here', 60);
+            await t.waitFor(dialog);
+            const demand = await t.farm((f) => f.world.family.demand);
+            before = await t.farm((f) => f.state.pesos);
+            await t.click(F.give(''));
+            t.check(before - await t.farm((f) => f.state.pesos) === demand, `gave the colecta (${demand})`);
+            t.check((await t.text('.bubble')).includes('for the colecta'), 'she hugs him');
         },
     },
     {
