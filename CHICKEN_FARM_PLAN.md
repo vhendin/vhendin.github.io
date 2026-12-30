@@ -242,7 +242,7 @@ docs/CHICKEN-FARM.md
 
 ### Next up (backlog review, 30 Dec 2026)
 Each open item was gone through one at a time; the decisions are marked on the items below. In order:
-1. Quick fixes before prestige: browser tests for los sicarios, the colecta and la gallera; the two reload bugs (see *Bugs*); and a check that the first-time cards don't bunch up on a new farm
+1. ~~Quick fixes before prestige~~ (done): browser tests for los sicarios, the colecta and la gallera; the two reload bugs (see *Bugs*); and a check that the first-time cards don't bunch up on a new farm
 2. **Prestige** (*Vender la finca*, Bendiciones de la Abuela), with **Los Muchachos** as its lead-in: the protection that becomes the extortion
 3. Then: achievements (Mamagallismo titles, shaped by prestige) and *the darkness shows* (a restart then starts bright again)
 4. Waiting on a late-game save from real play: check the sim's pacing against it (`--from`)
@@ -394,13 +394,13 @@ Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal 
   - A tab closed while hidden lost the hidden time; back in a hidden tab, a threat, a vacuna or a chiva sale could come twice; a reload paid la vacuna twice
   - `planta.refill` grew without an incubadora, so a later one hatched the flock back for a few eggs; away laying ignored hens los sicarios killed; a shot Recogetrón emptied trays while away
   - David came back alive on the title screen if the page closed during the ruleta rusa's death; Enter on a focused button could stack two "sell this coop?" dialogs and sell two coops; tips ran behind la ruleta rusa
-  - Left as they are: a threat brought back by a reload rolls its defence again; los sicarios come back with a full magazine after a reload
+  - Left for later (fixed in the backlog review, see below): a threat brought back by a reload rolls its defence again; los sicarios come back with a full magazine after a reload
 
 - [x] A Fiscalía raid while away was listed as "Supermercado fines" in the vacation report (found by the browser tests). Fixed: its own row, *Fiscalía raids on la oficina's camioneta*
 
-- [ ] A threat brought back by a reload rolls its defence again (a reload can turn one the fence let through into one it stops); los sicarios come back with a full magazine. Keep the roll and the rounds left in `pending`
-- [ ] Browser tests for los sicarios, the colecta and la gallera (a fight, the tramposo)
-- [ ] The first-time cards on a new farm: check in the sim that no two land within a minute or so of each other
+- [x] A threat brought back by a reload rolls its defence again (a reload can turn one the fence let through into one it stops); los sicarios come back with a full magazine. Fixed: `pending` keeps the stopper's id and the parrillero's rounds left (and hens hit)
+- [x] Browser tests for los sicarios, the colecta and la gallera (a won bet starts los sicarios, the tramposo caught at the cages; los sicarios over a reload and blown up by la escopeta; a colecta declined and given)
+- [x] The first-time cards on a new farm: checked in the sim (`--log` lists them). The plague stacked three cards in half a minute (gallinazo, sick hens, the vacuna advice) and the first fox brought the defence advice seconds later. Fixed: advice and tip cards wait for 30 s of quiet after a card (`CARD_GAP`); what's left close together is two real events (the gallinazo, then the outbreak 25 s on)
 
 - [x] Refreshing during la vacuna made the extortionist vanish, unpaid (the visit lived only in the runtime world). Fixed: the save keeps `pending` (`pendingVisits` in world.js): la vacuna, the police and the sister on the road or at the gate walk up again after a reload, a refused vacuna's revenge and police or a sister still to come keep their timers, and a threat at the fence or in the yard comes back to the fence
 
