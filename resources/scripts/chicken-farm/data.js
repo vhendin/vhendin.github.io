@@ -930,7 +930,7 @@ export const GOALS = [
     { kind: 'basket', n: 3, text: 'Build the Cuarto frío', reward: 300_000 },
     { kind: 'channel', id: 'liquido', text: 'Sign with the huevo líquido plant', reward: 600_000 },
     { kind: 'coop', n: 4, text: 'Build a Galpón moderno', reward: 1_500_000 },
-    { kind: 'hens', n: 200, text: 'Get 200 hens', reward: 2_000_000 },
+    { kind: 'sancocho', n: 10, text: 'Make sancocho of 10 old hens', reward: 2_000_000 }, // a taste of what la planta does next
     { kind: 'area', id: 'potrero', text: 'Buy El Potrero', reward: 1_000_000 },
     { kind: 'planta', n: 0, text: 'Set up la planta de beneficio', reward: 1_000_000 },
     { kind: 'channel', id: 'carniceria', text: 'Sell meat to the carnicería', reward: 1_500_000 },

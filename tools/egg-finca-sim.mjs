@@ -335,6 +335,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             case 'defence': return defenceOption();
             case 'belt': return S.hasArea(state, D.BELT.needsArea) ? { label: 'belt', cost: D.BELT.cost, run: () => S.buyBelt(state) } : areaOption();
             case 'basket': return basketOption();
+            case 'sancocho': return sancochoOption();
             case 'incubator': return incubatorOption();
             case 'planta': return plantaOption(goal.n);
             case 'almohadas': return almohadasOption();
@@ -343,6 +344,21 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
             case 'ruanas': return state.planta?.almohadas ? { label: 'ruanas', cost: D.PLANTA.ruanas.cost, run: () => S.buyRuanas(state) } : almohadasOption();
             default: return null;
         }
+    }
+
+    /** The old hens into the pot (it pays a little; the hens are bought back as usual). Null without old hens. */
+    function sancochoOption() {
+        const k = S.leavingHens(state);
+        if (!k) return null;
+        return {
+            label: `sancocho ${k} old hens`,
+            cost: -S.sancochoPay(state),
+            run: () => {
+                W.removeHens(world, k);
+                S.sancocho(state);
+                return true;
+            },
+        };
     }
 
     /**

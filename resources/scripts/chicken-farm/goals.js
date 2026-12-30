@@ -14,6 +14,7 @@ export function goalMet(state, g) {
     switch (g.kind) {
         case 'hens': return state.hens >= g.n;
         case 'sold': return state.stats.sold >= g.n;
+        case 'sancocho': return state.stats.sancocho >= g.n;
         case 'coop': return state.coops.some((c) => c.level >= g.n);
         case 'worker': return state.workers.includes(g.id);
         case 'channel': return !!state.channels[g.id];
@@ -39,6 +40,7 @@ export const currentGoal = (state) => GOALS[state.goal] || null;
 export function goalProgress(state, g) {
     if (g.kind === 'hens') return [state.hens, g.n];
     if (g.kind === 'sold') return [state.stats.sold, g.n];
+    if (g.kind === 'sancocho') return [state.stats.sancocho, g.n];
     if (g.kind === 'peleas' && g.n > 1) return [state.stats.peleasWon, g.n];
     return null;
 }
