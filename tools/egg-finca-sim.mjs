@@ -16,6 +16,7 @@
  *   node tools/egg-finca-sim.mjs --set HEN.layEvery=12 --set CHANNELS.2.price=1500
  *   node tools/egg-finca-sim.mjs --seeds 1 --log      # one run, with every purchase and first-time card
  *   node tools/egg-finca-sim.mjs --from save.json --minutes 60   # an hour on from a real farm
+ *   node tools/egg-finca-sim.mjs --blessings 10       # a farm after selling one: 10 Bendiciones de la Abuela
  *
  * Times are active play time: minutes on the farm, added up over the
  * sessions (time away is left out). See docs/CHICKEN-FARM.md ("Tuning with the sim").
@@ -70,7 +71,7 @@ const TARGETS = [
 /* ---------- command line ---------- */
 
 function parseArgs(argv) {
-    const opts = { profiles: Object.keys(PROFILES), seeds: 20, minutes: 120, seed: 1, set: [], log: false, from: null };
+    const opts = { profiles: Object.keys(PROFILES), seeds: 20, minutes: 120, seed: 1, set: [], log: false, from: null, blessings: 0 };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         const next = () => argv[++i];
@@ -81,8 +82,9 @@ function parseArgs(argv) {
         else if (arg === '--set') opts.set.push(next());
         else if (arg === '--log') opts.log = true;
         else if (arg === '--from') opts.from = readFileSync(next(), 'utf8');
+        else if (arg === '--blessings') opts.blessings = Number(next());
         else if (arg === '--help' || arg === '-h') {
-            console.log('Usage: node tools/egg-finca-sim.mjs [--profile attentive,sessions|all] [--seeds 20] [--minutes 120] [--seed 1] [--set PATH=VALUE]... [--log] [--from SAVE.json]');
+            console.log('Usage: node tools/egg-finca-sim.mjs [--profile attentive,sessions|all] [--seeds 20] [--minutes 120] [--seed 1] [--set PATH=VALUE]... [--log] [--from SAVE.json] [--blessings N]');
             process.exit(0);
         } else throw new Error(`Unknown option ${arg}`);
     }
@@ -125,7 +127,7 @@ function applySets(D, sets) {
     }
 }
 
-async function runOne({ profile: profileId, seed, minutes, set, log, from }) {
+async function runOne({ profile: profileId, seed, minutes, set, log, from, blessings }) {
     Math.random = seeded(seed * 7919 + profileId.length);
     const D = await import(`${GAME}data.js`);
     applySets(D, set);
@@ -140,11 +142,13 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from }) {
     const PO = await import(`${GAME}potrero.js`);
     const GA = await import(`${GAME}gallera.js`);
     const TP = await import(`${GAME}tips.js`);
+    const B = await import(`${GAME}bendiciones.js`);
 
     const P = PROFILES[profileId];
     const state = from ? S.parseSave(from) : S.createState();
     state.seenIntro = true;
     state.speed = P.speed;
+    if (blessings) state.bendiciones.n = blessings;
     let world = W.createWorld(state);
 
     const dt = D.TICK_MS / 1000;
@@ -843,7 +847,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from }) {
         goals: m.goals,
         firstThreat: m.firstThreat,
         samples: m.samples,
-        final: { hens: state.hens, pesos: Math.round(state.pesos), earned: s.earned, sold: s.sold, laid: s.laid, coops: state.coops.map((c) => c.level), workers: state.workers.length, defences: [...state.defences] },
+        final: { hens: state.hens, pesos: Math.round(state.pesos), earned: s.earned, sold: s.sold, laid: s.laid, coops: state.coops.map((c) => c.level), workers: state.workers.length, defences: [...state.defences], blessings: B.blessingsFor(state).earned, begged: B.blessingsFor(state).sins, muertos: B.sins(state) },
         spoiledShare: s.laid ? (m.groundSpoiled + m.offlineSpoiled + s.rotted) / s.laid : 0,
         eatenShare: s.laid ? s.eaten / s.laid : 0,
         hungryShare: m.hungry / Math.max(1, m.live.seconds),
@@ -985,9 +989,10 @@ function report(profileId, runs, opts, GOALS) {
     out.push('\nAt the end (medians)');
     const fin = (k) => quantile(runs.map((r) => r.final[k]), 0.5);
     out.push(`  hens ${Math.round(fin('hens'))}, workers ${Math.round(fin('workers'))}, cash ${fmtPesos(fin('pesos'))} (unspent), earned ${fmtPesos(fin('earned'))}, eggs sold ${fmtPesos(fin('sold'))}`);
+    out.push(`  selling the finca now: ${Math.round(fin('blessings'))} blessings for the pesos (as if a first farm), ${Math.round(fin('begged'))} begged for ${Math.round(fin('muertos'))} dead`);
 
-    if (opts.from) {
-        out.push(DIM('\nTargets left out: the runs started from a save.'));
+    if (opts.from || opts.blessings) {
+        out.push(DIM(`\nTargets left out: the runs started ${opts.from ? 'from a save' : 'with blessings'}.`));
         return out.join('\n');
     }
     out.push('\nTargets');
@@ -1027,7 +1032,7 @@ if (!isMainThread) {
 
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
-    const jobs = opts.profiles.flatMap((profile) => Array.from({ length: opts.seeds }, (_, k) => ({ profile, seed: opts.seed + k, minutes: opts.minutes, set: opts.set, log: opts.log, from: opts.from })));
+    const jobs = opts.profiles.flatMap((profile) => Array.from({ length: opts.seeds }, (_, k) => ({ profile, seed: opts.seed + k, minutes: opts.minutes, set: opts.set, log: opts.log, from: opts.from, blessings: opts.blessings })));
     const started = Date.now();
     // Each job runs in a fresh worker, so every run starts from clean modules (and its own --set and seed).
     const pool = Math.max(1, Math.min(jobs.length, availableParallelism() - 1));
@@ -1055,6 +1060,7 @@ async function main() {
     const D = await import(`${GAME}data.js`);
     applySets(D, opts.set);
     if (opts.set.length) console.log(`Overrides: ${opts.set.join(', ')}`);
+    if (opts.blessings) console.log(`Bendiciones de la Abuela: ${opts.blessings} (everything sells for ×${(1 + opts.blessings * D.BENDICIONES.each).toFixed(1)})`);
     if (opts.from) {
         const save = JSON.parse(opts.from);
         console.log(`From a save: ${Math.round((save.stats?.played || 0) / 60)} min played, ${save.hens} hens, ${D.GOALS[save.goal]?.text ? `goal: ${D.GOALS[save.goal].text}` : 'goals done'}${save.stats?.played === undefined ? ' (from before the game counted play time: its clock starts at 0)' : ''}`);
