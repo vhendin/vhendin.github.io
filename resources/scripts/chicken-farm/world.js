@@ -62,12 +62,13 @@ export function pendingVisits(world) {
     else if (policeLater) pending.police = { ...policeLater };
     if (waiting(family)) pending.family = { timer: 0, names: [...family.names, ...(familyLater?.names || [])], colecta: !!family.colecta && (!familyLater || !!familyLater.colecta) };
     else if (familyLater) pending.family = { timer: familyLater.timer, names: [...familyLater.names], colecta: !!familyLater.colecta };
-    if (threat && threat.phase !== 'flee') pending.threat = threat.kind;
+    if (threat && threat.phase !== 'flee') pending.threat = { kind: threat.kind, stopper: threat.stopper?.id || null };
     const disease = pendingDisease(world);
     if (disease) pending.disease = disease;
     const potrero = pendingPotrero(world);
     if (potrero) pending.potrero = potrero;
-    if (pendingSicarios(world)) pending.sicarios = true;
+    const sicarios = pendingSicarios(world);
+    if (sicarios) pending.sicarios = sicarios;
     return Object.keys(pending).length ? pending : null;
 }
 
@@ -78,10 +79,10 @@ function restoreVisits(world, pending) {
     if (pending.revenge !== undefined) world.revenge = { timer: pending.revenge };
     if (pending.police) world.policeLater = { ...pending.police };
     if (pending.family?.names?.length) world.familyLater = { timer: pending.family.timer, names: [...pending.family.names], colecta: !!pending.family.colecta };
-    if (pending.threat && world.hens.length) spawn(world, pending.threat); // its threatWarn goes out with the first frame's events
+    if (pending.threat && world.hens.length) spawn(world, pending.threat.kind || pending.threat, pending.threat.kind ? pending.threat.stopper : undefined); // its threatWarn goes out with the first frame's events
     restoreDisease(world, pending.disease);
     restorePotrero(world, pending.potrero);
-    if (pending.sicarios) sendSicarios(world, true);
+    if (pending.sicarios) sendSicarios(world, pending.sicarios); // an old save's `true`: a full magazine
 }
 
 /**

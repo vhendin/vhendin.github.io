@@ -1270,6 +1270,11 @@ export function stopChance(state, kind) {
     return 1 - (1 - (fence?.stop || 0)) * (1 - (pet?.stop || 0)) * (1 - (gallo?.stop || 0));
 }
 
+/** The stopper a reloaded threat had rolled, by id (null: it got in; a defence no longer there stops nothing). */
+export function stopperById(state, kind, id) {
+    return Object.values(guards(state, kind)).find((d) => d && d.id === id) || null;
+}
+
 /** Roll which defence stops this threat: the pet goes first, then the gallo de patio, then the fence. Returns its def, or null. */
 export function rollStopper(state, kind) {
     const { fence, pet, gallo } = guards(state, kind);

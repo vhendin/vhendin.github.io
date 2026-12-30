@@ -56,10 +56,15 @@ export function sicariosDue(state, dt) {
     return 'coming';
 }
 
-/** They ride in from the right (`again`: back after a reload, not a new visit). Pushes 'sicariosComing' (with the gallero David beat last). */
-export function sendSicarios(world, again = false) {
+/**
+ * They ride in from the right (`again`: back after a reload, not a new visit,
+ * with the rounds left and the hens already hit: { shots, hit, people }).
+ * Pushes 'sicariosComing' (with the gallero David beat last).
+ */
+export function sendSicarios(world, again = null) {
     const { state } = world;
     world.sicarios = { kind: 'sicarios', x: WORLD_W + 16, y: ROAD_Y, phase: 'coming', riders: 2, shots: sicariosKills(state), timer: 0, hit: 0, people: 0, back: 0, fired: 0 };
+    if (again?.shots !== undefined) Object.assign(world.sicarios, { shots: Math.min(again.shots, world.sicarios.shots), hit: again.hit || 0, people: again.people || 0 });
     if (!again) state.stats.sicarios += 1;
     world.events.push({ type: 'sicariosComing', gallero: state.gallera?.beat || null });
 }
@@ -205,8 +210,11 @@ export function hitSicarios(world, blast = false) {
     return { killed, loot, crashed: true };
 }
 
-/** A reload: they come back along the road if they were still on their way or shooting. */
-export const pendingSicarios = (world) => !!world.sicarios && world.sicarios.phase !== 'fleeing';
+/** A reload: if they were still on their way or shooting, what brings them back along the road (rounds left, hens hit), else null. */
+export const pendingSicarios = (world) => {
+    const m = world.sicarios;
+    return m && m.phase !== 'fleeing' ? { shots: m.shots, hit: m.hit, people: m.people } : null;
+};
 
 /**
  * Away (one second): their visit comes on its timer, once per absence

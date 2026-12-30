@@ -22,7 +22,7 @@
  */
 
 import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, GALLERA, GUARD, THREATS, VACUNA, YARD } from './data.js';
-import { ageMemorials, chuchaEats, coopSpots, defenceDef, foxKills, hasDefence, loseHen, payMayor, payVacuna, rollStopper, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
+import { ageMemorials, chuchaEats, coopSpots, defenceDef, foxKills, hasDefence, loseHen, payMayor, payVacuna, rollStopper, stopperById, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
 
 /** Feet of a threat behind the back fence, and where it lands in the yard. */
 export const FENCE_Y = YARD.top - 6;
@@ -111,8 +111,12 @@ function stepCorpses(world, dt) {
 /** Which way an eater faces: towards the body, from her spot. */
 export const facesBody = (hen) => EAT_SPOTS[hen.spot].dx > 0;
 
-/** Something comes to the fence: the fox near a hen, the chucha near the eggs (or `kind`, when a reload brings one back). */
-export function spawn(world, kind = null) {
+/**
+ * Something comes to the fence: the fox near a hen, the chucha near the eggs
+ * (or `kind`, when a reload brings one back, with the `stopper` id it had
+ * rolled, so a reload can't re-roll the defence).
+ */
+export function spawn(world, kind = null, stopper = undefined) {
     const { state } = world;
     const eggs = state.groundEggs.length + state.eggs + state.coops.reduce((sum, c) => sum + (c.tray || 0), 0);
     kind ||= eggs > 0 && Math.random() < 0.5 ? 'chucha' : 'fox';
@@ -127,7 +131,6 @@ export function spawn(world, kind = null) {
         x = Math.round(Math.max(12, Math.min(maxX, (near?.x ?? 120) + rand(-40 - tries * 10, 40 + tries * 10))));
         if (!hidden.some((h) => Math.abs(x - h.x) < h.half)) break;
     }
-    const stopper = rollStopper(state, kind);
     world.threat = {
         kind,
         phase: 'warn',
@@ -135,7 +138,7 @@ export function spawn(world, kind = null) {
         y: FENCE_Y,
         flip: false,
         timer: THREATS.warn,
-        stopper, // the defence that will stop it (null: it gets in)
+        stopper: stopper === undefined ? rollStopper(state, kind) : stopperById(state, kind, stopper), // the defence that will stop it (null: it gets in)
         left: kind === 'fox' ? foxKills(state) : chuchaEats(state), // hens to kill / eggs to eat
         killed: 0,
         eaten: 0,
