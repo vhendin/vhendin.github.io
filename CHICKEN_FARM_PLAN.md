@@ -357,6 +357,7 @@ Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal 
 - [x] Idle keeps the farm afloat, it doesn't pay: on a vacation David spends the whole surplus on the trip (`OFFLINE.keep` = 0; was 30% of the earnings), so away breaks even. Before, a 10-min/2-h player finished every goal in ≈ 50 active minutes with ≈ 30 M in cash
 - [x] Hens only age while the farm is played (with ageing away, every session started with an all-old flock: Recogetrón at ≈ 86 active min instead of ≈ 74)
 - [x] Planta de huevo líquido: an industrial surplus buyer (3 M, needs the super and the Cuarto frío): 1.000 eggs every 3 min at 500, only what the other channels leave; its own goal (600.000). Lifts the ≈ 238 eggs/min cap: 200 hens at ≈ 171 min in one sitting
+- [x] Planta de huevo líquido 3 → 1,5 M (found in play: too long a wait after the Cuarto frío). Sim, attentive: signed ≈ minute 93 (was 104), 15 minutes after the Cuarto frío (26)
 - [x] Old hens pile up → la incubadora. Sim: old hens at the end ≈ 89% → ≈ 14% of the flock (Sessions), earned 183 → 208 M, Recogetrón ≈ 74 → ≈ 71 active min; one sitting 19,9 → 20,7 M
 - [x] Sessions: ≈ 26% of eggs go bad, mostly away, where only helpers pick up at 70%. Accepted: away breaks even by design (the surplus goes on the trip anyway), so the spoilage only trims money the player never sees
 - [x] Slow down early progression (first pass): lay every 12 s, egg 300 COP, cheaper early hens/coops; first coop upgrade ≈ 13 min, Gallinero ≈ 29 min in the pacing sim
