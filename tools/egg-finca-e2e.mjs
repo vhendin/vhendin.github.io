@@ -183,7 +183,7 @@ const SCENARIOS = [
         },
     },
     {
-        name: 'muchachos: turned away, back with the offer, taken on: they shoot the zorro and take their cut',
+        name: 'muchachos: turned away, la toma (over a reload), the offer again, taken on: the zorro and their cut',
         save: () => {
             const s = endGame();
             s.gallera.level = 2; // the Coliseo
@@ -198,10 +198,23 @@ const SCENARIOS = [
             t.check((await t.text(dialog)).includes('Bonita finca'), 'their jefe at the gate makes the offer');
             await t.click(M.refuse);
             t.check(await t.farm((f) => f.state.muchachos.phase) === 'refused', 'turned away');
-            await t.advanceUntil((f) => f.state.muchachos.phase === 'offer', 200);
+            const before = await t.farm((f) => ({ hens: f.state.hens, levels: f.state.coops.map((c) => c.level) }));
+            await t.advanceUntil((f) => f.state.muchachos.phase === 'toma', 100);
+            await t.page.waitForTimeout(5000); // night, the camioneta, the shooting
+            const shot = await t.farm((f) => ({ hens: f.state.hens, frozen: f.frozen(), n: f.state.muchachos.toma?.shot }));
+            t.check(shot.frozen, 'la toma: the farm stands still');
+            t.check(shot.n > 0 && before.hens - shot.hens === shot.n, `they shot ${shot.n} hens`);
             await t.reloadKeepingState();
-            await t.waitFor(dialog);
-            t.check((await t.text(dialog)).includes('¿Lo pensó'), 'back again, and the offer waits over a reload');
+            await t.waitFor('.dialog.report', 16000);
+            const after = await t.farm((f) => ({ hens: f.state.hens, levels: f.state.coops.map((c) => c.level), tomas: f.state.muchachos.tomas }));
+            t.check(after.hens === shot.hens, 'a reload plays it again, without shooting the hens twice');
+            t.check(after.levels.reduce((a, b) => a + b, 0) === before.levels.reduce((a, b) => a + b, 0) - 1, `the best coop burnt a level down (${before.levels} → ${after.levels})`);
+            t.check(after.tomas === 1 && (await t.text('.dialog.report')).includes(M.toma.hens(shot.n)), 'a card of what was lost');
+            await t.click(M.toma.ok);
+            t.check(await t.farm((f) => f.world.threat?.kind === 'fox' && !f.world.threat.stopper), 'the zorro slips in behind them');
+            await t.farm((f) => { f.world.threat = null; });
+            await t.waitFor(dialog, 6000);
+            t.check((await t.text(dialog)).includes('¿Ahora sí?'), 'and the jefe asks again');
             await t.click(M.accept);
             t.check(await t.text('.explain-title') === TEXT.explainTitle.muchachos, 'taken on: a card says what they do');
             await t.click(TEXT.explainOk);
