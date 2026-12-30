@@ -393,6 +393,7 @@ Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal 
 
 ### Bugs
 
+- [x] The farm froze early on with no card to close (found in play, after buying hens): la ruleta's tip card (and the old hens') asked for David's 'happy' face, which has no frame, so the card threw before it opened. 'happy' is now his idle face and any unknown frame falls back to it; a browser test covers it
 - [x] Code review sweep (three reviewers over the simulation, the late-game modules and the UI; each finding checked before fixing):
   - Shooting la oficina's kid on his way home sent a second letter; the wheel's La vacuna slice did nothing during the deal; Don Efraín's burst kept "hitting" a target that had died between rounds; a shot while the police walked off brought no police
   - A tab closed while hidden lost the hidden time; back in a hidden tab, a threat, a vacuna or a chiva sale could come twice; a reload paid la vacuna twice
