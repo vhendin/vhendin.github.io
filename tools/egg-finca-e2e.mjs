@@ -45,7 +45,8 @@ const T = TEXT.oficina;
 
 /* ---------- saves ---------- */
 
-const ALL_TIPS = ['firstHen', 'sell', 'tapEgg', 'upgrade', 'coop', 'homeless', 'area', 'oldHens', 'oldAge', 'plantaAuto', 'plantaSell', 'incubator', 'ruleta', 'speed', 'basketRot', 'feedLow', 'sobrino', 'tienda', 'feedOrder', 'perks', 'rollout', 'belt', 'vacunacion', 'escopeta'];
+const ALL_TIPS = ['firstHen', 'sell', 'tapEgg', 'upgrade', 'coop', 'homeless', 'area', 'oldHens', 'oldAge', 'plantaAuto', 'plantaSell', 'incubator', 'ruleta', 'speed', 'basketRot', 'feedLow', 'sobrino', 'tienda', 'feedOrder', 'perks', 'rollout', 'belt', 'vacunacion', 'escopeta',
+    ...Object.keys(TEXT.explainTitle)]; // the first-time cards too: this farm has seen it all
 
 /**
  * A late-game farm: four areas, 150 hens in three big coops, la planta,
@@ -101,6 +102,45 @@ const SCENARIOS = [
             await t.farm((f) => f.advance(600));
             t.check(await t.farm((f) => f.state.hens) > 0, 'the hens are still there');
             t.check(!(await t.visible(dialog)), 'no dialog came up');
+        },
+    },
+    {
+        name: 'first time: a new event gets a card over the still farm, then just a word',
+        save: () => {
+            const s = endGame();
+            s.tips = s.tips.filter((id) => !['threat-fox', 'sick', 'boost-tinto'].includes(id));
+            return s;
+        },
+        async run(t) {
+            const card = '.dialog.explain';
+            const spawnFox = (f) => import(new URL('resources/scripts/chicken-farm/threats.js', location.href)).then((T) => {
+                f.world.threat = null;
+                T.spawn(f.world, 'fox');
+                f.advance(0.05);
+            });
+            await t.farm(spawnFox);
+            t.check(await t.text('.explain-title') === TEXT.explainTitle['threat-fox'], 'the first zorro gets a card');
+            t.check((await t.text(card)).includes(TEXT.threatFirst.fox), 'David explains it there');
+            const timer = await t.farm((f) => f.world.threat.timer);
+            await t.farm((f) => f.advance(5));
+            t.check(await t.farm((f) => f.frozen()) && await t.farm((f) => f.world.threat.timer) === timer, 'the farm and the zorro wait for the card');
+            await t.click(TEXT.explainOk);
+            t.check(!(await t.visible(card)) && !(await t.farm((f) => f.frozen())), 'closed: the farm runs again');
+            await t.farm(spawnFox);
+            t.check(!(await t.visible(card)), 'the second zorro gets no card');
+            t.check(TEXT.threatWarn.fox.includes(await t.text('.bubble')), 'just a word in the bubble');
+            // Two new things at once: one card after the other.
+            await t.farm((f) => {
+                f.world.threat = null;
+                f.world.events.push({ type: 'diseaseStart', count: 2 }, { type: 'boostDrop', id: 'tinto', x: 120, y: 120 });
+                f.advance(0.05);
+            });
+            t.check(await t.text('.explain-title') === TEXT.explainTitle.sick, 'the plague first');
+            await t.click(TEXT.explainOk);
+            t.check(await t.text('.explain-title') === TEXT.explainTitle['boost-tinto'], 'then the tinto');
+            await t.click(TEXT.explainOk);
+            t.check(!(await t.visible(card)) && !(await t.farm((f) => f.frozen())), 'and then the farm');
+            t.check(await t.farm((f) => ['threat-fox', 'sick', 'boost-tinto'].every((id) => f.state.tips.includes(id))), 'all three are remembered');
         },
     },
     {
