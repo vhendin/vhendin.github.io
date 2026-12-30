@@ -23,8 +23,8 @@ import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerLetter, pullTrigger, survive } from './oficina.js';
-import { answerMuchachos } from './muchachos.js';
-import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
+import { answerMuchachos, endToma, tomaBurn, tomaShoot } from './muchachos.js';
+import { answerVacuna, callMayor, shooThreat, spawn, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
 import { answerInspector, feedVeganos, shooLadron } from './potrero.js';
@@ -101,7 +101,8 @@ function startGame(audio) {
     let spinning = false; // la ruleta's card is open: same
     let roulette = false; // la ruleta rusa is on: same
     let explaining = false; // David's card about something new is open: same
-    const frozen = () => paused || celebrating || reporting || spinning || roulette || explaining;
+    let raiding = false; // los muchachos' toma is on, and then its card: same
+    const frozen = () => paused || celebrating || reporting || spinning || roulette || explaining || raiding;
     // P or Esc (or the space bar, outside a button) pauses and resumes; in the pause menu P and Esc play on.
     window.addEventListener('keydown', (e) => {
         if (e.repeat || celebrating || reporting || spinning || roulette) return;
@@ -1260,6 +1261,7 @@ function startGame(audio) {
             sfx('ominous');
             askMuchachos();
         }
+        if (event.type === 'muchachosToma') playToma();
         if (event.type === 'muchachosCut' && event.pesos) {
             sfx('nope');
             scene.float(`−${formatPesos(event.pesos)}`, MUCHACHOS.parkX + 24, 120, '');
@@ -1281,11 +1283,59 @@ function startGame(audio) {
             persist();
         };
         scene.centerOn(MUCHACHOS.parkX + 60);
-        closeMuchachos = ui.ask(state.muchachos.asked ? t.again : t.offer, [
+        closeMuchachos = ui.ask(state.muchachos.tomas ? t.after : t.offer, [
             { label: t.accept, primary: true, run: answer(true) },
             { label: t.refuse, run: answer(false) },
         ], 'worried');
         state.muchachos.asked = true;
+    }
+
+    /**
+     * La toma, over the farm standing still (a reload plays it again, without
+     * doing it twice): night falls, their camioneta drives up, they shoot the
+     * hens and set the best coop on fire, and drive off. Then a card of what
+     * was lost, the zorro slipping in behind them, and the offer again.
+     */
+    function playToma() {
+        if (raiding || state.muchachos?.phase !== 'toma') return;
+        raiding = true;
+        setAiming(false);
+        sfx('ominous');
+        scene.playToma({
+            shoot: () => {
+                const spots = tomaShoot(world);
+                for (const spot of spots.slice(0, 12)) scene.float('✚', spot.x, spot.y - 8, 'small');
+                sfx('kill');
+                return spots;
+            },
+            burn: () => {
+                const i = tomaBurn(state);
+                if (i >= 0) sfx('boom');
+                return i;
+            },
+            done: () => {
+                const lost = endToma(state);
+                persist();
+                if (!lost) {
+                    raiding = false;
+                    return;
+                }
+                const t = TEXT.muchachos;
+                const rows = [
+                    { icon: '🐔', label: t.toma.hens(lost.hens), value: `−${formatNumber(lost.hens)}`, bad: true },
+                    lost.coop && { icon: '🔥', label: t.toma.coop(lost.coop.from, lost.coop.to), bad: true },
+                    state.guard && { icon: '🗼', label: t.toma.guard },
+                    S.hasDefence(state, 'firulais') && { icon: '🐕', label: t.toma.dog },
+                    state.escopeta && { icon: '🔫', label: t.toma.escopeta },
+                ].filter(Boolean);
+                ui.report({ mood: 'sad', title: t.toma.title, intro: t.toma.intro(lost.tomas), rows, net: -lost.pesos, netLabel: t.toma.lost, ok: t.toma.ok }, () => {
+                    raiding = false;
+                    // The zorro got in behind them: nobody's guarding anything now.
+                    if (!world.threat && state.hens > 1) spawn(world, 'fox', null);
+                    setTimeout(askMuchachos, 2500);
+                });
+            },
+        }, TEXT.muchachos.toma.night, () => sfx('bang'));
     }
 
     /** La oficina: the kid on the bicycle and the letter he drops at the gate. */
@@ -1665,8 +1715,8 @@ function startGame(audio) {
 
     // La oficina's unanswered letter, or la ruleta rusa it led to, is still waiting after a reload.
     setTimeout(() => (state.oficina?.ruleta ? openRuletaRusa() : askLetter()), 1500);
-    // So is los muchachos' offer at the gate.
-    setTimeout(askMuchachos, 2000);
+    // So is los muchachos' offer at the gate, or the raid they were on.
+    setTimeout(() => (state.muchachos?.phase === 'toma' ? playToma() : askMuchachos()), 2000);
 
     // ?test: a handle for the browser tests (tools/egg-finca-e2e.mjs), so they
     // can skip ahead in game time, shoot, and read the farm. Not used in play.

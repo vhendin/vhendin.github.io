@@ -502,14 +502,19 @@ export const OFICINA = {
  * chucha shot at the fence, la vacuna, los sicarios, la planta's thieves and
  * vegans: nobody comes), and every `every` game seconds they take their own
  * vacuna, a cut of what the farm earned since the last: `cut.first`, then
- * `cut.step` more each time, up to `cut.max`. They can't be fired. Refused,
- * they come back with the offer `again` game seconds later.
+ * `cut.step` more each time, up to `cut.max`. They can't be fired.
+ * Refused: la toma, a raid at night, `toma.after` game seconds later (×
+ * `toma.sooner` for every raid before): the farm stands still while they
+ * shoot `toma.hens` of the flock (`first`, `step` more each raid, up to
+ * `max`; never the last hen), set the best coop on fire (a level down),
+ * and let the zorro in on their way out. No defence stops them. Then the
+ * offer again.
  */
 export const MUCHACHOS = {
     after: [90, 150],
     every: 120,
     cut: { first: 0.05, step: 0.05, max: 0.4 },
-    again: [120, 180],
+    toma: { after: [60, 90], sooner: 0.7, hens: { first: 0.12, step: 0.06, max: 0.4 } },
     parkX: 6,
 };
 
@@ -1196,11 +1201,26 @@ export const TEXT = {
     // Los Muchachos (muchachos.js): the protection that becomes the extortion.
     muchachos: {
         offer: 'A white camioneta parks by the house. Two men with rifles get out, and a third leans on the gate: "Bonita finca, don David. Con tanto zorro, tanto sicario y tanto vacunador por ahí… Nosotros se la cuidamos. Por una colaboración, nada más."',
-        again: 'The white camioneta, back again. "¿Lo pensó, don David? Por aquí ha habido mucho ladrón, oiga."',
+        after: 'The jefe was back at the gate before the smoke cleared, as if nothing had happened. "Qué pena lo de anoche, don David. Por eso le digo: con nosotros, eso no pasa. ¿Ahora sí?"',
         accept: 'Acepto, cuídenme la finca',
         refuse: 'No, gracias',
         accepted: '"Tranquilo, patrón. De aquí en adelante, nadie le toca nada." They stayed by the camioneta. Nobody said how much the colaboración is.',
         refused: '"Como quiera, don David. Nosotros volvemos." They took their time getting back in the camioneta.',
+        // La toma: the raid after a no.
+        toma: {
+            night: 'Esa noche…',
+            title: 'La toma',
+            intro: (n) => (n === 1
+                ? 'They came at night with the lights off and the radio on. Nobody saw anything. Nobody ever does.'
+                : `${n === 2 ? 'Again' : `The ${['', '', '', 'third', 'fourth', 'fifth'][n] || `${n}th`} time`}. Sooner, and worse. The neighbours closed their shutters before the camioneta even stopped.`),
+            hens: (n) => `${n} ${n === 1 ? 'hen' : 'hens'} shot in the yard`,
+            coop: (from, to) => `The ${from} burnt down to a ${to}`,
+            guard: 'Don Efraín hid in the tower. "Eran cuatro, patrón. Con fusiles."',
+            dog: 'Firulais spent the night under the house',
+            escopeta: 'La escopeta stayed behind the door. Against all those rifles?',
+            lost: 'What it costs to put back',
+            ok: 'Ay, Dios mío',
+        },
         first: 'Los Muchachos guard the farm now: the zorro and the chucha get shot at the fence, and la vacuna, los sicarios, the meat thieves and the vegans stay away.\n\nEvery 2 minutes they take their colaboración: a share of everything the farm earned since the last time. 5% at first, and a little more each time, up to 40%.\n\nAnd there\'s no firing them.',
         cut: (pesos, pct, next) => `Los muchachos took their colaboración: ${pesos}, ${pct}% of what the farm made. "La próxima es el ${next}, patrón. Todo sube."`,
         capped: (pesos, pct) => `Los muchachos took their ${pct}%: ${pesos}. "Es lo justo, patrón." Is this still my farm?`,

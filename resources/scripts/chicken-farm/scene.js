@@ -769,8 +769,9 @@ export function createScene(host, sprites, world, { onTap }) {
     const MUCHACHO = { x: MUCHACHOS.parkX + 43, y: ROAD_Y + 1 }; // the one who shoots, in front of the camioneta's bonnet
     let muchachoAim = null; // { x, until }: he aims at a threat he shoots, for a moment
 
-    /** Their white camioneta parked on the road by the house (from the offer on), one of them by its door, the other in front. */
+    /** Their white camioneta parked on the road by the house (from the offer on), one of them by its door, the other in front. During la toma: the raid's camioneta and four of them. */
     function drawMuchachos(things) {
+        if (toma) return drawTomaCrew(things);
         const m = state.muchachos;
         if (m?.phase !== 'offer' && m?.phase !== 'on') return;
         const truck = sprites.muchachosTruck.idle;
@@ -786,6 +787,174 @@ export function createScene(host, sprites, world, { onTap }) {
         const left = x < MUCHACHO.x;
         tracer({ x: MUCHACHO.x + (left ? -8 : 8), y: MUCHACHO.y - 12 }, x, y - 4);
     }
+
+    /* ---------- la toma: the raid at night ---------- */
+
+    // Its timeline in real ms: night falls (with the title), the camioneta drives up, four jump out and shoot, a coop goes up, they drive off, day comes back.
+    const TOMA = { dark: 1400, title: [300, 2900], drive: [1800, 3600], shoot: [3800, 8200], kill: 4300, burn: 5800, leave: [8600, 10200], day: [10000, 11600] };
+    const TOMA_NIGHT = 0.68; // the night's darkness, at its deepest
+    const CREW_X = [MUCHACHOS.parkX + 50, MUCHACHOS.parkX + 64, MUCHACHOS.parkX + 80, MUCHACHOS.parkX + 96]; // where the four stand on the road, shooting into the yard
+    let toma = null; // { at, hooks, shots: [{ from, x, y, at }], next, burnt: { x, y } | null, killed, done }
+    let burning = []; // coops on fire after la toma: { i, until }
+
+    /**
+     * Play la toma over the farm (main.js freezes it): `hooks.shoot()` when
+     * the shooting starts (the hens it kills, [{ x, y }]), `hooks.burn()` at
+     * the fire (the coop's index, or -1), `hooks.done()` once day is back.
+     */
+    function playToma(hooks) {
+        toma = { at: performance.now(), hooks, shots: [], next: 0, burnt: null, killed: [], done: false };
+        panTo(0);
+    }
+
+    /** Where the camioneta is (its centre), `ms` into la toma. */
+    function tomaTruckX(ms) {
+        const park = MUCHACHOS.parkX + 23;
+        const [d0, d1] = TOMA.drive;
+        const [l0, l1] = TOMA.leave;
+        if (ms < d0) return -60;
+        if (ms < d1) return -60 + (park + 60) * Math.min(1, (ms - d0) / (d1 - d0)) ** 0.6;
+        if (ms < l0) return park;
+        return park - (park + 60) * ((ms - l0) / (l1 - l0)) ** 1.6;
+    }
+
+    function drawTomaCrew(things) {
+        const ms = performance.now() - toma.at;
+        const truck = sprites.muchachosTruck[ms > TOMA.drive[0] && ms < TOMA.drive[1] + 200 ? 'b' : 'idle'];
+        things.push([ROAD_Y + 0.4, truck, Math.round(tomaTruckX(ms)), SCENE_H, false]);
+        if (ms < TOMA.drive[1] + 150 || ms > TOMA.leave[0]) return;
+        CREW_X.forEach((x, k) => {
+            const firing = ms > TOMA.shoot[0] && ms < TOMA.shoot[1] && toma.shots.some((s) => s.k === k && performance.now() - s.at < 160);
+            things.push([ROAD_Y + 0.8, sprites.muchacho[firing || (ms > TOMA.shoot[0] && ms < TOMA.shoot[1]) ? 'aim' : 'idle'], x, ROAD_Y + 1 + (k % 2), false]);
+        });
+    }
+
+    /** La toma's clock: the shots, the kills, the fire, the end. Then the night over everything, and what glows in it. */
+    function drawToma(now, cam) {
+        if (!toma) return;
+        const ms = now - toma.at;
+        if (ms > TOMA.kill && !toma.killed.length) toma.killed = toma.hooks.shoot() || [{}];
+        if (ms > TOMA.burn && !toma.burnt) {
+            const i = toma.hooks.burn();
+            const spot = i >= 0 ? coopSpots(state)[i] : null;
+            toma.burnt = spot ? { x: spot.x, y: spot.y - 14 } : { none: true };
+            if (spot) {
+                explode(spot.x, spot.y - 10);
+                burning.push({ i, until: now + 25_000 });
+                panTo(Math.max(0, spot.x - viewW * 0.6)); // the fire, and as much of the raid as fits
+            }
+        }
+        if (ms > TOMA.leave[0] && !toma.back) {
+            toma.back = true;
+            panTo(0); // the camioneta driving off
+        }
+        // Rifle fire: a shot every ~110 ms from one of the four, into the yard.
+        if (ms > TOMA.shoot[0] && ms < TOMA.shoot[1] && now >= toma.next) {
+            const k = Math.floor(Math.random() * CREW_X.length);
+            const x = 60 + Math.random() * Math.min(260, AREA_W * state.areas.length - 80);
+            const y = YARD.top + 6 + Math.random() * (YARD.bottom - YARD.top - 10);
+            toma.shots.push({ k, at: now });
+            tracer({ x: CREW_X[k] + 8, y: ROAD_Y + 1 - 12 }, x, y);
+            toma.next = now + 70 + Math.random() * 90;
+            onTomaShot?.();
+        }
+        toma.shots = toma.shots.filter((s) => now - s.at < 300);
+        if (ms > TOMA.day[1] && !toma.done) {
+            toma.done = true;
+            const { hooks } = toma;
+            toma = null;
+            hooks.done();
+        }
+    }
+
+    /** The night over the farm (its depth `a`, 0–1 of TOMA_NIGHT), the house's lit windows, the headlights, the fire's glow. In farm px, after the jungle. */
+    function drawNight(now, cam) {
+        if (!toma) return;
+        const ms = now - toma.at;
+        const a = ms < TOMA.dark ? ms / TOMA.dark : ms < TOMA.day[0] ? 1 : Math.max(0, 1 - (ms - TOMA.day[0]) / (TOMA.day[1] - TOMA.day[0]));
+        ctx.fillStyle = `rgba(10, 14, 46, ${TOMA_NIGHT * a})`;
+        ctx.fillRect(0, -skyTop, viewW, SCENE_H + skyTop + front);
+        ctx.save();
+        ctx.translate(-cam, 0);
+        // The house's windows: somebody's home.
+        ctx.globalAlpha = a;
+        ctx.fillStyle = PALETTE.o;
+        for (const x of [21, 52]) ctx.fillRect(x, 73, 7, 7);
+        ctx.fillStyle = PALETTE.n;
+        for (const x of [21, 52]) ctx.fillRect(x + 3, 73, 1, 7);
+        // The headlights: a cone up the road ahead of the camioneta.
+        const tx = tomaTruckX(ms);
+        if (tx > -58) {
+            const going = ms > TOMA.leave[0];
+            const nose = going ? tx - 23 : tx + 23;
+            const dir = going ? -1 : 1;
+            ctx.globalAlpha = 0.28 * a;
+            ctx.fillStyle = '#FFF1B0';
+            ctx.beginPath();
+            ctx.moveTo(nose, ROAD_Y - 9);
+            ctx.lineTo(nose + dir * 110, ROAD_Y - 20);
+            ctx.lineTo(nose + dir * 110, ROAD_Y + 10);
+            ctx.lineTo(nose, ROAD_Y - 6);
+            ctx.fill();
+            ctx.globalAlpha = a;
+            ctx.fillStyle = PALETTE.o;
+            ctx.fillRect(nose - (going ? 0 : 1), ROAD_Y - 9, 2, 2);
+        }
+        // The fire glows through the dark.
+        for (const b of burning) {
+            const spot = coopSpots(state)[b.i];
+            if (!spot) continue;
+            ctx.globalAlpha = 0.25 * a * (0.8 + 0.2 * Math.sin(now / 60));
+            blob(spot.x, spot.y - 14, 46, PALETTE.Y);
+        }
+        ctx.globalAlpha = 1;
+        // Muzzle flashes, bright in the night.
+        for (const s of toma.shots) if (now - s.at < 70) blob(CREW_X[s.k] + 9, ROAD_Y + 1 - 12, 4, PALETTE.y);
+        ctx.restore();
+        // "Esa noche…"
+        const [t0, t1] = TOMA.title;
+        if (ms > t0 && ms < t1) {
+            const p = (ms - t0) / (t1 - t0);
+            ctx.globalAlpha = Math.min(1, p * 4, (1 - p) * 4);
+            ctx.fillStyle = PALETTE.c;
+            ctx.font = '16px "Pixelify Sans", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(tomaTitle, viewW / 2, 40);
+            ctx.textAlign = 'start';
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    /** A coop on fire after la toma: flames along its roof and smoke, dying down. */
+    function drawBurning(now) {
+        burning = burning.filter((b) => b.until > now);
+        for (const b of burning) {
+            const spot = coopSpots(state)[b.i];
+            const coop = state.coops[b.i];
+            if (!spot || !coop) continue;
+            const img = sprites[COOP_LEVELS[coop.level].sprite].idle;
+            const top = spot.y - img.height + 4;
+            const left = (b.until - now) / 25_000;
+            const span = img.width - 8;
+            const flames = Math.ceil(left * (Math.floor(span / 7) + 1));
+            for (let k = 0; k < flames; k++) {
+                const fx = spot.x - span / 2 + k * 7 + Math.sin(now / 90 + k * 2) * 1.5;
+                const h = 5 + ((Math.floor(now / 80) + k * 3) % 5);
+                blob(fx, top - h / 2, 5, PALETTE.r);
+                blob(fx, top - 1 - h / 2, 4, PALETTE.Y);
+                blob(fx, top - h, 2, PALETTE.y);
+            }
+            for (let k = 0; k < 5; k++) {
+                const p = (now / 2200 + k / 5) % 1;
+                ctx.globalAlpha = 0.6 * (1 - p) * Math.min(1, left * 2);
+                blob(spot.x - span / 3 + (k * span) / 7 + Math.sin(p * 5 + k) * 4, top - 8 - p * 50, 6 + Math.round(p * 8), PALETTE.A);
+            }
+            ctx.globalAlpha = 1;
+        }
+    }
+
+    let tomaTitle = '';
+    let onTomaShot = null;
 
     /** True if a tap (world px) is on la gallera, its cages or the rival gallero. */
     function galleraAt(x, y) {
@@ -1069,9 +1238,12 @@ export function createScene(host, sprites, world, { onTap }) {
         drawBooms(now);
         drawPlacing(time);
         drawGallinazo(time);
+        drawBurning(now);
+        drawToma(now, cam);
         ctx.restore();
         // The jungle in front, over the bottom of the road.
         if (jungle) ctx.drawImage(jungle, Math.round(cam * FRONT_PARALLAX), 0, viewW, jungle.height, 0, SCENE_H + front - jungle.height, viewW, jungle.height);
+        drawNight(now, cam);
         // The blast's flash over the whole farm (longer for the chiva), and the shake.
         const since = now - (blasts.at(-1)?.at ?? -Infinity);
         const boomSince = now - (booms.at(-1)?.at ?? -Infinity);
@@ -1379,7 +1551,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, muchachosFire, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, galleraAt, galleraDone: (won) => { galleraOver = { won, until: null }; }, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, muchachosFire, playToma: (hooks, title, onShot) => { tomaTitle = title; onTomaShot = onShot; playToma(hooks); }, tomaOn: () => !!toma, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, galleraAt, galleraDone: (won) => { galleraOver = { won, until: null }; }, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */
