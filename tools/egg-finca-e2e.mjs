@@ -258,6 +258,28 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'gallinazo: shot down, it falls in the yard and takes its omen along, or the outbreak comes anyway',
+        save: () => endGame(),
+        async run(t) {
+            const circling = () => t.farm((f) => import(new URL('resources/scripts/chicken-farm/disease.js', location.href)).then((D) => {
+                D.omen(f.world);
+                return { x: f.world.disease.x, y: f.world.disease.y };
+            }));
+            let at = await circling();
+            await t.rig(0); // dead centre, and the cal's odds on our side
+            await t.farm((f, [x, y]) => f.shoot(x, y), [at.x, at.y]);
+            await t.rig(null);
+            t.check(await t.farm((f) => !f.world.disease && f.world.corpses.some((c) => c.kind === 'gallinazo')), 'down in the yard, the omen gone');
+            t.check(await t.text('.bubble') === TEXT.escopeta.gallinazo, 'like a wet umbrella');
+            await t.farm((f) => import(new URL('resources/scripts/chicken-farm/data.js', location.href)).then((D) => { D.DISEASE.calStops = 0; }));
+            at = await circling();
+            await t.rig(0);
+            await t.farm((f, [x, y]) => f.shoot(x, y), [at.x, at.y]);
+            await t.rig(null);
+            t.check(await t.farm((f) => f.world.disease?.phase === 'outbreak'), 'or it already knew: the outbreak comes now');
+        },
+    },
+    {
         name: 'bendiciones: a farm after a sale shows its blessings and sells for more',
         save: () => Object.assign(endGame(), { bendiciones: { n: 12, fincas: 1, earned: 7.2e8 } }),
         async run(t) {
