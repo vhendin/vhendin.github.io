@@ -731,7 +731,7 @@ export const CHANNELS = [
         name: 'Planta de huevo líquido',
         short: '🛢️ Planta',
         desc: 'A tanker truck from the industrial park. They crack, pasteurize and sell your eggs by the litre: up to 1.000 every 3 minutes. Pays the least of anyone, and only takes what your other buyers leave.',
-        cost: 3_000_000,
+        cost: 1_500_000,
         every: 180,
         take: 1_000,
         price: 500,
