@@ -381,6 +381,25 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'gallera tramposo: a rival stops at the cages to pour, a tap catches him',
+        save: () => {
+            const s = endGame();
+            s.gallera.timer = 1;
+            return s;
+        },
+        async run(t) {
+            await t.advanceUntil((f) => !!f.state.gallera.rival, 10);
+            await t.farm((f) => { f.state.gallera.rival.tramposo = true; });
+            await t.advanceUntil((f) => f.state.gallera.rival?.walk?.phase === 'pour', 60);
+            t.check(await t.farm((f) => !f.frozen()), 'the farm runs (this farm knows the tramposo: no card)');
+            const spot = await t.farm((f) => ({ x: f.state.gallera.rival.walk.x, gallero: f.state.gallera.rival.gallero }));
+            await t.farm((f, [x, y]) => f.tap(x, y), [spot.x, GALLERA.rival.y - 8]);
+            const g = await t.farm((f) => ({ rival: f.state.gallera.rival, caught: f.state.stats.tramposos }));
+            t.check(!g.rival && g.caught === 1, `caught: ${spot.gallero} goes down the hill`);
+            t.check(await t.text('.bubble') === TEXT.gallera.caught(spot.gallero), 'David says so');
+        },
+    },
+    {
         name: 'sicarios: they shoot hens, come back over a reload, and la escopeta takes the moto',
         save: () => {
             const s = endGame();
