@@ -25,6 +25,7 @@ import { applySlice, rollSlice } from './ruleta.js';
 import { answerLetter, pullTrigger, survive } from './oficina.js';
 import { answerMuchachos, answerPatron, endToma, soldOff, tomaBurn, tomaShoot } from './muchachos.js';
 import { blessingsFor, sellFinca, sins } from './bendiciones.js';
+import { darkness } from './darkness.js';
 import { answerVacuna, callMayor, shooThreat, spawn, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
@@ -502,6 +503,14 @@ function startGame(audio) {
     }
 
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
+
+    /** The darkness shows (darkness.js): the scene's colour drains (the stylesheet, by data-dark) and the radio wears down. */
+    function showDarkness() {
+        const dark = darkness(state);
+        audio.setDarkness(dark);
+        if (ui.sceneHost.dataset.dark !== String(dark)) ui.sceneHost.dataset.dark = String(dark);
+    }
+    showDarkness(); // before the first frame, so a loaded farm doesn't fade into its darkness
     const tips = createTips(state, ui, () => state.seenIntro, (id, text, mood, then) => explainFirst(id, text, mood, then, { wait: true }));
 
     /**
@@ -1691,6 +1700,7 @@ function startGame(audio) {
         const shootable = canShoot(world);
         audio.setMood(underAttack() ? 'tense' : 'calm');
         audio.hold(paused);
+        showDarkness();
         if (aiming && (!shootable || frozen())) setAiming(false);
         ui.update(now, { worried: state.feed <= 0 || state.groundEggs.length >= EGG.groundCap, paused, shoot: !shootable ? 'off' : aiming ? 'aiming' : 'ready', muted: audio.muted, music: audio.musicOn });
         requestAnimationFrame(frame);

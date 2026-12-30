@@ -194,7 +194,14 @@ a {
     display: block;
     touch-action: pan-y; /* vertical swipes scroll the page, horizontal ones pan the farm */
     cursor: grab;
+    transition: filter 30s ease-in-out;
 }
+
+/* The darkness shows (darkness.js): the farm's colour drains, one step per act. */
+.scene-host[data-dark='1'] .scene canvas { filter: saturate(0.92) sepia(0.04); }
+.scene-host[data-dark='2'] .scene canvas { filter: saturate(0.82) sepia(0.08); }
+.scene-host[data-dark='3'] .scene canvas { filter: saturate(0.7) sepia(0.12) brightness(0.97); }
+.scene-host[data-dark='4'] .scene canvas { filter: saturate(0.55) sepia(0.16) brightness(0.93); }
 
 .scene-overlay {
     position: absolute;

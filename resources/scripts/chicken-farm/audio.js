@@ -14,6 +14,12 @@
  * quieter than the effects. When something attacks the farm (setMood('tense'))
  * it stops with a record scratch and a tense 2-bar loop plays until it's over;
  * then the cumbia picks up again at the bar where it stopped.
+ *
+ * As the darkness shows (setDarkness, darkness.js) the radio wears down:
+ * the cumbia slows, goes muffled and out of tune, and loses its instruments
+ * one by one (the güira's quick strokes, the güira, the tambora and the
+ * accordion's chords) until a slow, lonely lead plays low over a bombo and
+ * the crackle of the record.
  */
 
 const MUTE_KEY = 'egg-finca-muted';
@@ -24,6 +30,11 @@ const MUSIC_KEY = 'egg-finca-music-off';
 const MUSIC_VOLUME = 0.1;
 const STEP = 60 / 96 / 4; // a 16th note at 96 BPM: a bar is 2,5 s
 const AHEAD = 0.12; // seconds of music scheduled ahead of the clock
+// The cumbia per step of darkness (0–4): how much longer a 16th lasts (96 BPM → 73) and where the radio's lowpass sits.
+const WORN = {
+    tempo: [1, 1.05, 1.12, 1.2, 1.32],
+    muffle: [18000, 7000, 4500, 3000, 2000],
+};
 
 /** A4 = 440 Hz; `s` semitones up (or down). */
 const note = (s) => 440 * 2 ** (s / 12);
@@ -83,6 +94,8 @@ export function createAudio() {
     }
     let voices = 0;
     const last = {};
+    let wear = 0; // the darkness (0–4): see WORN
+    let muffle = null; // the music's lowpass
 
     function start() {
         if (ctx) return;
@@ -94,7 +107,10 @@ export function createAudio() {
         out.connect(ctx.destination);
         musicOut = ctx.createGain();
         musicOut.gain.value = musicOn && !held ? MUSIC_VOLUME : 0;
-        musicOut.connect(ctx.destination);
+        muffle = ctx.createBiquadFilter();
+        muffle.type = 'lowpass';
+        muffle.frequency.value = WORN.muffle[wear];
+        musicOut.connect(muffle).connect(ctx.destination);
         noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
         const data = noiseBuf.getChannelData(0);
         for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -197,35 +213,44 @@ export function createAudio() {
         noise(at - ctx.currentTime, { ...opts, dest: musicOut });
     }
 
-    /** One 16th of the cumbia: güira, bombo, tambora, bass, accordion chords and the lead. */
+    /** One 16th of the cumbia: güira, bombo, tambora, bass, accordion chords and the lead, worn down by the darkness. */
     function cumbiaStep(i, at) {
         const bar = Math.floor(i / 16) % CUMBIA.chords.length;
         const pos = i % 16;
         const chord = CUMBIA.chords[bar];
         const [root, fifth] = BASS[chord];
-        // Güira: a long scrape on the off-beat, short ones in between (chi-ki-chi-ki).
-        if (pos % 2 === 0) hit(at, { dur: pos % 4 === 2 ? 0.1 : 0.035, vol: pos % 4 === 2 ? 0.11 : 0.06, filter: 'highpass', freq: 6000 });
-        else if (pos % 4 === 3) hit(at, { dur: 0.02, vol: 0.035, filter: 'highpass', freq: 7000 });
-        // Bombo on 1 and 3, the tambora on 2 and 4, with a pickup every other bar.
-        if (pos === 0 || pos === 8) m(at, { freq: 110, to: 45, dur: 0.16, type: 'sine', vol: 0.55 });
-        if (pos === 4 || pos === 12) m(at, { freq: 230, to: 140, dur: 0.1, type: 'triangle', vol: 0.3 });
-        if (pos === 14 && bar % 2) m(at, { freq: 270, to: 170, dur: 0.08, type: 'triangle', vol: 0.2 });
-        // Bass: root, root, fifth, fifth, pushed a little ahead of the beat.
-        const bass = { 0: [root, 3], 6: [root, 2], 8: [fifth, 3], 14: [fifth, 2] }[pos];
-        if (bass) m(at, { freq: note(bass[0]), dur: bass[1] * STEP * 0.9, type: 'triangle', vol: 0.5, sustain: true });
-        // Accordion chords on the off-beats.
-        if (pos % 4 === 2) for (const n of CHORDS[chord]) m(at, { freq: note(n), dur: STEP * 0.8, vol: 0.035, sustain: true });
+        const len16 = STEP * WORN.tempo[wear];
+        // Güira: a long scrape on the off-beat, short ones in between (chi-ki-chi-ki); worn, the quick ones go, then all of it.
+        if (wear < 3) {
+            if (pos % 4 === 2) hit(at, { dur: 0.1, vol: 0.11, filter: 'highpass', freq: 6000 });
+            else if (wear < 2 && pos % 2 === 0) hit(at, { dur: 0.035, vol: 0.06, filter: 'highpass', freq: 6000 });
+            else if (wear < 2 && pos % 4 === 3) hit(at, { dur: 0.02, vol: 0.035, filter: 'highpass', freq: 7000 });
+        }
+        // Bombo on 1 and 3 (by the end only on 1), the tambora on 2 and 4, with a pickup every other bar.
+        if (pos === 0 || (pos === 8 && wear < 4)) m(at, { freq: 110, to: 45, dur: 0.16, type: 'sine', vol: 0.55 });
+        if ((pos === 4 || pos === 12) && wear < 4) m(at, { freq: 230, to: 140, dur: 0.1, type: 'triangle', vol: wear >= 3 ? 0.15 : 0.3 });
+        if (pos === 14 && bar % 2 && wear < 3) m(at, { freq: 270, to: 170, dur: 0.08, type: 'triangle', vol: 0.2 });
+        // Bass: root, root, fifth, fifth, pushed a little ahead of the beat (by the end a long root and fifth).
+        const bass = (wear >= 4 ? { 0: [root, 7], 8: [fifth, 7] } : { 0: [root, 3], 6: [root, 2], 8: [fifth, 3], 14: [fifth, 2] })[pos];
+        if (bass) m(at, { freq: note(bass[0]), dur: bass[1] * len16 * 0.9, type: 'triangle', vol: 0.5, sustain: true });
+        // Accordion chords on the off-beats (gone by the end).
+        if (pos % 4 === 2 && wear < 4) for (const n of CHORDS[chord]) m(at, { freq: note(n), dur: len16 * 0.8, vol: 0.035, sustain: true });
         // The lead, a bar at a time: two squares a little out of tune with a slow wobble, like an accordion.
+        // Worn, they drift further apart and wobble wider and slower; by the end one voice plays it an octave down.
         if (pos === 0) {
             let t = at;
+            const spread = 7 + 3 * wear;
+            const reeds = wear >= 4 ? [-spread] : [-spread, spread];
             for (const [n, len] of CUMBIA.lead[bar]) {
                 if (n !== null) {
-                    const freq = note(n);
-                    for (const detune of [-7, 7]) m(t, { freq, dur: len * STEP * 0.92, vol: 0.07, detune, vibrato: freq * 0.006, rate: 5.5, attack: 0.01, sustain: true });
+                    const freq = note(n - (wear >= 4 ? 12 : 0));
+                    for (const detune of reeds) m(t, { freq, dur: len * len16 * 0.92, vol: wear >= 4 ? 0.1 : 0.07, detune, vibrato: freq * (0.006 + 0.002 * wear), rate: 5.5 - 0.5 * wear, attack: 0.01, sustain: true });
                 }
-                t += len * STEP;
+                t += len * len16;
             }
         }
+        // The record's crackle, from the oficina on.
+        if (wear >= 3 && Math.random() < 0.25) hit(at + Math.random() * len16, { dur: 0.008, vol: 0.06, filter: 'highpass', freq: 2500 });
     }
 
     /** One 16th of the attack loop: a pulsing low saw, a kick on every beat, ticking and a high tremolo. */
@@ -251,7 +276,7 @@ export function createAudio() {
                 calmBar = Math.floor(step / 16) % CUMBIA.chords.length;
             } else tenseStep(step, nextAt);
             step += 1;
-            nextAt += STEP;
+            nextAt += mood === 'calm' ? STEP * WORN.tempo[wear] : STEP;
         }
     }
 
@@ -398,6 +423,16 @@ export function createAudio() {
          * stops with a scratch and the attack loop starts; going calm, the
          * cumbia comes back at the bar where it stopped.
          */
+        /**
+         * How far the darkness shows (0–4, darkness.js; call it every frame,
+         * only a change does anything): the cumbia wears down from its next 16th,
+         * the muffle closes in over a few seconds.
+         */
+        setDarkness(n) {
+            if (n === wear) return;
+            wear = n;
+            if (muffle) muffle.frequency.setTargetAtTime(WORN.muffle[n], ctx.currentTime, 2);
+        },
         setMood(next) {
             if (next === mood) return;
             mood = next;
