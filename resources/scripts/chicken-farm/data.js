@@ -1320,6 +1320,12 @@ export const TEXT = {
         sicarios: 'Sicarios',
         galleraFirst: '¡Hay pelea!',
         galleraSneak: 'El tramposo',
+        // David's tips that explain how the farm works (tips.js, `card`).
+        homeless: 'Hens without a seat',
+        oldHens: 'Old hens',
+        oldAge: 'Hens don\'t live forever',
+        basketRot: 'Eggs go bad',
+        ruleta: 'La ruleta',
     },
     vacuna: {
         here: (pesos) => `A man in sunglasses at the gate. "Buenas, patrón. Pa' la vacuna: ${pesos}. So nothing happens to the hens."`,

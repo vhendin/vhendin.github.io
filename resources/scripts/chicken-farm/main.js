@@ -494,7 +494,7 @@ function startGame(audio) {
     }
 
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
-    const tips = createTips(state, ui, () => state.seenIntro);
+    const tips = createTips(state, ui, () => state.seenIntro, (...card) => explainFirst(...card));
 
     /**
      * The first time something new happens on the farm (a zorro, the
