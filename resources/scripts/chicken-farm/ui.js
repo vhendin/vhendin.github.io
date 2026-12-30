@@ -1378,6 +1378,33 @@ export function createUI(root, state, sprites, actions) {
         return () => backdrop.remove();
     }
 
+    /**
+     * Something new on the farm: David's face, a title and what it is and what
+     * to do about it, with one button. The caller holds the farm still while
+     * it's open; `onClose` runs when the button is tapped (which, like ask(),
+     * ignores taps for a moment).
+     */
+    function explain(title, text, mood, onClose) {
+        const backdrop = el('div', 'dialog-backdrop');
+        const card = el('div', 'dialog card ask explain');
+        const big = portraitCanvas();
+        drawPortrait(big, sprites, mood);
+        const btn = el('button', 'btn btn-primary', TEXT.explainOk);
+        btn.type = 'button';
+        const opened = performance.now();
+        btn.addEventListener('click', () => {
+            if (performance.now() - opened < 600) return;
+            backdrop.remove();
+            onClose();
+        });
+        const buttons = el('div', 'ask-btns');
+        buttons.append(btn);
+        card.append(big, el('p', 'explain-kicker', TEXT.explainKicker), el('h2', 'explain-title', title), el('p', '', text), buttons);
+        backdrop.append(card);
+        document.body.append(backdrop);
+        btn.focus({ preventScroll: true });
+    }
+
     /* ---------- the vacation report ---------- */
 
     /**
@@ -1951,5 +1978,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, celebrate, report, ruleta, ruletaRusa, openCoop, closePanel: () => panel?.close(), openTower, openPlanta, openGallera, openWorker, openIncubator, openBasket, highlight };
+    return { sceneHost, update, say, unsay, intro, ask, explain, celebrate, report, ruleta, ruletaRusa, openCoop, closePanel: () => panel?.close(), openTower, openPlanta, openGallera, openWorker, openIncubator, openBasket, highlight };
 }

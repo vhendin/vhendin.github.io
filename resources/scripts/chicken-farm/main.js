@@ -99,7 +99,8 @@ function startGame(audio) {
     let reporting = false; // the vacation report is open: same
     let spinning = false; // la ruleta's card is open: same
     let roulette = false; // la ruleta rusa is on: same
-    const frozen = () => paused || celebrating || reporting || spinning || roulette;
+    let explaining = false; // David's card about something new is open: same
+    const frozen = () => paused || celebrating || reporting || spinning || roulette || explaining;
     // P or Esc (or the space bar, outside a button) pauses and resumes; in the pause menu P and Esc play on.
     window.addEventListener('keydown', (e) => {
         if (e.repeat || celebrating || reporting || spinning || roulette) return;
@@ -495,6 +496,34 @@ function startGame(audio) {
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
     const tips = createTips(state, ui, () => state.seenIntro);
 
+    /**
+     * The first time something new happens on the farm (a zorro, the
+     * gallinazo, an apagón…), David explains it on a card while the farm holds
+     * still, so it can't scroll past in his bubble. `id` is its tip id
+     * (state.tips, saved, so it's once per farm) and names its title in
+     * TEXT.explainTitle; `then` runs when the card is closed. Cards that come
+     * together wait their turn. Returns false, doing nothing, if it was
+     * already explained: then the caller says the short line instead.
+     */
+    const explainQueue = [];
+    function explainFirst(id, text, mood = 'surprised', then = null) {
+        if (state.tips.includes(id)) return false;
+        state.tips.push(id);
+        explainQueue.push({ id, text, mood, then });
+        if (!explaining) explainNext();
+        return true;
+    }
+    function explainNext() {
+        const next = explainQueue.shift();
+        explaining = !!next;
+        if (!next) return;
+        ui.explain(TEXT.explainTitle[next.id], next.text, next.mood, () => {
+            next.then?.();
+            explainNext();
+            persist();
+        });
+    }
+
     /** La escopeta: while aiming, the next tap on the farm is a shot. */
     let aiming = false;
     function setAiming(on) {
@@ -693,10 +722,8 @@ function startGame(audio) {
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
             }
             if (event.type === 'boostDrop') {
-                // The first of each kind: David explains it. Then a word over it.
-                const first = !state.tips.includes(`boost-${event.id}`);
-                if (first) state.tips.push(`boost-${event.id}`);
-                if (first) ui.say(TEXT.boostFirst[event.id], 'surprised', 9000);
+                // The first of each kind: David explains it on a card. Then a word over it.
+                explainFirst(`boost-${event.id}`, TEXT.boostFirst[event.id]);
                 scene.float(TEXT.boostSeen[event.id], event.x, event.y - 18, 'small');
                 sfx('sparkle');
             }
@@ -751,9 +778,7 @@ function startGame(audio) {
         if (type === 'threatWarn') sfx('warn');
         if (type === 'threatIn') sfx(kind === 'fox' ? 'growl' : 'hiss');
         if (type === 'threatWarn') {
-            const first = !state.tips.includes(`threat-${kind}`);
-            if (first) state.tips.push(`threat-${kind}`);
-            ui.say(first ? TEXT.threatFirst[kind] : pick(TEXT.threatWarn[kind]), 'surprised', first ? 9000 : 5000);
+            if (!explainFirst(`threat-${kind}`, TEXT.threatFirst[kind])) ui.say(pick(TEXT.threatWarn[kind]), 'surprised', 5000);
         }
         if (type === 'threatStopped') {
             sfx({ tap: 'shoo', firulais: 'bark', electrica: 'zap', gallo: 'crow' }[event.by] || 'shoo');
@@ -773,13 +798,12 @@ function startGame(audio) {
         if (type === 'eggEaten') scene.float(`-${event.count} 🥚`, event.x, event.y - 12, 'small');
         if (type === 'threatGone' && event.enraged) sfx(event.killed ? 'sad' : 'nope');
         else if (type === 'threatGone' && (event.killed || event.eaten)) {
-            // The first loss with no defences bought: David points at the Defence tab.
-            const advise = !state.defences.length && !state.tips.includes('defence');
-            if (advise) state.tips.push('defence');
+            // The first loss with no defences bought: David points at the Defence tab, on a card.
             const text = event.killed ? TEXT.henKilled(event.killed) : TEXT.eaten(event.eaten);
+            const mood = event.killed ? 'sad' : 'worried';
             sfx(event.killed ? 'sad' : 'nope');
-            ui.say(advise ? `${text} ${TEXT.tips.defence}` : text, event.killed ? 'sad' : 'worried', advise ? 12000 : 7000);
-            if (advise) ui.highlight('defence');
+            const advise = !state.defences.length && explainFirst('defence', `${text}\n\n${TEXT.tips.defence}`, mood, () => ui.highlight('defence'));
+            if (!advise) ui.say(text, mood, 7000);
         }
     }
 
@@ -806,16 +830,12 @@ function startGame(audio) {
         const { type } = event;
         if (type === 'diseaseOmen') {
             sfx('croak');
-            const first = !state.tips.includes('disease');
-            if (first) state.tips.push('disease');
             const pesos = formatPesos(event.cal);
-            ui.say(first ? t.omenFirst(pesos) : pick(t.omen)(pesos), 'worried', first ? 12000 : 7000);
+            if (!explainFirst('disease', t.omenFirst(pesos), 'worried')) ui.say(pick(t.omen)(pesos), 'worried', 7000);
         }
         if (type === 'diseaseStart') {
             sfx('sneeze');
-            const first = !state.tips.includes('sick');
-            if (first) state.tips.push('sick');
-            ui.say(first ? t.first : t.outbreak(event.count), 'worried', first ? 12000 : 7000);
+            if (!explainFirst('sick', t.first, 'worried')) ui.say(t.outbreak(event.count), 'worried', 7000);
             sickSaidAt = performance.now();
         }
         if (type === 'diseaseFizzled') ui.say(t.fizzled, 'happy', 6000);
@@ -838,12 +858,11 @@ function startGame(audio) {
         }
         if (type === 'diseaseOver') {
             sfx(event.dead + event.culled ? 'sad' : 'fanfare');
-            // After the first deaths without the vaccine, David points at the Defence tab.
-            const advise = event.dead + event.culled > 0 && !S.hasDefence(state, 'vacunacion') && !state.tips.includes('vacunacion');
-            if (advise) state.tips.push('vacunacion');
+            // After the first deaths without the vaccine, David points at the Defence tab, on a card.
             const text = t.over(event.dead, event.culled);
-            ui.say(advise ? `${text} ${t.tip}` : text, 'sad', advise ? 14000 : 8000);
-            if (advise) ui.highlight('defence');
+            const advise = event.dead + event.culled > 0 && !S.hasDefence(state, 'vacunacion')
+                && explainFirst('vacunacion', `${text}\n\n${t.tip}`, 'sad', () => ui.highlight('defence'));
+            if (!advise) ui.say(text, 'sad', 8000);
         }
         if (type === 'vetRound') scene.float(`${t.vetFloat} −${formatPesos(event.pesos)}`, 40, YARD.top, 'small');
     }
@@ -1073,7 +1092,8 @@ function startGame(audio) {
         if (event.type === 'veganHere') {
             sfx('whistle');
             scene.centerOn(VEGANOS.x);
-            ui.say(t.here(formatPesos(S.empanadasCost(state))), 'surprised', 9000);
+            const text = t.here(formatPesos(S.empanadasCost(state)));
+            if (!explainFirst('veganos', text)) ui.say(text, 'surprised', 9000);
         }
         if (event.type === 'veganFed') {
             sfx('buy');
@@ -1095,9 +1115,7 @@ function startGame(audio) {
         if (event.type === 'ladronWarn') {
             sfx('warn');
             scene.centerOn(event.x - 40);
-            const first = !state.tips.includes('ladron');
-            if (first) state.tips.push('ladron');
-            ui.say(first ? t.warnFirst : pick(t.warn), 'surprised', first ? 9000 : 5000);
+            if (!explainFirst('ladron', t.warnFirst)) ui.say(pick(t.warn), 'surprised', 5000);
         }
         if (event.type === 'ladronLocked') {
             sfx('nope');
@@ -1124,9 +1142,8 @@ function startGame(audio) {
         const t = TEXT.apagon;
         if (event.type === 'apagonOut') {
             sfx(event.generator ? 'moto' : 'zap');
-            const first = !event.generator && !state.tips.includes('apagon');
-            if (first) state.tips.push('apagon');
-            ui.say(event.generator ? t.generator(formatPesos(event.diesel)) : first ? t.outFirst : t.out, event.generator ? 'happy' : 'worried', first ? 10000 : 7000);
+            if (event.generator) ui.say(t.generator(formatPesos(event.diesel)), 'happy', 7000);
+            else if (!explainFirst('apagon', t.outFirst, 'worried')) ui.say(t.out, 'worried', 7000);
         }
         if (event.type === 'apagonBack' && !event.generator) {
             sfx(event.lost ? 'spoil' : 'powerup');
@@ -1301,9 +1318,8 @@ function startGame(audio) {
             sfx('moto');
             sfx('warn');
             scene.centerOn(130);
-            const first = !state.tips.includes('sicarios');
-            if (first) state.tips.push('sicarios'); // the defences against them show from now on
-            ui.say(first ? t.comingFirst(event.gallero) : pick(t.coming), 'surprised', 9000);
+            // The first time explained on a card; its tip id also shows the defences against them from now on.
+            if (!explainFirst('sicarios', t.comingFirst(event.gallero))) ui.say(pick(t.coming), 'surprised', 9000);
         }
         if (event.type === 'sicariosShot') {
             scene.tracer(event.from, event.x, event.y);
@@ -1348,9 +1364,7 @@ function startGame(audio) {
         if (event.type === 'galleraSneak') {
             sfx('warn');
             scene.centerOn(CAGE_SPOT.x);
-            const first = !state.tips.includes('galleraSneak');
-            if (first) state.tips.push('galleraSneak');
-            ui.say((first ? t.sneakFirst : t.sneak)(event.gallero), 'worried', 9000);
+            if (!explainFirst('galleraSneak', t.sneakFirst(event.gallero), 'worried')) ui.say(t.sneak(event.gallero), 'worried', 9000);
         }
         if (event.type === 'galleraCaught') {
             sfx('shoo');
@@ -1362,10 +1376,8 @@ function startGame(audio) {
             sfx('crow');
             if (scene.onScreen(r.x)) scene.float('¡Pelea!', r.x, r.y - 24, 'small');
             if (!state.tips.includes('galleraFirst')) {
-                state.tips.push('galleraFirst');
                 scene.centerOn(GALLERA.x);
-                ui.say(t.rivalFirst(event.gallero, event.name, event.fuerza), 'surprised', 10000);
-                ui.highlight('gallera');
+                explainFirst('galleraFirst', t.rivalFirst(event.gallero, event.name, event.fuerza), 'surprised', () => ui.highlight('gallera'));
             } else {
                 ui.say(t.rivalCame(event.gallero, event.name, event.fuerza), 'surprised', 5000);
             }
@@ -1482,7 +1494,7 @@ function startGame(audio) {
         handleEvents();
         if (!frozen()) checkGoals();
         scene.draw(farmTime, dt / 1000); // real dt: panning still works while paused
-        if (!celebrating && !reporting && !spinning && !roulette) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
+        if (!celebrating && !reporting && !spinning && !roulette && !explaining) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
         // La escopeta's button: up while there's something to shoot; aiming ends when the target is gone.
         const shootable = canShoot(world);
         audio.setMood(underAttack() ? 'tense' : 'calm');
