@@ -147,7 +147,7 @@ export const PLANTA = {
         {
             name: 'Desplumadora',
             desc: 'A spinning steel drum with rubber fingers. In goes a hen, out comes a pollo, and feathers over the whole potrero. One every 6 s, $24.000 a pollo.',
-            cost: 8_000_000,
+            cost: 5_000_000,
             every: 6,
             price: 24_000,
             store: 100,
@@ -156,7 +156,7 @@ export const PLANTA = {
         {
             name: 'Línea y cuarto frío',
             desc: 'A real line: shackles on a chain, a scalding tank, a knife that never gets tired, and a cold room for 600 trays. One hen every 3 s, $38.000 a bandeja. The frigorífico buys from a line.',
-            cost: 20_000_000,
+            cost: 12_000_000,
             every: 3,
             price: 38_000,
             store: 600,
@@ -165,7 +165,7 @@ export const PLANTA = {
         {
             name: 'Salchichón de la Casa',
             desc: 'Everything goes in: hens dead of old age, what the fox left, shot zorros and chuchas. Nobody asks what\'s in salchichón. $52.000 a salchichón.',
-            cost: 40_000_000,
+            cost: 20_000_000,
             every: 3,
             price: 52_000,
             store: 600,
@@ -175,7 +175,7 @@ export const PLANTA = {
         {
             name: 'Nuggets Pollito Feliz',
             desc: 'Breaded nuggets in a box with a smiling chicken on it. $80.000 a box: more than a broiler costs. Buying birds to kill them pays now. One every 2 s.',
-            cost: 70_000_000,
+            cost: 35_000_000,
             every: 2,
             price: 80_000,
             store: 1_000,
@@ -390,7 +390,7 @@ export const GALLERA = {
         {
             name: 'Gallera de patio',
             desc: 'A ring of planks in the scrub, sand inside, and a crate to stand on. Gallos finos fight in the pit while the men bet with wads of cash. The losers go to la planta. Comes with one gallo. 3 cages.',
-            cost: 20_000_000,
+            cost: 12_000_000,
             cages: 3,
             bets: [1_000_000, 3_000_000, 8_000_000],
             gallo: { cost: 400_000, fuerza: [3, 6] },
@@ -398,7 +398,7 @@ export const GALLERA = {
         {
             name: 'Gallera con gradería',
             desc: 'Wooden bleachers around the pit and a zinc roof on poles. The real galleros come now, with real money. Bets up to $25 millones. 6 cages.',
-            cost: 60_000_000,
+            cost: 36_000_000,
             cages: 6,
             bets: [3_000_000, 10_000_000, 25_000_000],
             gallo: { cost: 1_200_000, fuerza: [5, 8] },
@@ -406,7 +406,7 @@ export const GALLERA = {
         {
             name: 'Coliseo Gallístico El Espolón',
             desc: 'A round coliseo with a red roof, floodlights and a sound system. On Saturdays the whole pueblo comes, and the alcalde sits in the front row. Bets up to $60 millones. 10 cages.',
-            cost: 150_000_000,
+            cost: 90_000_000,
             cages: 10,
             bets: [8_000_000, 25_000_000, 60_000_000],
             gallo: { cost: 3_000_000, fuerza: [7, 11] },
@@ -1143,7 +1143,7 @@ export const AREAS = [
         id: 'monte',
         name: 'El Monte',
         desc: 'Scrub and guayabos up the hill, where the road ends and nobody looks. No coops. Room for a gallera, a cockfighting pit.',
-        cost: 50_000_000,
+        cost: 25_000_000,
         slots: [], // no coops: la gallera stands here (GALLERA)
     },
 ];
