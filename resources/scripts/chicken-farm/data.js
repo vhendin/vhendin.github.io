@@ -863,15 +863,44 @@ export const BELT = {
 };
 
 /**
+ * El taser de papá (taser.js), a perk for the sobrino and the primos: a
+ * zorro or a chucha at the fence is theirs with chance `stop` (a defence like
+ * Firulais, after the pets and before the fence). The nearest boy off his
+ * phone runs at it (`run` × his speed; on the phone, nobody notices, and
+ * the warning runs out as usual) and zaps it, unless something goes wrong,
+ * with these chances: he zaps himself (`self`: twitching in the yard for
+ * `stunned` game seconds), a hen (`hen`: she dies with chance `fried`, else
+ * she lays a golden egg on the spot), the pet (`pet`: it sulks under the
+ * house for `sulk` game seconds and stops nothing), or the Recogetrón
+ * (`robot`: twice as fast for `haywire` game seconds, then broken). A mishap
+ * with nobody to happen to (no pet, no robot) is a clean zap instead; one
+ * whose victim is further than `near` from the boy is his own.
+ * Something went wrong: the threat gets in. Away, the zaps that work count.
+ */
+export const TASER = {
+    stop: 0.7,
+    run: 2.2,
+    reach: 8,
+    near: 40, // px: a hen, the pet or the Recogetrón any further from the boy can't be the one he zaps (he gets himself instead)
+    mishaps: { self: 0.08, hen: 0.07, pet: 0.05, robot: 0.04 },
+    stunned: 20,
+    fried: 0.35,
+    sulk: 180,
+    haywire: 30,
+    haywireSpeed: 2.5,
+};
+
+/**
  * Perks for a worker, bought once. `speed` adds to walking speed, `phone` scales phone breaks, `sells` = sells at the gate,
  * `scoop` = also picks up every egg within this many px of the one he stops at, `pick` scales the time a pick-up takes.
  * Picking up takes longer than walking, so `scoop` and `pick` help far more than `speed`.
  */
-export const PERKS = [
+export const PERKS = [ // `taser`: the boys zap foxes and chuchas at the fence (TASER, taser.js)
     { id: 'almuerzo', worker: 'sobrino', name: 'Almuerzo corrientazo', desc: 'Feed him lunch and he walks faster. +40% speed.', speed: 0.4, cost: 6_000 },
     { id: 'puerta', worker: 'sobrino', name: 'Atender la puerta', desc: 'He sells to the neighbour for you, when he\'s not on his phone.', sells: true, cost: 30_000 },
     { id: 'datos', worker: 'sobrino', name: 'Se acabaron los datos', desc: 'You stop paying for his phone plan. Half the phone breaks.', phone: 0.5, cost: 45_000 },
     { id: 'balde', worker: 'sobrino', name: 'Balde', desc: 'A bucket instead of his hands. Every stop, he scoops up all the eggs around him.', scoop: 16, cost: 90_000 },
+    { id: 'taser', worker: 'sobrino', name: 'El taser de papá', desc: 'His dad\'s taser, from his night shifts as a guard at a mall in Medellín. When a zorro or a chucha shows up at the fence, the nearest boy off his phone runs at it and zaps it. Mostly it.', taser: true, cost: 400_000 },
     { id: 'aceite', worker: 'robot', name: 'Aceite 3 en 1', desc: 'Oil for the joints. +50% speed, less squeaking.', speed: 0.5, cost: 120_000 },
     { id: 'pinza', worker: 'robot', name: 'Doble pinza', desc: 'A second gripper, welded on by the same cousin. Picks up eggs twice as fast. Mostly.', pick: 0.5, cost: 350_000 },
 ];
@@ -1716,6 +1745,23 @@ export const TEXT = {
         aceite: 'Oiled. It squeaks in a lower key now.',
         balde: 'A bucket! He swings it like a handbag. Not one egg broken. Yet.',
         pinza: 'Two grippers. It picks up an egg with one and waves at me with the other. I think it\'s waving.',
+        taser: 'My brother lent the boys his taser from the mall. "Only for the zorro," I said. They zapped a mango to test it. The mango is fine. I think.',
+    },
+    // El taser de papá at the fence (taser.js, main.js): `name` is the boy who zapped.
+    taser: {
+        zapped: {
+            fox: [(name) => `¡Tssssk! ${name} zapped the zorro. It went stiff, fell over, got up and walked home smoking.`, (name) => `${name} and the taser: one zorro, zero chances. It ran off with its fur standing up.`],
+            chucha: [(name) => `¡Tssssk! ${name} zapped the chucha. She played dead. Then she was dead for real, for a bit. Then she left.`, (name) => `${name} zapped the chucha. The smell is worse now. But she's gone.`],
+        },
+        self: (name) => `${name} zapped himself. He's lying in the yard, twitching. He says he's fine. He says it very fast.`,
+        hen: (name) => `${name} zapped a hen instead. Pollo a la brasa, in the yard, at noon. And the zorro got in while he said sorry.`,
+        henGold: (name) => `${name} zapped a hen. She stood there, every feather straight up… and laid a golden egg. On the spot. Science.`,
+        pet: (name, pet) => `${name} zapped ${pet}. ${pet} is under the house and isn't coming out. Not for us, not for any zorro.`,
+        petBack: (pet) => `${pet} came out from under the house. Forgiven. Not forgotten.`,
+        robot: (name) => `${name} zapped the Recogetrón. Now it's going twice as fast and smoking. That can't last.`,
+        robotDone: 'The Recogetrón: sparks, a bang, a smell of burnt cable. It\'s not moving. A repair, under Helpers.',
+        float: { zapped: '⚡ ¡tsssk!', self: '⚡ ¡ayyy!', hen: '⚡ ¡pío!', pet: '⚡ ¡caí!', robot: '⚡ ¡bzzt!' },
+        sulking: 'sulking under the house',
     },
     channelOpen: {
         tienda: 'Don Chepe will take eggs for the tienda. "¿Fiado? On credit? Claro, vecino, I pay you next week." Hmm.',

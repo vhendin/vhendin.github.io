@@ -9,6 +9,7 @@ import {
     ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BENDICIONES, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GALLERA, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OFICINA, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
 } from './data.js';
 import { guarded, MUCHACHOS_STOPPER } from './muchachos.js';
+import { TASER_MISS, TASER_STOPPER, armed, sulking } from './taser.js';
 
 export function createState() {
     return {
@@ -46,6 +47,8 @@ export function createState() {
         defences: [], // bought defence ids
         escopeta: false, // la escopeta is bought
         robotBroken: false, // a shot hit the Recogetrón: it stands still until repaired
+        haywire: 0, // game seconds a zapped Recogetrón runs wild before it breaks (taser.js)
+        sulk: {}, // pet kind → game seconds it hides under the house after a zap (taser.js)
         shells: 0, // shells for it
         guard: null, // { pay, asleep, mode, gun } once la torre is bought: `pay` = game seconds to his next wage; `asleep` = unpaid, he sleeps until there's money; `mode` = his orders, 'wait' or 'shoot'; `gun` = his gun, an index in GUARD.guns (data.js GUARD)
         memorials: [], // [{ x, age }] a cross by the fence for every hen killed; `age` in game seconds
@@ -1261,23 +1264,27 @@ export const defenceDef = (id) => DEFENCES.find((d) => d.id === id);
 export const hasDefence = (state, id) => state.defences.includes(id);
 
 /**
- * The defences against `kind` that are bought: the best fence, the pet, and
- * la gallera's gallo de patio if a campeón guards the yard (a pet too: { id:
- * 'gallo', pet: 'gallo', stop, name }).
+ * The defences against `kind` that are bought: the best fence, the pet (not
+ * while it sulks after a zap), la gallera's gallo de patio if a campeón guards
+ * the yard (a pet too: { id: 'gallo', pet: 'gallo', stop, name }), and the
+ * boys with el taser de papá.
  */
 function guards(state, kind) {
     const owned = DEFENCES.filter((d) => d.threat === kind && hasDefence(state, d.id));
     const fence = owned.filter((d) => d.fence).sort((a, b) => b.stop - a.stop)[0] || null;
     const guard = GALLERA.guard.threats.includes(kind) && state.gallera?.gallos.find((g) => g.guard);
     const gallo = guard ? { id: 'gallo', pet: 'gallo', name: guard.name, stop: state.gallera.espuelas.includes('navajas') ? GALLERA.guard.navajas : GALLERA.guard.stop } : null;
-    return { fence, pet: owned.find((d) => d.pet) || null, gallo, muchachos: guarded(state) ? MUCHACHOS_STOPPER : null };
+    const pet = owned.find((d) => d.pet && !sulking(state, d.pet)) || null;
+    const taser = armed(state) && (kind === 'fox' || kind === 'chucha') ? TASER_STOPPER : null;
+    return { fence, pet, gallo, taser, muchachos: guarded(state) ? MUCHACHOS_STOPPER : null };
 }
 
 /** The chance a threat of `kind` is stopped before it gets in (0–1). */
 export function stopChance(state, kind) {
-    const { fence, pet, gallo, muchachos } = guards(state, kind);
+    const { fence, pet, gallo, taser, muchachos } = guards(state, kind);
     if (muchachos) return 1;
-    return 1 - (1 - (fence?.stop || 0)) * (1 - (pet?.stop || 0)) * (1 - (gallo?.stop || 0));
+    const zaps = taser ? taser.stop * (1 - TASER_MISS) : 0; // a zap that goes wrong lets it in
+    return 1 - (1 - (fence?.stop || 0)) * (1 - (pet?.stop || 0)) * (1 - (gallo?.stop || 0)) * (1 - zaps);
 }
 
 /** The stopper a reloaded threat had rolled, by id (null: it got in; a defence no longer there stops nothing). */
@@ -1285,12 +1292,13 @@ export function stopperById(state, kind, id) {
     return Object.values(guards(state, kind)).find((d) => d && d.id === id) || null;
 }
 
-/** Roll which defence stops this threat: the pet goes first, then the gallo de patio, then the fence. Returns its def, or null. */
+/** Roll which defence stops this threat: the pet goes first, then the gallo de patio, the boys' taser, then the fence. Returns its def, or null. */
 export function rollStopper(state, kind) {
-    const { fence, pet, gallo, muchachos } = guards(state, kind);
+    const { fence, pet, gallo, taser, muchachos } = guards(state, kind);
     if (muchachos) return muchachos;
     if (pet && Math.random() < pet.stop) return pet;
     if (gallo && Math.random() < gallo.stop) return gallo;
+    if (taser && Math.random() < taser.stop) return taser;
     if (fence && Math.random() < fence.stop) return fence;
     return null;
 }

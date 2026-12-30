@@ -10,7 +10,7 @@
  * `state.pending` and come back on load (`pendingVisits`, `restoreVisits`).
  */
 
-import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, BOOSTS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, HEN, INCUBATOR, NEIGHBOUR, TASER, THREATS, YARD } from './data.js';
 import { pendingDisease, restoreDisease, stepDisease } from './disease.js';
 import { stepFamily, stepPolice, stepWreck } from './escopeta.js';
 import { stepGuard } from './guard.js';
@@ -18,6 +18,7 @@ import { stepPlanta } from './planta.js';
 import { stepGallera } from './gallera.js';
 import { pendingPotrero, picketing, restorePotrero, stepPotrero } from './potrero.js';
 import { pendingSicarios, sendSicarios, stepSicarios } from './sicarios.js';
+import { tickTaser } from './taser.js';
 import { stepOficina } from './oficina.js';
 import { stepMuchachos } from './muchachos.js';
 import {
@@ -302,6 +303,7 @@ export function stepWorld(world, dt) {
     stepGallera(state, dt, world.events, dt / state.speed);
     stepBoosts(world, dt, dt / state.speed);
     stepThreats(world, dt, dt / state.speed);
+    world.events.push(...tickTaser(state, dt));
     stepDisease(world, dt, dt / state.speed);
     stepSicarios(world, dt);
     stepOficina(world, dt);
@@ -359,9 +361,27 @@ function stepWorkers(world, dt, maxX) {
     const { state } = world;
     const work = boostFactor(state, 'work'); // a tinto: they walk and pick up faster
     for (const w of world.workers) {
+        const wild = w.id === 'robot' && state.haywire > 0 ? TASER.haywireSpeed : 1; // zapped by a boy: it runs wild, then breaks
         if (w.id === 'robot' && state.robotBroken) continue; // shot: it stands where it was hit
         const def = workerDef(w.id);
         const stats = workerStats(state, w.id);
+
+        // El taser de papá (taser.js): flat on the grass after zapping himself, or running at the fence.
+        if (w.mode === 'zapped') {
+            if ((w.timer -= dt) <= 0) {
+                w.mode = 'idle';
+                w.timer = 0.5;
+            }
+            continue;
+        }
+        if (w.mode === 'taser') {
+            const t = world.threat;
+            if (t?.phase === 'warn' && t.zapper === w) {
+                moveTo(w, t.x, YARD.top + 2, stats.speed * TASER.run * dt);
+                continue;
+            }
+            w.mode = 'idle'; // it's gone (tapped, shot): back to the eggs
+        }
 
         if (w.mode === 'phone') {
             w.timer -= dt;
@@ -395,7 +415,7 @@ function stepWorkers(world, dt, maxX) {
 
         if (w.target) {
             const egg = w.target;
-            if (moveTo(w, egg.x - (egg.x < w.x ? -3 : 3), egg.y + 1, stats.speed * work * dt)) {
+            if (moveTo(w, egg.x - (egg.x < w.x ? -3 : 3), egg.y + 1, stats.speed * work * wild * dt)) {
                 if (egg.tray !== undefined) {
                     // A roll-out tray: the whole tray in one trip.
                     const value = emptyTray(state, egg.tray);
@@ -406,7 +426,7 @@ function stepWorkers(world, dt, maxX) {
                 }
                 w.target = null;
                 w.mode = 'pick';
-                w.timer = (PICK_SECONDS * stats.pick) / work;
+                w.timer = (PICK_SECONDS * stats.pick) / work / wild;
             } else {
                 w.mode = 'walk';
             }

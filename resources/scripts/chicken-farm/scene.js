@@ -405,6 +405,56 @@ export function createScene(host, sprites, world, { onTap }) {
         ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2) + 1, size, size - 2);
     }
 
+    /* ---------- el taser de papá: the bolt, and what it leaves behind ---------- */
+
+    const ZAP_MS = 380;
+    let zaps = []; // { from: { x, y }, x, y, at }
+
+    /** A boy's taser from `from` to world (x, y): a jagged blue-white bolt and a crackle of sparks where it lands. */
+    function zap(from, x, y) {
+        zaps.push({ from: { x: from.x + 3, y: from.y - 8 }, x, y: y - 4, at: performance.now() });
+    }
+
+    function drawZaps(now) {
+        zaps = zaps.filter((z) => now - z.at < ZAP_MS);
+        for (const z of zaps) {
+            const flick = Math.floor((now - z.at) / 50); // a new jag every 50 ms
+            const n = 5;
+            let px = z.from.x;
+            let py = z.from.y;
+            for (let i = 1; i <= n; i++) {
+                const jag = i < n ? (((flick * 7 + i * 13) % 7) - 3) : 0;
+                const nx = z.from.x + ((z.x - z.from.x) * i) / n;
+                const ny = z.from.y + ((z.y - z.from.y) * i) / n + jag;
+                line(px, py, nx, ny, flick % 2 ? '#9FE8FF' : PALETTE.W);
+                px = nx;
+                py = ny;
+            }
+            for (let k = 0; k < 4; k++) {
+                const a = flick + k * 1.7;
+                ctx.fillStyle = k % 2 ? '#9FE8FF' : PALETTE.o;
+                ctx.fillRect(Math.round(z.x + Math.cos(a) * 4), Math.round(z.y + Math.sin(a) * 3), 1, 1);
+            }
+        }
+    }
+
+    /** A zapped boy twitches on the grass with a spark now and then; a zapped Recogetrón runs wild, sparking and smoking. */
+    function drawZapped(now) {
+        for (const w of world.workers) {
+            const wild = w.id === 'robot' && state.haywire > 0 && !state.robotBroken;
+            if (w.mode !== 'zapped' && !wild) continue;
+            if (Math.floor(now / 110) % 3 === 0) {
+                ctx.fillStyle = wild ? PALETTE.o : '#9FE8FF';
+                ctx.fillRect(Math.round(w.x) - 3 + (Math.floor(now / 37) % 7), Math.round(w.y) - (wild ? 15 : 6) - (Math.floor(now / 53) % 3), 1, 1);
+            }
+            if (!wild) continue;
+            const p = (now / 700) % 1;
+            ctx.globalAlpha = 0.6 * (1 - p);
+            blob(w.x, w.y - 16 - p * 10, 2 + Math.round(p * 2), PALETTE.A);
+            ctx.globalAlpha = 1;
+        }
+    }
+
     /** A shot robot smokes, and now and then sparks. */
     function drawBrokenRobot(now) {
         const robot = state.robotBroken && world.workers.find((w) => w.id === 'robot');
@@ -1146,7 +1196,13 @@ export function createScene(host, sprites, world, { onTap }) {
             if (w.x < cam - 16 || w.x > cam + viewW + 16) continue;
             const frames = sprites[w.sprite];
             const broken = w.id === 'robot' && state.robotBroken;
-            const frame = broken ? 'broken' : w.mode === 'phone' ? 'phone' : w.mode === 'walk' && Math.floor(time / 160 + w.anim) % 2 ? 'walk' : 'idle';
+            if (w.mode === 'zapped' && frames.zapped) {
+                // Flat on the grass after his own taser, twitching.
+                things.push([w.y, frames.zapped, w.x + (Math.floor(time / 90) % 2), w.y, w.flip]);
+                continue;
+            }
+            const running = w.mode === 'taser';
+            const frame = broken ? 'broken' : w.mode === 'phone' ? 'phone' : (w.mode === 'walk' || running) && Math.floor(time / (running ? 90 : 160) + w.anim) % 2 ? 'walk' : 'idle';
             things.push([w.y, frames[frame], w.x, w.y, w.flip]);
             helperPerks(w, frame, time, things);
         }
@@ -1231,6 +1287,8 @@ export function createScene(host, sprites, world, { onTap }) {
             else drawSprite(ctx, img, x, y, flip);
         }
         drawBrokenRobot(now);
+        drawZapped(now);
+        drawZaps(now);
         drawWreck(now);
         drawGuard(time, now);
         drawSparks(time);
@@ -1408,6 +1466,7 @@ export function createScene(host, sprites, world, { onTap }) {
             things.push([c.y - 0.2, img, c.x, c.y, c.flip]);
         }
         for (const pet of world.pets) {
+            if (pet.hidden) continue; // zapped: sulking under the house
             const frame = pet.mode === 'run' && Math.floor(time / 120) % 2 ? 'run' : 'idle';
             things.push([pet.y, sprites[pet.kind][frame], pet.x, pet.y - (pet.mode === 'bark' && Math.floor(time / 150) % 2 ? 1 : 0), pet.flip]);
         }
@@ -1551,7 +1610,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, muchachosFire, playToma: (hooks, title, onShot) => { tomaTitle = title; onTomaShot = onShot; playToma(hooks); }, tomaOn: () => !!toma, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, galleraAt, galleraDone: (won) => { galleraOver = { won, until: null }; }, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, zap, muchachosFire, playToma: (hooks, title, onShot) => { tomaTitle = title; onTomaShot = onShot; playToma(hooks); }, tomaOn: () => !!toma, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, galleraAt, galleraDone: (won) => { galleraOver = { won, until: null }; }, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */

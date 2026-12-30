@@ -694,7 +694,7 @@ function startGame(audio) {
             return;
         }
         // Firulais, Michi or the gallo de patio.
-        const pet = world.pets.find((p) => Math.abs(p.x - x) < 9 && y < p.y + 2 && y > p.y - 14);
+        const pet = world.pets.find((p) => !p.hidden && Math.abs(p.x - x) < 9 && y < p.y + 2 && y > p.y - 14);
         if (pet) {
             sfx(pet.kind === 'gallo' ? 'crow' : 'pick');
             scene.float(petQuip(pet.kind), pet.x, pet.y - 18, 'small');
@@ -774,6 +774,7 @@ function startGame(audio) {
             if (event.type.startsWith('sicarios')) onSicarios(event);
             if (event.type.startsWith('oficina')) onOficina(event);
             if (event.type.startsWith('muchachos')) onMuchachos(event);
+            if (event.type.startsWith('taser')) onTaser(event);
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -835,12 +836,14 @@ function startGame(audio) {
         if (type === 'threatWarn') sfx('warn');
         if (type === 'threatIn') sfx(kind === 'fox' ? 'growl' : 'hiss');
         if (type === 'threatWarn') {
-            if (!explainFirst(`threat-${kind}`, TEXT.threatFirst[kind])) ui.say(pick(TEXT.threatWarn[kind]), 'surprised', 5000);
+            if (!explainFirst(`threat-${kind}`, TEXT.threatFirst[kind])) routine(`warn-${kind}`, pick(TEXT.threatWarn[kind]), 'surprised', 5000);
         }
-        if (type === 'threatStopped' && event.by === 'muchachos') {
+        if (type === 'threatStopped' && event.by === 'taser') {
+            // The boy's zap has its own event (onTaser).
+        } else if (type === 'threatStopped' && event.by === 'muchachos') {
             sfx('bang');
             scene.muchachosFire(event.x, event.y);
-            ui.say(pick(TEXT.muchachos.shot), 'worried', 6000);
+            routine('muchachosShot', pick(TEXT.muchachos.shot), 'worried', 6000);
         } else if (type === 'threatStopped') {
             sfx({ tap: 'shoo', firulais: 'bark', electrica: 'zap', gallo: 'crow' }[event.by] || 'shoo');
             if (event.by === 'tap') {
@@ -866,6 +869,28 @@ function startGame(audio) {
             const advise = !state.defences.length && explainFirst('defence', `${text}\n\n${TEXT.tips.defence}`, mood, () => ui.highlight('defence'), { later: TEXT.tips.defence });
             if (!advise) ui.say(text, mood, 7000);
         }
+    }
+
+    /**
+     * El taser de papá (taser.js): a boy zapped at the fence. The bolt, a
+     * word over what it hit, and David on how it went: a clean zap is an
+     * everyday line, a mishap is news.
+     */
+    function onTaser(event) {
+        const t = TEXT.taser;
+        if (event.type === 'taserPetBack') return routine('taserPetBack', t.petBack(event.pet), 'happy', 6000);
+        if (event.type === 'taserRobotDone') {
+            sfx('boom');
+            return ui.say(t.robotDone, 'worried', 8000);
+        }
+        const at = event.outcome === 'self' ? { x: event.from.x, y: event.from.y } : event.at || { x: event.x, y: event.y };
+        sfx('zap');
+        scene.zap(event.from, at.x, at.y);
+        scene.float(t.float[event.outcome], at.x, at.y - 14, '');
+        if (event.outcome === 'zapped') return routine(`taser-${event.kind}`, pick(t.zapped[event.kind])(event.name), 'happy', 6000);
+        if (event.outcome === 'hen' && event.fried) sfx('sad');
+        const line = { self: t.self, hen: event.fried ? t.hen : t.henGold, pet: (name) => t.pet(name, event.pet), robot: t.robot }[event.outcome];
+        ui.say(line(event.name), event.outcome === 'hen' && !event.fried ? 'surprised' : 'worried', 8000);
     }
 
     /** The gallinazo is tapped: lime the coops, if the cash covers the cal. */

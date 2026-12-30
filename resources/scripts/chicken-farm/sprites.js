@@ -1182,10 +1182,10 @@ function sobrino({ walk = false, phone = false, cap = 'b', shirt = 'y' } = {}) {
     return [...tint(head, 'b', cap), ...tint(body, 'y', shirt), ...legs];
 }
 
-/** A worker's frames: idle, walk and on the phone. */
+/** A worker's frames: idle, walk, on the phone, and flat on the grass after his own taser. */
 const boy = (colours) => ({
     outline: true,
-    frames: { idle: sobrino(colours), walk: sobrino({ ...colours, walk: true }), phone: sobrino({ ...colours, phone: true }) },
+    frames: { idle: sobrino(colours), walk: sobrino({ ...colours, walk: true }), phone: sobrino({ ...colours, phone: true }), zapped: lyingDown(sobrino(colours)) },
 });
 
 /** Recogetrón 3000 (14×16): a rusty box on treads with a warning light; `broken` (shot): light out, eyes crossed. */

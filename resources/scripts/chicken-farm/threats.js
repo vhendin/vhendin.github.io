@@ -22,6 +22,7 @@
  */
 
 import { AREA_W, CHUCHA, COOP_LEVELS, DEFENCES, FOX, GALLERA, GUARD, THREATS, VACUNA, YARD } from './data.js';
+import { stepTaser, sulking } from './taser.js';
 import { ageMemorials, chuchaEats, coopSpots, defenceDef, foxKills, hasDefence, loseHen, payMayor, payVacuna, rollStopper, stopperById, takeEggs, threatDue, vacunaDemand, vacunaDue, vacunaTakes } from './state.js';
 
 /** Feet of a threat behind the back fence, and where it lands in the yard. */
@@ -155,6 +156,16 @@ function stepWarn(world, t, real) {
         const pet = world.pets.find((p) => p.kind === t.stopper.pet);
         if (pet && Math.hypot(pet.x - t.x, pet.y - (YARD.top + 2)) < 8) return flee(world, t, t.stopper.id);
         if (pet) return;
+    }
+    // The boys with el taser de papá: one runs at it (the warning holds), then zaps it, or something else.
+    if (t.stopper?.taser) {
+        const zap = stepTaser(world, t);
+        if (zap === 'running') return;
+        if (zap === 'zapped') return flee(world, t, 'taser');
+        if (zap === 'mishap') {
+            t.stopper = null;
+            t.timer = 0; // in it comes, while everyone stares
+        }
     }
     t.timer -= real;
     if (t.timer > 0) return;
@@ -392,10 +403,16 @@ function takeHens(world) {
     if (spots.length) world.events.push({ type: 'hensTaken', spots, filmed: hasDefence(state, 'camaras') });
 }
 
-/** Pets sit at home; the one that stops the lurking threat runs at it, then trots back. */
+/** Pets sit at home; the one that stops the lurking threat runs at it, then trots back. A zapped one sulks under the house. */
 function stepPets(world, dt) {
     const t = world.threat;
     for (const pet of world.pets || []) {
+        pet.hidden = sulking(world.state, pet.kind);
+        if (pet.hidden) {
+            pet.x = pet.home.x;
+            pet.y = pet.home.y;
+            continue;
+        }
         const chasing = t && t.phase === 'warn' && t.stopper?.pet === pet.kind;
         const goal = chasing ? { x: t.x, y: YARD.top + 2 } : pet.home;
         const speed = PET_SPEED * (chasing ? 1 : 0.4) * dt;

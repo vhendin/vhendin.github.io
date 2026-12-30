@@ -44,6 +44,7 @@ import { AREA_W, CHANNELS, DISEASE, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from
 import { galleraAway } from './gallera.js';
 import { sicariosAway } from './sicarios.js';
 import { stepMuchachos } from './muchachos.js';
+import { TASER_MISS, tickTaser } from './taser.js';
 import {
     candadoStops, startApagon, diseaseDue, freeCorral, meatStolen, stealMeat, inspectorDemand, inspectorFails, loseSickHen, payInspector, plantaThreatDue, processPlanta, tickPlanta, stepDown, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
@@ -186,6 +187,7 @@ export function catchUp(state, seconds, live = {}) {
         report.almohadas += pillows.count;
         report.almohadaEarned += pillows.pesos;
         stepChannels(state, report, live);
+        tickTaser(state, 1); // a sulking pet comes out, a zapped Recogetrón breaks
         // Los muchachos come by for their cut while he's away too.
         const muchachos = stepMuchachos(state, 1);
         if (muchachos?.type === 'muchachosCut') report.muchachos += muchachos.pesos;
@@ -223,7 +225,8 @@ export function catchUp(state, seconds, live = {}) {
 function awayThreat(state, report) {
     const trays = state.coops.reduce((sum, c) => sum + (c.tray || 0), 0);
     const kind = state.eggs + trays > 0 && Math.random() < 0.5 ? 'chucha' : 'fox';
-    if (rollStopper(state, kind)) {
+    const stopper = rollStopper(state, kind);
+    if (stopper && !(stopper.taser && Math.random() < TASER_MISS)) { // a boy's zap that went wrong lets it in
         report.stopped += 1;
         return false;
     }
