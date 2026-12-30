@@ -141,10 +141,23 @@ const SCENARIOS = [
             await t.click(TEXT.explainOk);
             t.check(!(await t.visible(card)) && !(await t.farm((f) => f.frozen())), 'and then the farm');
             t.check(await t.farm((f) => ['threat-fox', 'sick', 'boost-tinto'].every((id) => f.state.tips.includes(id))), 'all three are remembered');
-            // A tip about how the farm works comes on a card too.
+            // Advice right after a card waits: the line now, the card once the farm has been quiet a while.
+            await t.farm((f) => {
+                f.state.tips = f.state.tips.filter((id) => id !== 'vacunacion');
+                f.state.defences = f.state.defences.filter((id) => id !== 'vacunacion');
+                f.world.events.push({ type: 'diseaseOver', dead: 2, culled: 1 });
+                f.advance(0.05);
+            });
+            t.check(!(await t.visible(card)) && (await t.text('.bubble')).includes('3 hens gone'), 'the plague is over: just the line, so soon after a card');
+            await t.farm((f) => f.advance(31));
+            await t.waitFor(card);
+            t.check(await t.text('.explain-title') === TEXT.explainTitle.vacunacion && (await t.text(card)).includes(TEXT.disease.tip), 'half a minute later, the vacuna advice on its card');
+            await t.click(TEXT.explainOk);
+            // A tip about how the farm works comes on a card too (it also waits for a quiet farm).
             await t.farm((f) => {
                 f.state.tips = f.state.tips.filter((id) => id !== 'basketRot');
                 f.state.stats.rotted = 1;
+                f.advance(31);
             });
             await t.waitFor(card);
             t.check(await t.text('.explain-title') === TEXT.explainTitle.basketRot, 'eggs gone bad in the basket: a card');
