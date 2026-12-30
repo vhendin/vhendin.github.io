@@ -183,6 +183,21 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'darkness: the farm drains of colour act by act, and the dead push it ahead',
+        save: () => endGame(),
+        async run(t) {
+            const dark = () => t.page.locator('.scene-host').getAttribute('data-dark');
+            const filter = () => t.page.locator('.scene canvas').evaluate((c) => getComputedStyle(c).filter);
+            t.check(await dark() === '2', 'la planta and la gallera: two steps dark');
+            await t.farm((f) => { f.state.gallera.level = 2; });
+            await t.page.waitForFunction(() => document.querySelector('.scene-host').dataset.dark === '3');
+            t.check(true, 'the Coliseo: three');
+            await t.farm((f) => { f.state.stats.muertos = 25; });
+            await t.page.waitForFunction(() => document.querySelector('.scene-host').dataset.dark === '4');
+            t.check((await filter()).includes('saturate'), `25 dead: four, the colour draining (${await filter()})`);
+        },
+    },
+    {
         name: 'muchachos: turned away, la toma (over a reload), the offer again, taken on: the zorro and their cut',
         save: () => {
             const s = endGame();
@@ -273,6 +288,7 @@ const SCENARIOS = [
             const next = await t.farm((f) => ({ b: f.state.bendiciones, pesos: f.state.pesos, muchachos: f.state.muchachos, tips: f.state.tips.length, coops: f.state.coops.length }));
             t.check(next.b.n === gain.total && next.b.fincas === 1 && next.b.earned >= 6e8, `a new farm with ${next.b.n} blessings`);
             t.check(next.muchachos === null && next.coops === 1 && next.tips > 10, 'from scratch, but nothing explained twice');
+            t.check(await t.page.locator('.scene-host').getAttribute('data-dark') === '0', 'and bright again');
             await t.waitFor('.dialog.explain', 6000);
             t.check(await t.text('.explain-title') === TEXT.explainTitle.bendiciones, 'a card says what the blessings do');
             t.check((await t.page.locator('.stat', { hasText: '🙏' }).locator('.value').textContent()) === String(gain.total), 'and the 🙏 shows them');
