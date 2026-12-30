@@ -79,8 +79,16 @@ function setText(node, text) {
     if (node.textContent !== text) node.textContent = text;
 }
 
-/** David's `frame` worn down to `wear` (darkness.js): 'idle' → 'idle3'. */
-const worn = (sprites, frame, wear) => sprites.david[`${frame}${wear || ''}`] || sprites.david[frame];
+/**
+ * David's `frame` worn down to `wear` (darkness.js): 'idle' → 'idle3'. The
+ * 'happy' mood (a bubble's, a tip's) is his idle face, and a frame he hasn't
+ * got falls back to it too: a card that can't draw its face never opens, and
+ * the farm would stay frozen behind it.
+ */
+function worn(sprites, frame, wear) {
+    const face = frame === 'happy' ? 'idle' : frame;
+    return sprites.david[`${face}${wear || ''}`] || sprites.david[face] || sprites.david[`idle${wear || ''}`];
+}
 
 /** Head-and-torso crop of a David frame (worn down to `wear`), drawn into `canvas`. */
 function drawPortrait(canvas, sprites, frame, wear = 0) {
