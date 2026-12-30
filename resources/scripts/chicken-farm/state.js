@@ -96,32 +96,36 @@ export function save(state, savedAt = Date.now()) {
 /** Load the saved game, filling in any fields a newer version added. */
 export function load() {
     try {
-        const raw = localStorage.getItem(SAVE_KEY);
-        if (!raw) return createState();
-        const saved = JSON.parse(raw);
-        const fresh = createState();
-        // Early saves counted box nests instead of storing coops.
-        if (!saved.coops && saved.nests) {
-            saved.coops = Array.from({ length: Math.min(saved.nests, 3) }, () => ({ level: 0, addons: [] }));
-        }
-        delete saved.nests;
-        // Saves from before coops chose their slot: coop i stood in slot i.
-        (saved.coops || []).forEach((coop, i) => { if (coop.slot === undefined) coop.slot = i; });
-        if (!SPEEDS.includes(saved.speed)) saved.speed = 1;
-        // Saves from before basket ages (or out of step with the count): the basket's eggs start fresh.
-        const aged = (saved.basketAges || []).reduce((sum, b) => sum + b.n, 0);
-        if (aged !== (saved.eggs || 0)) saved.basketAges = saved.eggs ? [{ n: saved.eggs, age: 0 }] : [];
-        // Saves from before hen ages: the whole flock starts young.
-        const flock = (saved.henAges || []).reduce((sum, b) => sum + b.n, 0);
-        if (saved.hens !== undefined && flock !== saved.hens) saved.henAges = saved.hens ? [{ n: saved.hens, age: 0 }] : [];
-        // La planta from before its threats (or a later field): the fields it lacks start fresh.
-        if (saved.planta) saved.planta = { ...newPlanta(), ...saved.planta, timers: { ...saved.planta.timers } };
-        // Seats to refill only count with la incubadora (sendToPlanta): without one there are none.
-        if (saved.planta && !saved.incubator) saved.planta.refill = 0;
-        return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, ruleta: { ...fresh.ruleta, ...saved.ruleta }, stats: { ...fresh.stats, ...saved.stats } };
+        return parseSave(localStorage.getItem(SAVE_KEY));
     } catch {
         return createState();
     }
+}
+
+/** A saved game from its JSON (null: a new farm), with the fields a newer version added filled in. Throws on bad JSON. */
+export function parseSave(raw) {
+    if (!raw) return createState();
+    const saved = JSON.parse(raw);
+    const fresh = createState();
+    // Early saves counted box nests instead of storing coops.
+    if (!saved.coops && saved.nests) {
+        saved.coops = Array.from({ length: Math.min(saved.nests, 3) }, () => ({ level: 0, addons: [] }));
+    }
+    delete saved.nests;
+    // Saves from before coops chose their slot: coop i stood in slot i.
+    (saved.coops || []).forEach((coop, i) => { if (coop.slot === undefined) coop.slot = i; });
+    if (!SPEEDS.includes(saved.speed)) saved.speed = 1;
+    // Saves from before basket ages (or out of step with the count): the basket's eggs start fresh.
+    const aged = (saved.basketAges || []).reduce((sum, b) => sum + b.n, 0);
+    if (aged !== (saved.eggs || 0)) saved.basketAges = saved.eggs ? [{ n: saved.eggs, age: 0 }] : [];
+    // Saves from before hen ages: the whole flock starts young.
+    const flock = (saved.henAges || []).reduce((sum, b) => sum + b.n, 0);
+    if (saved.hens !== undefined && flock !== saved.hens) saved.henAges = saved.hens ? [{ n: saved.hens, age: 0 }] : [];
+    // La planta from before its threats (or a later field): the fields it lacks start fresh.
+    if (saved.planta) saved.planta = { ...newPlanta(), ...saved.planta, timers: { ...saved.planta.timers } };
+    // Seats to refill only count with la incubadora (sendToPlanta): without one there are none.
+    if (saved.planta && !saved.incubator) saved.planta.refill = 0;
+    return { ...fresh, ...saved, channels: saved.channels || {}, buyer: { ...fresh.buyer, ...saved.buyer }, boosts: { ...fresh.boosts, ...saved.boosts }, ruleta: { ...fresh.ruleta, ...saved.ruleta }, stats: { ...fresh.stats, ...saved.stats } };
 }
 
 export function wipe() {

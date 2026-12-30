@@ -15,11 +15,18 @@
  *   node tools/egg-finca-sim.mjs --profile attentive --seeds 5 --minutes 60
  *   node tools/egg-finca-sim.mjs --set HEN.layEvery=12 --set CHANNELS.2.price=1500
  *   node tools/egg-finca-sim.mjs --seeds 1 --log      # one run, with every purchase
+ *   node tools/egg-finca-sim.mjs --from save.json --minutes 60   # an hour on from a real farm
  *
  * Times are active play time: minutes on the farm, added up over the
  * sessions (time away is left out). See docs/CHICKEN-FARM.md ("Tuning with the sim").
+ *
+ * --from starts every run from a save copied out of the game (the pause
+ * menu's Copy save): the clock starts at the minutes it was played, goals it
+ * met before show the player's own minutes, and --minutes is how long the
+ * bot plays on. The targets, made for a farm from scratch, are left out.
  */
 
+import { readFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
@@ -63,7 +70,7 @@ const TARGETS = [
 /* ---------- command line ---------- */
 
 function parseArgs(argv) {
-    const opts = { profiles: Object.keys(PROFILES), seeds: 20, minutes: 120, seed: 1, set: [], log: false };
+    const opts = { profiles: Object.keys(PROFILES), seeds: 20, minutes: 120, seed: 1, set: [], log: false, from: null };
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
         const next = () => argv[++i];
@@ -73,12 +80,14 @@ function parseArgs(argv) {
         else if (arg === '--seed') opts.seed = Number(next());
         else if (arg === '--set') opts.set.push(next());
         else if (arg === '--log') opts.log = true;
+        else if (arg === '--from') opts.from = readFileSync(next(), 'utf8');
         else if (arg === '--help' || arg === '-h') {
-            console.log('Usage: node tools/egg-finca-sim.mjs [--profile attentive,sessions|all] [--seeds 20] [--minutes 120] [--seed 1] [--set PATH=VALUE]... [--log]');
+            console.log('Usage: node tools/egg-finca-sim.mjs [--profile attentive,sessions|all] [--seeds 20] [--minutes 120] [--seed 1] [--set PATH=VALUE]... [--log] [--from SAVE.json]');
             process.exit(0);
         } else throw new Error(`Unknown option ${arg}`);
     }
     for (const p of opts.profiles) if (!PROFILES[p]) throw new Error(`Unknown profile ${p} (have: ${Object.keys(PROFILES).join(', ')})`);
+    if (opts.from) JSON.parse(opts.from); // a bad file fails here, not in every worker
     return opts;
 }
 
@@ -116,7 +125,7 @@ function applySets(D, sets) {
     }
 }
 
-async function runOne({ profile: profileId, seed, minutes, set, log }) {
+async function runOne({ profile: profileId, seed, minutes, set, log, from }) {
     Math.random = seeded(seed * 7919 + profileId.length);
     const D = await import(`${GAME}data.js`);
     applySets(D, set);
@@ -132,21 +141,21 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     const GA = await import(`${GAME}gallera.js`);
 
     const P = PROFILES[profileId];
-    const state = S.createState();
+    const state = from ? S.parseSave(from) : S.createState();
     state.seenIntro = true;
     state.speed = P.speed;
     let world = W.createWorld(state);
 
     const dt = D.TICK_MS / 1000;
-    const end = minutes * 60; // active seconds
-    let active = 0; // seconds on the farm (time away not counted)
+    let active = from ? state.stats.played : 0; // seconds on the farm (time away not counted); a save starts at its own
+    const end = active + minutes * 60; // active seconds
     let t = 0;
     const lines = [];
     const note = (text) => { if (log) lines.push(`${clock(t)}  ${text}`); };
 
     // What we measure.
     const m = {
-        goals: {}, // goal text → game minute it was first met
+        goals: from ? { ...state.stats.goalsAt } : {}, // goal text → game minute it was first met (a save's own, for the goals it met)
         firstThreat: null,
         firstDefence: null,
         groundSpoiled: 0,
@@ -737,9 +746,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log }) {
     }
 
     sample();
-    let nextSample = 600;
+    let nextSample = Math.floor(active / 600) * 600 + 600;
     let nextDecide = 0;
-    let sessionEnd = P.session ? P.session * 60 : Infinity; // in active seconds
+    let sessionEnd = P.session ? active + P.session * 60 : Infinity; // in active seconds
     while (active < end) {
         if (active >= sessionEnd) {
             goAway(P.away * 60);
@@ -945,6 +954,10 @@ function report(profileId, runs, opts, GOALS) {
     const fin = (k) => quantile(runs.map((r) => r.final[k]), 0.5);
     out.push(`  hens ${Math.round(fin('hens'))}, workers ${Math.round(fin('workers'))}, cash ${fmtPesos(fin('pesos'))} (unspent), earned ${fmtPesos(fin('earned'))}, eggs sold ${fmtPesos(fin('sold'))}`);
 
+    if (opts.from) {
+        out.push(DIM('\nTargets left out: the runs started from a save.'));
+        return out.join('\n');
+    }
     out.push('\nTargets');
     for (const target of TARGETS) {
         if (target.profiles && !target.profiles.includes(profileId)) continue;
@@ -982,7 +995,7 @@ if (!isMainThread) {
 
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
-    const jobs = opts.profiles.flatMap((profile) => Array.from({ length: opts.seeds }, (_, k) => ({ profile, seed: opts.seed + k, minutes: opts.minutes, set: opts.set, log: opts.log })));
+    const jobs = opts.profiles.flatMap((profile) => Array.from({ length: opts.seeds }, (_, k) => ({ profile, seed: opts.seed + k, minutes: opts.minutes, set: opts.set, log: opts.log, from: opts.from })));
     const started = Date.now();
     // Each job runs in a fresh worker, so every run starts from clean modules (and its own --set and seed).
     const pool = Math.max(1, Math.min(jobs.length, availableParallelism() - 1));
@@ -1010,6 +1023,10 @@ async function main() {
     const D = await import(`${GAME}data.js`);
     applySets(D, opts.set);
     if (opts.set.length) console.log(`Overrides: ${opts.set.join(', ')}`);
+    if (opts.from) {
+        const save = JSON.parse(opts.from);
+        console.log(`From a save: ${Math.round((save.stats?.played || 0) / 60)} min played, ${save.hens} hens, ${D.GOALS[save.goal]?.text ? `goal: ${D.GOALS[save.goal].text}` : 'goals done'}${save.stats?.played === undefined ? ' (from before the game counted play time: its clock starts at 0)' : ''}`);
+    }
     for (const profile of opts.profiles) {
         const runs = results.filter((r) => r.profile === profile).sort((a, b) => a.seed - b.seed);
         if (opts.log) for (const r of runs) console.log(`\n--- ${PROFILES[profile].name}, seed ${r.seed} ---\n${r.lines.join('\n')}`);
