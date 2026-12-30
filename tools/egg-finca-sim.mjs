@@ -143,6 +143,7 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from, bless
     const GA = await import(`${GAME}gallera.js`);
     const TP = await import(`${GAME}tips.js`);
     const B = await import(`${GAME}bendiciones.js`);
+    const MU = await import(`${GAME}muchachos.js`);
 
     const P = PROFILES[profileId];
     const state = from ? S.parseSave(from) : S.createState();
@@ -619,6 +620,16 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from, bless
                 addLoss(S.henCost(state));
             } else if (e.type === 'eggEaten') {
                 addLoss(e.count * D.EGG.price);
+            } else if (e.type === 'muchachosOffer') {
+                // Los muchachos' offer: the bot takes their protection.
+                later(P.react, () => {
+                    if (!MU.answerMuchachos(state, true)) return;
+                    m.muchachosAt ??= active / 60;
+                    note('los muchachos: accepted');
+                    if (log) card('muchachos');
+                });
+            } else if (e.type === 'muchachosCut') {
+                note(`los muchachos: took ${e.pesos} (${Math.round(e.share * 100)}%)`);
             } else if (e.type === 'vacunaHere') {
                 later(P.react, () => {
                     // 'pay': pay him, unless the hens he'd take after a no are worth less than what he asks.
@@ -887,6 +898,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from, bless
         almohadaShare: s.earned ? s.almohadaEarned / s.earned : 0,
         diseaseShare: s.earned ? ((m.disease.dead + m.disease.culled + m.disease.away) * S.henCost(state) + m.disease.cal + m.disease.vet) / s.earned : 0,
         ruletaShare: s.earned ? m.ruletaPesos / s.earned : 0,
+        muchachosShare: s.earned ? (s.muchachos || 0) / s.earned : 0,
+        muchachosAt: m.muchachosAt ?? null,
         brokenShare: state.stats.broken / Math.max(1, state.stats.sold + state.stats.broken),
         buys: m.buys,
     };
@@ -939,6 +952,7 @@ function report(profileId, runs, opts, GOALS) {
     out.push('\nGoals (minute first met)');
     for (const g of GOALS) out.push(`  ${g.text.padEnd(36)} ${spread(runs.map((r) => r.goals[g.text] ?? null), fmtMin, n)}`);
     out.push(`  ${'First threat'.padEnd(36)} ${spread(runs.map((r) => r.firstThreat), fmtMin, n)}`);
+    out.push(`  ${'Los muchachos taken on'.padEnd(36)} ${spread(runs.map((r) => r.muchachosAt), fmtMin, n)}`);
 
     out.push('\nOver time (medians)');
     out.push(`  ${'min'.padStart(5)} ${'hens'.padStart(6)} ${'eggs/s'.padStart(7)} ${'laid/min'.padStart(9)} ${'sold/min'.padStart(9)} ${'income/min'.padStart(12)} ${'cash'.padStart(12)}`);
@@ -969,6 +983,7 @@ function report(profileId, runs, opts, GOALS) {
     line('Eggs broken on aguardiente / handed over', 'brokenShare');
     out.push(`  ${'Boosts per run'.padEnd(36)} ${avg('boostsSeen').toFixed(1)} ${DIM(`(used ${avg('boostsUsed').toFixed(1)})`)}`);
     out.push(`  ${'Hens dead of old age per run'.padEnd(36)} ${avg('died').toFixed(1)}`);
+    out.push(`  ${"Los muchachos' cut / income".padEnd(36)} ${fmtPct(avg('muchachosShare'))}`);
     out.push(`  ${'Ruleta spins per run'.padEnd(36)} ${avg('spins').toFixed(1)} ${DIM(`(net pesos ${fmtPct(avg('ruletaShare'))} of income; gripe killed ${avg('gripe').toFixed(1)} hens a run)`)}`);
     const dz = (k) => runs.reduce((sum, r) => sum + r.disease[k], 0) / n;
     out.push(`  ${'Outbreaks per run'.padEnd(36)} ${dz('omens').toFixed(1)} ${DIM(`(cal stopped ${dz('stopped').toFixed(1)}; hens dead ${dz('dead').toFixed(1)}, culled ${dz('culled').toFixed(1)}, away ${dz('away').toFixed(1)}; cost ${fmtPct(avg('diseaseShare'))} of income)`)}`);
