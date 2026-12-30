@@ -1423,7 +1423,7 @@ export function createUI(root, state, sprites, actions) {
      * bad }) and a total (`net`, in pesos, green or red). It stays until the
      * button is tapped (which ignores taps for a moment); then `onClose` runs.
      */
-    function report({ mood, title, intro: opening, rows, net, netLabel, ok }, onClose) {
+    function report({ mood, title, intro: opening, rows, net, netLabel, netText = null, ok }, onClose) {
         const backdrop = el('div', 'dialog-backdrop');
         const card = el('div', 'dialog card report');
         const big = portraitCanvas();
@@ -1435,7 +1435,7 @@ export function createUI(root, state, sprites, actions) {
             list.append(li);
         }
         const total = el('p', `report-net ${net < 0 ? 'down' : 'up'}`);
-        total.append(el('span', '', netLabel), el('span', 'report-value', `${net < 0 ? '−' : net > 0 ? '+' : ''}${formatPesos(Math.abs(net))}`));
+        total.append(el('span', '', netLabel), el('span', 'report-value', netText ?? `${net < 0 ? '−' : net > 0 ? '+' : ''}${formatPesos(Math.abs(net))}`));
         const btn = el('button', 'btn btn-primary', ok);
         btn.type = 'button';
         const opened = performance.now();

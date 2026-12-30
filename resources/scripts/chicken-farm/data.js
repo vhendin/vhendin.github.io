@@ -509,12 +509,17 @@ export const OFICINA = {
  * `max`; never the last hen), set the best coop on fire (a level down),
  * and let the zorro in on their way out. No defence stops them. Then the
  * offer again.
+ * Either way el patrón hears of it: once their cut reaches `cut.max`, or
+ * after `patron.tomas` raids, his last letter asks for the finca (see
+ * bendiciones.js for the sale; a no means la ruleta rusa, and the sale
+ * goes through all the same if David lives).
  */
 export const MUCHACHOS = {
     after: [90, 150],
     every: 120,
     cut: { first: 0.05, step: 0.05, max: 0.4 },
     toma: { after: [60, 90], sooner: 0.7, hens: { first: 0.12, step: 0.06, max: 0.4 } },
+    patron: { tomas: 2 },
     parkX: 6,
 };
 
@@ -1226,9 +1231,30 @@ export const TEXT = {
         capped: (pesos, pct) => `Los muchachos took their ${pct}%: ${pesos}. "Es lo justo, patrón." Is this still my farm?`,
         shot: ['¡Pum! One of the muchachos got it at the fence. He didn\'t even take the cigarette out of his mouth.', '¡Pum! "Uno menos, patrón." I didn\'t ask them to kill it.', '¡Pum! The hens didn\'t even look up. They\'re used to it now.'],
         sicarios: 'A moto came up the road, saw the white camioneta and turned around. One of the muchachos waved at it.',
+        // El patrón's last letter: the end of a farm.
+        patron: {
+            letter: {
+                paid: 'A letter on thick paper, sealed in red wax.\n\n"Estimado don David: Me cuentan que ahora le paga la vacuna a unos muchachos que no son los míos. En esta región eso no se hace. Le compro la finca, a buen precio y sin problemas. Mis abogados pasan el lunes con los papeles.\n\nUn abrazo,\nEl Patrón"',
+                war: 'A letter on thick paper, sealed in red wax.\n\n"Estimado don David: Me cuentan que en su finca hay tiros todas las noches, y en mi carretera. Eso espanta a mis clientes. Le compro la finca, a buen precio y sin problemas. Mis abogados pasan el lunes con los papeles.\n\nUn abrazo,\nEl Patrón"',
+            },
+            sell: 'Vender la finca',
+            refuse: 'No se la vendo',
+            taken: 'Two camionetas this time, and nobody got out of them to ask. "El patrón quiere hablar con usted, don David." I know this road.',
+            survived: '"Usted tiene suerte, don David." He slid the papers across the table anyway, with a pen. The finca is his. At least I walk out of here.',
+        },
     },
     // Las Bendiciones de la Abuela (bendiciones.js): the top bar's 🙏, from the second farm on.
     bendiciones: {
+        title: 'Vender la finca',
+        intro: (ruleta) => `${ruleta ? 'The papers signed with a shaking hand. ' : 'The papers signed on Monday. '}On Sunday, la abuela takes David to confession in the pueblo, holding his arm the whole way. He kneels a long time. She counts the blessings on her rosary.`,
+        earned: (pesos) => `${pesos} earned on this farm`,
+        sins: (n) => `${n} dead on this farm. "Ay, mijo." He begs for more`,
+        noSins: 'Nobody dead on this farm. "Bendito sea Dios"',
+        fincas: (n) => (n === 1 ? 'The first farm he sold' : `Farms sold: ${n}`),
+        total: 'Bendiciones de la Abuela',
+        ok: 'Empezar de nuevo',
+        first: (n, pct) => `A new farm, one hen, and ${n} ${n === 1 ? 'blessing' : 'blessings'} from la abuela (the 🙏 at the top). Everything this farm sells pays ${pct}% more: eggs, meat, pillows, sancocho.\n\nThey stay with every farm after this one, and every farm sold adds more. But la ruleta rusa takes them with everything else.`,
+        again: (n, pct) => `A new farm. ${n} blessings from la abuela: everything sells for ${pct}% more. "Esta vez, mijo, sin muertos."`,
         chip: (n, pct) => `Bendiciones de la Abuela: ${n} ${n === 1 ? 'blessing' : 'blessings'}, everything the farm sells pays +${pct}%`,
     },
     // The pause menu (⏸, P or Esc): a card over the frozen farm (ui.js).
@@ -1396,6 +1422,7 @@ export const TEXT = {
         galleraFirst: '¡Hay pelea!',
         galleraSneak: 'El tramposo',
         muchachos: 'Los Muchachos',
+        bendiciones: 'Las Bendiciones de la Abuela',
         // David's tips that explain how the farm works (tips.js, `card`).
         homeless: 'Hens without a seat',
         oldHens: 'Old hens',

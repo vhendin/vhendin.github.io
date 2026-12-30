@@ -8,7 +8,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, INSPECTOR, MUCHACHOS, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, VEGANOS, YARD } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, BENDICIONES, ESCOPETA, GALLERA, GUARD, INSPECTOR, MUCHACHOS, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, VEGANOS, YARD } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -23,7 +23,8 @@ import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerLetter, pullTrigger, survive } from './oficina.js';
-import { answerMuchachos, endToma, tomaBurn, tomaShoot } from './muchachos.js';
+import { answerMuchachos, answerPatron, endToma, soldOff, tomaBurn, tomaShoot } from './muchachos.js';
+import { blessingsFor, sellFinca, sins } from './bendiciones.js';
 import { answerVacuna, callMayor, shooThreat, spawn, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
@@ -102,7 +103,8 @@ function startGame(audio) {
     let roulette = false; // la ruleta rusa is on: same
     let explaining = false; // David's card about something new is open: same
     let raiding = false; // los muchachos' toma is on, and then its card: same
-    const frozen = () => paused || celebrating || reporting || spinning || roulette || explaining || raiding;
+    let selling = false; // the finca is sold: la abuela's confession is open
+    const frozen = () => paused || celebrating || reporting || spinning || roulette || explaining || raiding || selling;
     // P or Esc (or the space bar, outside a button) pauses and resumes; in the pause menu P and Esc play on.
     window.addEventListener('keydown', (e) => {
         if (e.repeat || celebrating || reporting || spinning || roulette) return;
@@ -1262,6 +1264,10 @@ function startGame(audio) {
             askMuchachos();
         }
         if (event.type === 'muchachosToma') playToma();
+        if (event.type === 'muchachosLetter') {
+            sfx('ominous');
+            askPatron();
+        }
         if (event.type === 'muchachosCut' && event.pesos) {
             sfx('nope');
             scene.float(`−${formatPesos(event.pesos)}`, MUCHACHOS.parkX + 24, 120, '');
@@ -1336,6 +1342,62 @@ function startGame(audio) {
                 });
             },
         }, TEXT.muchachos.toma.night, () => sfx('bang'));
+    }
+
+    /**
+     * El patrón's last letter (it waits for an answer, a reload asks again):
+     * sell him the finca, or say no and go to la ruleta rusa, after which he
+     * has it all the same.
+     */
+    let closePatron = null;
+    function askPatron() {
+        const m = state.muchachos;
+        if (m?.letter !== 'waiting' || closePatron) return;
+        const t = TEXT.muchachos.patron;
+        const answer = (sell) => () => {
+            closePatron = null;
+            if (!answerPatron(state, sell)) return;
+            persist();
+            if (sell) return confess();
+            ui.say(t.taken, 'worried', 8000);
+            setTimeout(openRuletaRusa, 3500);
+        };
+        closePatron = ui.ask(t.letter[m.phase === 'on' ? 'paid' : 'war'], [
+            { label: t.sell, primary: true, run: answer(true) },
+            { label: t.refuse, run: answer(false) },
+        ], 'surprised');
+    }
+
+    /**
+     * Vender la finca: la abuela's confession over the farm standing still,
+     * the blessings it brings counted out; then the new farm (the save
+     * replaced, the page loaded again without the title screen).
+     */
+    function confess() {
+        if (selling || !soldOff(state)) return;
+        selling = true;
+        closeMuchachos?.();
+        const t = TEXT.bendiciones;
+        const gain = blessingsFor(state);
+        const dead = sins(state);
+        const total = state.bendiciones.n + gain.total;
+        const rows = [
+            { icon: '💰', label: t.earned(formatPesos(state.stats.earned)), value: `+${formatNumber(gain.earned)} 🙏` },
+            { icon: '🕯️', label: dead ? t.sins(formatNumber(dead)) : t.noSins, value: `+${formatNumber(gain.sins)} 🙏`, bad: dead > 0 },
+            { icon: '🏡', label: t.fincas(state.bendiciones.fincas + 1) },
+        ];
+        sfx('ominous');
+        ui.report({ mood: 'sad', title: t.title, intro: t.intro(state.muchachos?.sale === 'ruleta'), rows, netLabel: t.total, netText: `${formatNumber(total)} 🙏 · +${Math.round(total * BENDICIONES.each * 100)}%`, net: 1, ok: t.ok }, () => {
+            const next = sellFinca(state);
+            resetting = true; // the old farm saves nothing over the new one
+            S.save(next);
+            try {
+                sessionStorage.setItem(FRESH_KEY, '1');
+            } catch {
+                // No storage: the title screen shows first.
+            }
+            location.reload();
+        });
     }
 
     /** La oficina: the kid on the bicycle and the letter he drops at the gate. */
@@ -1414,6 +1476,12 @@ function startGame(audio) {
                 return true;
             },
             survived() {
+                // A no to el patrón's offer for the finca: he has it all the same.
+                if (state.muchachos?.sale === 'ruleta') {
+                    state.oficina.ruleta = false;
+                    persist();
+                    return TEXT.muchachos.patron.survived;
+                }
                 const sting = survive(state);
                 persist();
                 if (sting.kind === 'cash' && sting.pesos) return t.stings.cash(formatPesos(sting.pesos));
@@ -1431,6 +1499,7 @@ function startGame(audio) {
             }
             roulette = false;
             goalsFrom = Math.max(goalsFrom, performance.now() + 3000);
+            if (soldOff(state)) confess();
         });
     }
 
@@ -1716,7 +1785,20 @@ function startGame(audio) {
     // La oficina's unanswered letter, or la ruleta rusa it led to, is still waiting after a reload.
     setTimeout(() => (state.oficina?.ruleta ? openRuletaRusa() : askLetter()), 1500);
     // So is los muchachos' offer at the gate, or the raid they were on.
-    setTimeout(() => (state.muchachos?.phase === 'toma' ? playToma() : askMuchachos()), 2000);
+    setTimeout(() => {
+        if (soldOff(state)) confess();
+        else if (state.muchachos?.letter === 'waiting') askPatron();
+        else if (state.muchachos?.phase === 'toma') playToma();
+        else askMuchachos();
+    }, 2000);
+    // A new farm after a sale: what la abuela's blessings do (a card the first time).
+    if (state.bendiciones.n && state.stats.played < 5) {
+        const t = TEXT.bendiciones;
+        const pct = Math.round(state.bendiciones.n * BENDICIONES.each * 100);
+        setTimeout(() => {
+            if (!explainFirst('bendiciones', t.first(state.bendiciones.n, pct), 'idle')) ui.say(t.again(state.bendiciones.n, pct), 'happy', 9000);
+        }, 3000);
+    }
 
     // ?test: a handle for the browser tests (tools/egg-finca-e2e.mjs), so they
     // can skip ahead in game time, shoot, and read the farm. Not used in play.

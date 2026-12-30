@@ -14,7 +14,15 @@
  *   asked – their jefe has made the offer before;
  *   tomas – raids so far;
  *   toma  – the raid on now: { shot, burnt }, what it has done already (null:
- *           not yet), so a reload in the middle doesn't do it twice.
+ *           not yet), so a reload in the middle doesn't do it twice;
+ *   letter – el patrón's last letter: 'due' (it comes at the next step),
+ *           'waiting' (an answer is owed: a reload asks again) or null;
+ *   sale   – David's answer to el patrón: 'sell' (the confession is next: a
+ *           reload goes straight to it) or 'ruleta' (la ruleta rusa, through
+ *           oficina.ruleta; if he lives, the finca is sold all the same).
+ *
+ * Their cut reaching its top, or the raids reaching MUCHACHOS.patron.tomas,
+ * bring the letter; everything else waits while it does.
  *
  * While they're on: rollStopper and stopperById (state.js) hand every fox and
  * chucha to them, la vacuna doesn't come (vacunaDue), los sicarios turn back
@@ -37,6 +45,7 @@ export const MUCHACHOS_STOPPER = { id: 'muchachos', fence: true, stop: 1, name: 
  * Their clock (`dt` game seconds). Returns an event for main.js, or null:
  * { type: 'muchachosOffer' } when the jefe gets to the gate the first time,
  * { type: 'muchachosToma' } when the raid comes after a no,
+ * { type: 'muchachosLetter', why: 'paid' | 'war' } when el patrón writes,
  * { type: 'muchachosCut', pesos, share, next } at a collection (`share` what
  * they took this time, `next` the next one's).
  */
@@ -46,7 +55,11 @@ export function stepMuchachos(state, dt) {
         state.muchachos = { phase: 'coming', timer: rand(...MUCHACHOS.after), cut: 0, since: 0 };
     }
     const m = state.muchachos;
-    if (m.phase === 'offer' || m.phase === 'toma') return null;
+    if (m.letter === 'due') {
+        m.letter = 'waiting';
+        return { type: 'muchachosLetter', why: m.phase === 'on' ? 'paid' : 'war' };
+    }
+    if (m.letter || m.sale || m.phase === 'offer' || m.phase === 'toma') return null;
     if ((m.timer -= dt) > 0) return null;
     if (m.phase === 'refused') {
         Object.assign(m, { phase: 'toma', toma: { shot: null, burnt: null } });
@@ -73,6 +86,7 @@ function collect(state, times) {
     m.since = state.stats.earned;
     m.cut = Math.min(MUCHACHOS.cut.max, m.cut + MUCHACHOS.cut.step * times);
     m.timer += MUCHACHOS.every * times;
+    if (share >= MUCHACHOS.cut.max) m.letter = 'due'; // el patrón hears who David pays now
     return { type: 'muchachosCut', pesos, share, next: m.cut };
 }
 
@@ -145,7 +159,29 @@ export function endToma(state) {
     m.tomas = (m.tomas || 0) + 1;
     state.stats.tomas = (state.stats.tomas || 0) + 1;
     Object.assign(m, { phase: 'offer', toma: null });
+    // Enough shooting on his road: el patrón writes instead of the jefe asking again.
+    if (m.tomas >= MUCHACHOS.patron.tomas) Object.assign(m, { phase: 'refused', letter: 'due' });
     const b = t.burnt || null;
     const pesos = rebuyCost(state, t.shot || 0) + (b ? COOP_LEVELS[b.from].cost : 0);
     return { hens: t.shot || 0, coop: b ? { from: COOP_LEVELS[b.from].name, to: COOP_LEVELS[b.from - 1].name } : null, pesos, tomas: m.tomas };
 }
+
+/* ---------- el patrón's last letter ---------- */
+
+/**
+ * The answer to el patrón: true sells him the finca (bendiciones.js does the
+ * rest), false takes David to la ruleta rusa (oficina.ruleta), after which
+ * the finca is his all the same. Returns false if no letter was waiting.
+ */
+export function answerPatron(state, sell) {
+    const m = state.muchachos;
+    if (m?.letter !== 'waiting') return false;
+    m.letter = null;
+    m.sale = sell ? 'sell' : 'ruleta';
+    if (sell) return true;
+    state.oficina = { dead: 0, level: 0, letter: null, deal: false, ...state.oficina, ruleta: true };
+    return true;
+}
+
+/** The finca is el patrón's: David said yes, or lived through la ruleta rusa after a no. The confession and the new farm are next (main.js). */
+export const soldOff = (state) => state.muchachos?.sale === 'sell' || (state.muchachos?.sale === 'ruleta' && !state.oficina?.ruleta);
