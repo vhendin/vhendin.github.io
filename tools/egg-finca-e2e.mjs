@@ -40,7 +40,7 @@ const GAME = join(ROOT, 'resources/scripts/chicken-farm');
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const S = await import(join(GAME, 'state.js'));
 const GA = await import(join(GAME, 'gallera.js'));
-const { CHANNELS, GALLERA, OFICINA, ROAD_Y, SAVE_KEY, TEXT } = await import(join(GAME, 'data.js'));
+const { CHANNELS, GALLERA, OFICINA, ROAD_Y, SAVE_KEY, TEXT, YARD } = await import(join(GAME, 'data.js'));
 const T = TEXT.oficina;
 
 /* ---------- saves ---------- */
@@ -176,6 +176,85 @@ const SCENARIOS = [
             t.check(await t.farm((f) => f.frozen() && f.state.tips.includes('ruleta')), 'la ruleta\'s card, over the still farm');
             await t.click(TEXT.explainOk);
             t.check(await t.farm((f) => !f.frozen()), 'closed, the farm runs again');
+        },
+    },
+    {
+        name: 'taser: the boys zap a zorro at the fence, or themselves, a hen, Firulais or the Recogetrón',
+        save: () => {
+            const s = endGame();
+            s.workers.push('sobrino', 'robot');
+            s.perks.push('taser');
+            s.defences.push('firulais');
+            return s;
+        },
+        async run(t) {
+            const T = TEXT.taser;
+            // A zorro at the fence for the boys, the sobrino free and close; run until he's nearly there, then rig the zap's roll.
+            const zorro = async (roll) => {
+                await t.farm((f) => import(new URL('resources/scripts/chicken-farm/threats.js', location.href)).then((M) => {
+                    f.world.threat = null;
+                    for (const w of f.world.workers) if (w.id === 'sobrino') Object.assign(w, { mode: 'idle', work: 1e6, x: 150, y: 120 });
+                    M.spawn(f.world, 'fox', 'taser');
+                    f.world.threat.x = 160;
+                }));
+                for (let i = 0; i < 60 && !await t.farm((f, top) => f.world.threat?.zapper && Math.hypot(f.world.threat.zapper.x - f.world.threat.x, f.world.threat.zapper.y - top) < 12, YARD.top + 2); i++) await t.farm((f) => f.advance(0.05));
+                t.check(await t.farm((f) => f.world.threat?.zapper?.mode === 'taser'), 'the sobrino runs at it, the warning holding');
+                // Firulais and the Recogetrón come over to watch (further off, a mishap would be the boy's own).
+                await t.farm((f) => {
+                    const w = f.world.threat.zapper;
+                    for (const e of [f.world.pets.find((p) => p.kind === 'dog'), f.world.workers.find((r) => r.id === 'robot')]) if (e) Object.assign(e, { x: w.x + 12, y: w.y + 6 });
+                });
+                await t.rig(roll);
+                await t.farm((f) => f.advance(0.5));
+                await t.rig(null);
+            };
+            await zorro(0.99);
+            t.check(await t.farm((f) => f.world.threat?.stopped === 'taser' || (!f.world.threat && f.state.hens === 150)), 'a clean zap: the zorro runs');
+            t.check(T.zapped.fox.map((line) => line('El sobrino')).includes(await t.text('.bubble')), 'and David says so');
+            await zorro(0.01);
+            t.check(await t.farm((f) => f.world.workers.find((w) => w.id === 'sobrino').mode === 'zapped' && f.world.threat?.phase === 'hunt'), 'he zapped himself: flat on the grass, the zorro in');
+            t.check((await t.text('.bubble')).includes('zapped himself'), 'David: he says he\'s fine');
+            const hens = await t.farm((f) => f.state.hens);
+            await zorro(0.1);
+            t.check(await t.farm((f, n) => f.state.hens < n, hens) && (await t.text('.bubble')).includes('Pollo a la brasa'), 'a hen instead: pollo a la brasa (and the zorro gets in)');
+            await t.farm((f) => import(new URL('resources/scripts/chicken-farm/data.js', location.href)).then((D) => { D.TASER.fried = 0; }));
+            const gold = await t.farm((f) => f.state.groundEggs.filter((e) => e.gold).length);
+            await zorro(0.1);
+            t.check(await t.farm((f, n) => f.state.groundEggs.filter((e) => e.gold).length > n, gold), 'or she lays a golden egg on the spot');
+            await zorro(0.17);
+            t.check(await t.farm((f) => f.state.sulk.dog > 0 && f.world.pets.find((p) => p.kind === 'dog').hidden), 'Firulais zapped: under the house');
+            t.check(await t.farm(async (f) => (await import(new URL('resources/scripts/chicken-farm/state.js', location.href))).stopChance(f.state, 'fox') < 0.6), 'and stopping nothing');
+            await zorro(0.22);
+            t.check(await t.farm((f) => f.state.haywire > 0 && !f.state.robotBroken), 'the Recogetrón zapped: running wild');
+            await t.farm((f) => { f.world.threat = null; f.advance(31); });
+            t.check(await t.farm((f) => f.state.robotBroken), 'then broken');
+            await t.farm((f) => f.advance(150));
+            t.check(await t.farm((f) => !f.state.sulk.dog && !f.world.pets.find((p) => p.kind === 'dog').hidden), 'Firulais comes back out later');
+            // On the phone, nobody notices: the warning runs out and it gets in.
+            await t.farm((f) => import(new URL('resources/scripts/chicken-farm/threats.js', location.href)).then((M) => {
+                for (const w of f.world.workers) if (w.id === 'sobrino') Object.assign(w, { mode: 'phone', timer: 1e6 });
+                M.spawn(f.world, 'fox', 'taser');
+                f.advance(6);
+            }));
+            t.check(await t.farm((f) => f.world.threat && !f.world.threat.zapper && (f.world.threat.phase === 'hunt' || f.world.threat.killed > 0)), 'the sobrino on his phone: the zorro gets in');
+        },
+    },
+    {
+        name: 'chatter: a tap on the goal shows where to buy it, and David tires of golden eggs',
+        save: () => Object.assign(endGame(), { goal: 29, goalOpen: true }, { planta: { ...endGame().planta, level: 1 } }),
+        async run(t) {
+            await t.page.locator('.goal').click();
+            const bubble = await t.text('.bubble');
+            t.check(bubble.includes('Build the line with a cold room') && bubble.includes(TEXT.goalWhere.planta), 'the goal says it\'s in la planta\'s panel');
+            t.check(await t.page.locator('.coop-chip.tip-glow').count() === 1, 'and la planta\'s button lights up');
+            const said = [];
+            for (let i = 0; i < 6; i++) {
+                await t.farm((f) => { f.world.events.push({ type: 'golden', egg: { x: 100, y: 120 } }); f.advance(0.05); });
+                said.push(await t.farm((f) => f.state.said.golden || 0));
+            }
+            t.check(said.join() === '1,2,3,3,3,3', `the golden egg: said three times, then not (${said.join()})`);
+            await t.reloadKeepingState();
+            t.check(await t.farm((f) => f.state.said.golden === 3), 'and it stays said');
         },
     },
     {
