@@ -29,6 +29,8 @@
  * La abuela keeps sewing pillows (and the hens keep being plucked, if they are).
  * La gallera rests: its gallos heal, no rival comes, and one waiting goes
  * home once his time is up (galleraAway); a fight in the pit ends live.
+ * Los muchachos guard the farm and take their cut on their clock; their jefe's
+ * offer waits at the gate for David's return.
  *
  * An absence longer than OFFLINE.reportAfter is David's vacation: the
  * helpers slack (OFFLINE.work) and he spends whatever the farm made beyond
@@ -41,6 +43,7 @@
 import { AREA_W, CHANNELS, DISEASE, EGG, HEN, NEIGHBOUR, OFFLINE, THREATS } from './data.js';
 import { galleraAway } from './gallera.js';
 import { sicariosAway } from './sicarios.js';
+import { stepMuchachos } from './muchachos.js';
 import {
     candadoStops, startApagon, diseaseDue, freeCorral, meatStolen, stealMeat, inspectorDemand, inspectorFails, loseSickHen, payInspector, plantaThreatDue, processPlanta, tickPlanta, stepDown, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
@@ -70,7 +73,7 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 
 /**
  * Run `seconds` of time away on `state` (only the first OFFLINE.maxHours count).
- * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, almohadas, almohadaEarned, spent, spoiled, fines, seized, hungry, killed, eaten, stopped, vacuna, inspector, freed, stolen, sicarios, apagon, diesel, sick, rebuy, net }
+ * Returns what happened: { away, seconds, vacation, laid, collected, sold, earned, meat, meatEarned, almohadas, almohadaEarned, spent, spoiled, fines, seized, hungry, killed, eaten, stopped, vacuna, inspector, freed, stolen, sicarios, apagon, diesel, sick, muchachos, rebuy, net }
  * (`away` is the real absence, `seconds` the part that was simulated, `earned`
  * the pesos from egg sales, `meatEarned` from la planta's pieces (`meat`) and
  * `almohadaEarned` from la abuela's pillows (`almohadas`), `net`
@@ -82,7 +85,7 @@ const VISIT = (NEIGHBOUR.every[0] + NEIGHBOUR.every[1]) / 2 + (2 * NEIGHBOUR.gat
 export function catchUp(state, seconds, live = {}) {
     const total = Math.floor(Math.min(seconds, OFFLINE.maxHours * 3600));
     const vacation = seconds >= OFFLINE.reportAfter;
-    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, seized: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, freed: 0, stolen: 0, sicarios: 0, apagon: 0, diesel: 0, sick: 0, rebuy: 0, net: 0 };
+    const report = { away: seconds, seconds: total, vacation, laid: 0, collected: 0, sold: 0, earned: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, spent: 0, spoiled: 0, fines: 0, seized: 0, hungry: false, killed: 0, eaten: 0, stopped: 0, vacuna: 0, inspector: 0, freed: 0, stolen: 0, sicarios: 0, apagon: 0, diesel: 0, sick: 0, muchachos: 0, rebuy: 0, net: 0 };
     const once = new Set(); // la planta's threats that came already: each comes once per absence
     if (total < 1) return report;
     state.stats.away += seconds; // for tuning: the time away, past the cap too
@@ -183,6 +186,9 @@ export function catchUp(state, seconds, live = {}) {
         report.almohadas += pillows.count;
         report.almohadaEarned += pillows.pesos;
         stepChannels(state, report, live);
+        // Los muchachos come by for their cut while he's away too.
+        const muchachos = stepMuchachos(state, 1);
+        if (muchachos?.type === 'muchachosCut') report.muchachos += muchachos.pesos;
     }
 
     galleraAway(state, total);

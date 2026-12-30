@@ -8,7 +8,7 @@
  * is hidden or closed; time away is caught up on return (offline.js).
  */
 
-import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, INSPECTOR, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, VEGANOS, YARD } from './data.js';
+import { AREA_W, AREAS, AUTOSAVE_MS, BASKETS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, INSPECTOR, MUCHACHOS, NEIGHBOUR, OFFLINE, PLANTA, RULETA, TEXT, TICK_MS, VEGANOS, YARD } from './data.js';
 import { createAudio } from './audio.js';
 import { catchUp } from './offline.js';
 import { renderGallery } from './render.js';
@@ -23,6 +23,7 @@ import { collectGoal, stepGoals } from './goals.js';
 import { answerFamily, answerPolice, canShoot, fire } from './escopeta.js';
 import { applySlice, rollSlice } from './ruleta.js';
 import { answerLetter, pullTrigger, survive } from './oficina.js';
+import { answerMuchachos } from './muchachos.js';
 import { answerVacuna, callMayor, shooThreat, syncPets } from './threats.js';
 import { cullHen, limeCoops, sickHenAt, vaccinateAll, vultureAt } from './disease.js';
 import { buyBroilers, sendHens } from './planta.js';
@@ -745,6 +746,7 @@ function startGame(audio) {
             if (event.type.startsWith('gallera')) onGallera(event);
             if (event.type.startsWith('sicarios')) onSicarios(event);
             if (event.type.startsWith('oficina')) onOficina(event);
+            if (event.type.startsWith('muchachos')) onMuchachos(event);
             if (event.type === 'policeIgnored') {
                 closePolice?.();
                 ui.say(TEXT.escopeta.police.ignored(formatPesos(event.paid)), 'worried', 7000);
@@ -808,7 +810,11 @@ function startGame(audio) {
         if (type === 'threatWarn') {
             if (!explainFirst(`threat-${kind}`, TEXT.threatFirst[kind])) ui.say(pick(TEXT.threatWarn[kind]), 'surprised', 5000);
         }
-        if (type === 'threatStopped') {
+        if (type === 'threatStopped' && event.by === 'muchachos') {
+            sfx('bang');
+            scene.muchachosFire(event.x, event.y);
+            ui.say(pick(TEXT.muchachos.shot), 'worried', 6000);
+        } else if (type === 'threatStopped') {
             sfx({ tap: 'shoo', firulais: 'bark', electrica: 'zap', gallo: 'crow' }[event.by] || 'shoo');
             if (event.by === 'tap') {
                 scene.float('¡Fuera!', event.x, event.y - 14, '');
@@ -1244,6 +1250,44 @@ function startGame(audio) {
      * (a streak, and feathers if a hen fell, or a ding off the tower), the
      * getaway, and a moto stopped at the checkpoint.
      */
+    /**
+     * Los Muchachos: their jefe's offer at the gate (it waits for an answer, a
+     * reload asks again), and their colaboración when they come for it.
+     */
+    function onMuchachos(event) {
+        const t = TEXT.muchachos;
+        if (event.type === 'muchachosOffer') {
+            sfx('ominous');
+            askMuchachos();
+        }
+        if (event.type === 'muchachosCut' && event.pesos) {
+            sfx('nope');
+            scene.float(`−${formatPesos(event.pesos)}`, MUCHACHOS.parkX + 24, 120, '');
+            const pct = (share) => Math.round(share * 100);
+            ui.say(event.share >= MUCHACHOS.cut.max ? t.capped(formatPesos(event.pesos), pct(event.share)) : t.cut(formatPesos(event.pesos), pct(event.share), pct(event.next)), 'worried', 8000);
+        }
+    }
+    let closeMuchachos = null;
+    function askMuchachos() {
+        if (state.muchachos?.phase !== 'offer' || closeMuchachos) return;
+        const t = TEXT.muchachos;
+        const answer = (yes) => () => {
+            closeMuchachos = null;
+            if (!answerMuchachos(state, yes)) return;
+            if (yes) {
+                sfx('buy');
+                if (!explainFirst('muchachos', t.first, 'worried')) ui.say(t.accepted, 'worried', 9000);
+            } else ui.say(t.refused, 'worried', 8000);
+            persist();
+        };
+        scene.centerOn(MUCHACHOS.parkX + 60);
+        closeMuchachos = ui.ask(state.muchachos.asked ? t.again : t.offer, [
+            { label: t.accept, primary: true, run: answer(true) },
+            { label: t.refuse, run: answer(false) },
+        ], 'worried');
+        state.muchachos.asked = true;
+    }
+
     /** La oficina: the kid on the bicycle and the letter he drops at the gate. */
     function onOficina(event) {
         if (event.type === 'oficinaComing') ui.say(TEXT.oficina.coming, 'worried', 7000);
@@ -1371,7 +1415,7 @@ function startGame(audio) {
             if (event.riders === 2 && !event.people) ui.say(event.hens ? t.gone(event.hens) : t.goneNone, 'sad', 9000); // after a shot nephew or neighbour, David's line about them stays up
             if (event.hens) setTimeout(() => sfx('sad'), 400);
         }
-        if (event.type === 'sicariosStopped') ui.say(t.stopped, 'happy', 8000);
+        if (event.type === 'sicariosStopped') ui.say(event.by === 'muchachos' ? TEXT.muchachos.sicarios : t.stopped, 'happy', 8000);
     }
 
     /** A tap on a rival gallero away from the pit, on his way to the cages or back: caught. Returns true if he was there. */
@@ -1566,6 +1610,7 @@ function startGame(audio) {
             report.fines && { icon: '📋', label: t.fines, value: `−${formatPesos(report.fines)}`, bad: true },
             report.seized && { icon: '🚨', label: t.seized, value: `−${formatPesos(report.seized)}`, bad: true },
             report.vacuna && { icon: '🕶️', label: t.vacuna, value: `−${formatPesos(report.vacuna)}`, bad: true },
+            report.muchachos && { icon: '🛻', label: t.muchachos, value: `−${formatPesos(report.muchachos)}`, bad: true },
             report.inspector && { icon: '🥼', label: t.inspector, value: `−${formatPesos(report.inspector)}`, bad: true },
             report.freed && { icon: '🪧', label: t.freed(report.freed), bad: true },
             report.stolen && { icon: '🥷', label: t.stolen, value: formatNumber(report.stolen), bad: true },
@@ -1620,6 +1665,8 @@ function startGame(audio) {
 
     // La oficina's unanswered letter, or la ruleta rusa it led to, is still waiting after a reload.
     setTimeout(() => (state.oficina?.ruleta ? openRuletaRusa() : askLetter()), 1500);
+    // So is los muchachos' offer at the gate.
+    setTimeout(askMuchachos, 2000);
 
     // ?test: a handle for the browser tests (tools/egg-finca-e2e.mjs), so they
     // can skip ahead in game time, shoot, and read the farm. Not used in play.

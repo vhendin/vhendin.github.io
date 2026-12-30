@@ -8,6 +8,7 @@
 import {
     ADDONS, AREA_W, AREAS, BASKET_WARN, BASKETS, BELT, BENDICIONES, BOOSTS, CHANNELS, CHUCHA, COOP_LEVELS, COOP_SELL, DEFENCES, DISEASE, EGG, ESCOPETA, FEED_ORDER, FOX, GALLERA, GUARD, HEN, INCUBATOR, INSPECTOR, NEIGHBOUR, OFICINA, OLD_HENS, PERKS, PLANTA, RULETA, SAVE_KEY, SHOP, SPEEDS, START, THREATS, UPGRADE_GROWTH, VACUNA, VEGANOS, WORKERS, LADRON, APAGON,
 } from './data.js';
+import { guarded, MUCHACHOS_STOPPER } from './muchachos.js';
 
 export function createState() {
     return {
@@ -27,6 +28,7 @@ export function createState() {
         planta: null, // la planta de beneficio once bought: see buyPlanta
         gallera: null,
         oficina: null, // { dead, level, letter, deal } once la gallera is built: see oficina.js
+        muchachos: null, // los muchachos from the Coliseo on: see muchachos.js
         sicarios: null, // { timer } from the first win in the pit: game seconds to the sicarios' next visit (sicarios.js) // la gallera once built: see gallera.js
         coops: [{ level: 0, addons: [], slot: 0 }], // left to right; `slot` = its index in coopSlots(), `tray` = eggs in its roll-out tray
         belt: false, // the banda transportadora is bought
@@ -59,7 +61,7 @@ export function createState() {
         bendiciones: { n: 0, fincas: 0, earned: 0 }, // what selling farms left him: blessings, farms sold, pesos earned on them (bendiciones.js)
         // For tuning (the pause menu's Copy save): a sample every minute of play, [played, away, earned, pesos, hens] (recordPlay).
         history: [],
-        stats: { played: 0, away: 0, goalsAt: {}, laid: 0, collected: 0, sold: 0, earned: 0, sancocho: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0, peleas: 0, peleasWon: 0, apostado: 0, galleraNet: 0, gallosLost: 0, tramposos: 0, envenenados: 0, sicarios: 0, sicariosKilled: 0, retenes: 0, cartas: 0, lavado: 0, incautado: 0, muertos: 0 },
+        stats: { played: 0, away: 0, goalsAt: {}, laid: 0, collected: 0, sold: 0, earned: 0, sancocho: 0, rotted: 0, killed: 0, died: 0, eaten: 0, vacuna: 0, broken: 0, boosts: 0, spins: 0, shots: 0, police: 0, wages: 0, sick: 0, culled: 0, cal: 0, vet: 0, beneficiados: 0, engorde: 0, meat: 0, meatEarned: 0, almohadas: 0, almohadaEarned: 0, inspector: 0, sealed: 0, empanadas: 0, freed: 0, stolen: 0, locked: 0, apagones: 0, apagonLost: 0, diesel: 0, generated: 0, peleas: 0, peleasWon: 0, apostado: 0, galleraNet: 0, gallosLost: 0, tramposos: 0, envenenados: 0, sicarios: 0, sicariosKilled: 0, retenes: 0, cartas: 0, lavado: 0, incautado: 0, muertos: 0, muchachos: 0 },
     };
 }
 
@@ -801,7 +803,8 @@ export function plantaThreatDue(state, kind, dt) {
     p.timers[kind] -= dt;
     if (p.timers[kind] > 0) return false;
     p.timers[kind] = rand(...def.every);
-    return true;
+    // Los muchachos keep the thieves and the vegans away (not the inspector, nor the power).
+    return !(guarded(state) && (kind === 'ladron' || kind === 'veganos'));
 }
 
 /** What la planta makes in a minute at full speed at its level, in pesos: the yardstick for its threats' prices. */
@@ -1158,8 +1161,8 @@ export function vacunaDue(state, dt) {
         if (state.pesos < VACUNA.minPesos) return false;
         state.vacunaTimer = rand(...VACUNA.first);
     }
-    // In business with la oficina, he never comes again.
-    if (state.oficina?.deal) return false;
+    // In business with la oficina, or under los muchachos' protection, he never comes again.
+    if (state.oficina?.deal || guarded(state)) return false;
     state.vacunaTimer -= dt;
     if (state.vacunaTimer > 0) return false;
     state.vacunaTimer = rand(...VACUNA.every) * (angryOficina(state) ? OFICINA.often : 1);
@@ -1266,12 +1269,13 @@ function guards(state, kind) {
     const fence = owned.filter((d) => d.fence).sort((a, b) => b.stop - a.stop)[0] || null;
     const guard = GALLERA.guard.threats.includes(kind) && state.gallera?.gallos.find((g) => g.guard);
     const gallo = guard ? { id: 'gallo', pet: 'gallo', name: guard.name, stop: state.gallera.espuelas.includes('navajas') ? GALLERA.guard.navajas : GALLERA.guard.stop } : null;
-    return { fence, pet: owned.find((d) => d.pet) || null, gallo };
+    return { fence, pet: owned.find((d) => d.pet) || null, gallo, muchachos: guarded(state) ? MUCHACHOS_STOPPER : null };
 }
 
 /** The chance a threat of `kind` is stopped before it gets in (0–1). */
 export function stopChance(state, kind) {
-    const { fence, pet, gallo } = guards(state, kind);
+    const { fence, pet, gallo, muchachos } = guards(state, kind);
+    if (muchachos) return 1;
     return 1 - (1 - (fence?.stop || 0)) * (1 - (pet?.stop || 0)) * (1 - (gallo?.stop || 0));
 }
 
@@ -1282,7 +1286,8 @@ export function stopperById(state, kind, id) {
 
 /** Roll which defence stops this threat: the pet goes first, then the gallo de patio, then the fence. Returns its def, or null. */
 export function rollStopper(state, kind) {
-    const { fence, pet, gallo } = guards(state, kind);
+    const { fence, pet, gallo, muchachos } = guards(state, kind);
+    if (muchachos) return muchachos;
     if (pet && Math.random() < pet.stop) return pet;
     if (gallo && Math.random() < gallo.stop) return gallo;
     if (fence && Math.random() < fence.stop) return fence;

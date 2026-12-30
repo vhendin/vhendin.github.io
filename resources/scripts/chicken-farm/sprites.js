@@ -1383,15 +1383,16 @@ function mensajero({ pedal = false } = {}) {
 
 /**
  * La oficina's camioneta (46×24, facing right): a big dark SUV with tinted
- * windows, roof rails and chrome. `bob` lifts the body a pixel.
+ * windows, roof rails and chrome. `bob` lifts the body a pixel; `body` is its
+ * paint (los muchachos' is white).
  */
-function camioneta({ bob = 0 } = {}) {
+function camioneta({ bob = 0, body = 'A' } = {}) {
     const h = 24;
     const p = paint(46, h);
     const y0 = 3 - bob;
-    p.rect(1, y0 + 7, 44, 10, 'A'); // body
-    p.rect(4, y0, 31, 8, 'A'); // cabin
-    p.rect(35, y0 + 3, 3, 5, 'A'); // windscreen slope
+    p.rect(1, y0 + 7, 44, 10, body); // body
+    p.rect(4, y0, 31, 8, body); // cabin
+    p.rect(35, y0 + 3, 3, 5, body); // windscreen slope
     p.rect(3, y0 - 1, 29, 1, 'a'); // roof rails
     for (const x of [6, 16, 26]) p.rect(x, y0 + 2, 8, 5, 'k'); // tinted windows
     p.rect(35, y0 + 4, 2, 3, 'k'); // windscreen
@@ -1507,6 +1508,43 @@ const guardSleep = [
     '.BBBBBBBn.......',
     '.BBByBBB........',
     '.BBBBBBB........',
+];
+
+/** One of los muchachos (16×16): black cap, dark glasses, stubble, a camouflage shirt, jeans, a rifle (held across, or aimed to the right). */
+const muchachoLegs = [
+    '....BBBBB.......',
+    '....BB.BB.......',
+    '....BB.BB.......',
+    '....BB.BB.......',
+    '...kkk.kkk......',
+];
+const muchachoIdle = [
+    '....kkkk........',
+    '...kkkkkkk......',
+    '....kkpkk.......',
+    '....pppp........',
+    '....PPPP........',
+    '.....pp......A..',
+    '...GgGGgG...A...',
+    '..GGgGGGgG.A....',
+    '..pGGgGGpnA.....',
+    '...gGGGgGA......',
+    '...GGgGGn.......',
+    ...muchachoLegs,
+];
+const muchachoAim = [
+    '....kkkk........',
+    '...kkkkkkk......',
+    '....kkpkk.......',
+    '....pppp........',
+    '....PPPPnnAAAAAA',
+    '.....ppp..A.....',
+    '...GgGGgp.......',
+    '..GGgGGGgG......',
+    '..GGGgGGGG......',
+    '...gGGGgG.......',
+    '...GGgGGG.......',
+    ...muchachoLegs,
 ];
 
 /** A dead animal: the live sprite upside down, legs in the air. */
@@ -1885,6 +1923,8 @@ export const SPRITES = {
     mensajeroDead: { outline: true, frames: { idle: lyingDown(sobrino({ cap: 'r', shirt: 'c' })) } },
     lavado: { outline: true, frames: { idle: camioneta(), b: camioneta({ bob: 1 }) } },
     lavadoWreck: { outline: true, frames: { idle: charred(camioneta(), { cargo: 1, hubs: 19 }) } },
+    muchachosTruck: { outline: true, frames: { idle: camioneta({ body: 'c' }), b: camioneta({ body: 'c', bob: 1 }) } },
+    muchacho: { outline: true, frames: { idle: muchachoIdle, aim: muchachoAim } },
     patron: { outline: false, frames: { idle: patron } },
     revolver: { outline: true, frames: { idle: revolver } },
     // The vegans at the corral, each with a placard, and shot (lying on the road, the placard beside them).

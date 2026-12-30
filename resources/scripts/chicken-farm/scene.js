@@ -12,7 +12,7 @@
  * is DOM on top of the canvas so it stays crisp.
  */
 
-import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, PLANTA, ROAD_Y, SICARIOS, THREATS, YARD } from './data.js';
+import { AREA_W, AREAS, CHANNELS, COOP_LEVELS, EGG, ESCOPETA, GALLERA, GUARD, MUCHACHOS, PLANTA, ROAD_Y, SICARIOS, THREATS, YARD } from './data.js';
 import { sicarioMuzzle } from './sicarios.js';
 import { corralHens } from './planta.js';
 import { galleraDef, rivalSpot } from './gallera.js';
@@ -764,6 +764,29 @@ export function createScene(host, sprites, world, { onTap }) {
         }
     }
 
+    /* ---------- los muchachos at the gate ---------- */
+
+    const MUCHACHO = { x: MUCHACHOS.parkX + 43, y: ROAD_Y + 1 }; // the one who shoots, in front of the camioneta's bonnet
+    let muchachoAim = null; // { x, until }: he aims at a threat he shoots, for a moment
+
+    /** Their white camioneta parked on the road by the house (from the offer on), one of them by its door, the other in front. */
+    function drawMuchachos(things) {
+        const m = state.muchachos;
+        if (m?.phase !== 'offer' && m?.phase !== 'on') return;
+        const truck = sprites.muchachosTruck.idle;
+        things.push([ROAD_Y + 0.4, truck, MUCHACHOS.parkX + truck.width / 2, SCENE_H, false]);
+        things.push([ROAD_Y + 0.8, sprites.muchacho.idle, MUCHACHOS.parkX + 18, MUCHACHO.y, true]);
+        const aim = muchachoAim && performance.now() < muchachoAim.until ? muchachoAim : null;
+        things.push([ROAD_Y + 0.8, sprites.muchacho[aim ? 'aim' : 'idle'], MUCHACHO.x, MUCHACHO.y, aim ? aim.x < MUCHACHO.x : false]);
+    }
+
+    /** One of them shoots a threat at (x, y): he aims, a streak from his rifle. */
+    function muchachosFire(x, y) {
+        muchachoAim = { x, until: performance.now() + 900 };
+        const left = x < MUCHACHO.x;
+        tracer({ x: MUCHACHO.x + (left ? -8 : 8), y: MUCHACHO.y - 12 }, x, y - 4);
+    }
+
     /** True if a tap (world px) is on la gallera, its cages or the rival gallero. */
     function galleraAt(x, y) {
         const g = state.gallera;
@@ -1016,6 +1039,7 @@ export function createScene(host, sprites, world, { onTap }) {
         if (hasDefence(state, 'camaras') || hasDefence(state, 'palanca')) things.push([GATE_POST.y, () => drawGatePost(time)]);
         if (hasDefence(state, 'policias')) things.push([ROAD_Y - 8, drawBumps]);
         drawSicarios(time, things);
+        drawMuchachos(things);
         // A boost in the yard: it bobs, and blinks in its last seconds.
         const b = world.boost;
         if (b && !(b.life < 5 && Math.floor(time / 150) % 2)) {
@@ -1355,7 +1379,7 @@ export function createScene(host, sprites, world, { onTap }) {
     /** La escopeta's aim: a crosshair over the farm while the next tap is a shot. */
     const setAiming = (on) => wrap.classList.toggle('aiming', on);
 
-    return { draw, rebuild, float, blast, explode, tracer, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, galleraAt, galleraDone: (won) => { galleraOver = { won, until: null }; }, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
+    return { draw, rebuild, float, blast, explode, tracer, muchachosFire, panTo, setAiming, centerOn: (x) => panTo(x - viewW / 2), centerX: () => camX + viewW / 2, coopAt, towerAt, plantaAt, galleraAt, galleraDone: (won) => { galleraOver = { won, until: null }; }, incubatorAt, basketAt, onScreen, slotAt, setPlacing: (slots) => { placing = slots; }, basketX: BASKET_SPOT.x, deliver, element: wrap };
 }
 
 /* ---------- static layers ---------- */

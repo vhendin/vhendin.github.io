@@ -164,8 +164,14 @@ function stepWarn(world, t, real) {
     world.events.push({ type: 'threatIn', kind: t.kind, x: t.x });
 }
 
-/** It runs off: stopped by a defence (`by` = its id) or a tap ('tap'), or done (null). */
+/** It runs off: stopped by a defence (`by` = its id) or a tap ('tap'), or done (null). Los muchachos shoot it dead at the fence instead. */
 function flee(world, t, by) {
+    if (by === 'muchachos') {
+        world.corpses.push({ x: t.x, y: t.y, flip: t.flip, time: THREATS.corpse, kind: t.kind });
+        world.threat = null;
+        world.events.push({ type: 'threatStopped', kind: t.kind, by, x: t.x, y: t.y });
+        return;
+    }
     t.phase = 'flee';
     t.stopped = by;
     t.target = null;

@@ -495,6 +495,25 @@ export const OFICINA = {
 };
 
 /**
+ * Los Muchachos (muchachos.js): a private security crew that turns up
+ * uninvited `after` game seconds after the Coliseo is built. Their white
+ * camioneta parks on the road at `parkX`, two of them by it, and their jefe
+ * offers protection. Accepted, they stop every threat (the fox and the
+ * chucha shot at the fence, la vacuna, los sicarios, la planta's thieves and
+ * vegans: nobody comes), and every `every` game seconds they take their own
+ * vacuna, a cut of what the farm earned since the last: `cut.first`, then
+ * `cut.step` more each time, up to `cut.max`. They can't be fired. Refused,
+ * they come back with the offer `again` game seconds later.
+ */
+export const MUCHACHOS = {
+    after: [90, 150],
+    every: 120,
+    cut: { first: 0.05, step: 0.05, max: 0.4 },
+    again: [120, 180],
+    parkX: 6,
+};
+
+/**
  * Las Bendiciones de la Abuela: what David keeps when he sells the finca
  * (bendiciones.js). Every blessing pays `each` more for everything the farm
  * sells (eggs, meat, pillows, sancocho), on every farm after. They come from
@@ -1174,6 +1193,20 @@ export const TEXT = {
         wipeYes: 'Sí, start over',
         wipeNo: 'No',
     },
+    // Los Muchachos (muchachos.js): the protection that becomes the extortion.
+    muchachos: {
+        offer: 'A white camioneta parks by the house. Two men with rifles get out, and a third leans on the gate: "Bonita finca, don David. Con tanto zorro, tanto sicario y tanto vacunador por ahí… Nosotros se la cuidamos. Por una colaboración, nada más."',
+        again: 'The white camioneta, back again. "¿Lo pensó, don David? Por aquí ha habido mucho ladrón, oiga."',
+        accept: 'Acepto, cuídenme la finca',
+        refuse: 'No, gracias',
+        accepted: '"Tranquilo, patrón. De aquí en adelante, nadie le toca nada." They stayed by the camioneta. Nobody said how much the colaboración is.',
+        refused: '"Como quiera, don David. Nosotros volvemos." They took their time getting back in the camioneta.',
+        first: 'Los Muchachos guard the farm now: the zorro and the chucha get shot at the fence, and la vacuna, los sicarios, the meat thieves and the vegans stay away.\n\nEvery 2 minutes they take their colaboración: a share of everything the farm earned since the last time. 5% at first, and a little more each time, up to 40%.\n\nAnd there\'s no firing them.',
+        cut: (pesos, pct, next) => `Los muchachos took their colaboración: ${pesos}, ${pct}% of what the farm made. "La próxima es el ${next}, patrón. Todo sube."`,
+        capped: (pesos, pct) => `Los muchachos took their ${pct}%: ${pesos}. "Es lo justo, patrón." Is this still my farm?`,
+        shot: ['¡Pum! One of the muchachos got it at the fence. He didn\'t even take the cigarette out of his mouth.', '¡Pum! "Uno menos, patrón." I didn\'t ask them to kill it.', '¡Pum! The hens didn\'t even look up. They\'re used to it now.'],
+        sicarios: 'A moto came up the road, saw the white camioneta and turned around. One of the muchachos waved at it.',
+    },
     // Las Bendiciones de la Abuela (bendiciones.js): the top bar's 🙏, from the second farm on.
     bendiciones: {
         chip: (n, pct) => `Bendiciones de la Abuela: ${n} ${n === 1 ? 'blessing' : 'blessings'}, everything the farm sells pays +${pct}%`,
@@ -1342,6 +1375,7 @@ export const TEXT = {
         sicarios: 'Sicarios',
         galleraFirst: '¡Hay pelea!',
         galleraSneak: 'El tramposo',
+        muchachos: 'Los Muchachos',
         // David's tips that explain how the farm works (tips.js, `card`).
         homeless: 'Hens without a seat',
         oldHens: 'Old hens',
@@ -1536,6 +1570,7 @@ export const TEXT = {
         killed: (n) => `The zorro got ${n === 1 ? 'a hen' : `${n} hens`}: candles by the fence`,
         eaten: 'Eggs the chucha ate',
         vacuna: 'La vacuna (the family paid)',
+        muchachos: 'Los muchachos\' colaboración',
         inspector: 'The health inspector\'s fine (the family paid)',
         freed: (n) => `Vegans freed ${n === 1 ? 'a hen' : `${n} hens`} from the corral`,
         stolen: 'Pieces a meat thief got away with',

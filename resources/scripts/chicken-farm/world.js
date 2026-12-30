@@ -19,6 +19,7 @@ import { stepGallera } from './gallera.js';
 import { pendingPotrero, picketing, restorePotrero, stepPotrero } from './potrero.js';
 import { pendingSicarios, sendSicarios, stepSicarios } from './sicarios.js';
 import { stepOficina } from './oficina.js';
+import { stepMuchachos } from './muchachos.js';
 import {
     addToBasket, ageBasket, powerOut, ageFlock, basketCap, boostDue, channelVisit, boostFactor, tickBoosts, useBoost, incubatorDef, pendingChicks, renewHens, seatsToRenew, takeEggs, buyerWants, coopGold, coopRest, coopSpots, deliverFeed, dyingHens, henDied, emptyTray, henFactor, housing, oldHens, trayCap, sellToBuyer, sellToChannel, recordPlay, workerCount, workerDef, workerStats,
 } from './state.js';
@@ -304,6 +305,8 @@ export function stepWorld(world, dt) {
     stepDisease(world, dt, dt / state.speed);
     stepSicarios(world, dt);
     stepOficina(world, dt);
+    const muchachos = stepMuchachos(state, dt);
+    if (muchachos) world.events.push(muchachos);
     stepGuard(world, dt);
     stepPolice(world, dt, dt / state.speed);
     stepFamily(world, dt, dt / state.speed);

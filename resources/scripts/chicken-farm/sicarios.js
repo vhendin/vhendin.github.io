@@ -20,6 +20,7 @@
 import { AREA_W, AREAS, DEFENCES, GUARD, ROAD_Y, SICARIOS, THREATS } from './data.js';
 import { hasDefence, loseHen, loseWorker, ruletaIncome } from './state.js';
 import { mournNephews } from './escopeta.js';
+import { guarded } from './muchachos.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -42,13 +43,14 @@ export const sicarioLoot = (state) => Math.max(SICARIOS.lootMin, Math.round((rul
 
 /**
  * Count down to their visit (`dt` game seconds). Due, the Ley del
- * parrillero's checkpoint may stop them first. Returns 'coming', 'stopped',
- * or null (not yet, or no sicarios).
+ * parrillero's checkpoint may stop them first, and los muchachos always do.
+ * Returns 'coming', 'stopped', 'muchachos', or null (not yet, or no sicarios).
  */
 export function sicariosDue(state, dt) {
     const s = state.sicarios;
     if (!s || (s.timer -= dt) > 0) return null;
     s.timer = rand(...SICARIOS.every);
+    if (guarded(state)) return 'muchachos';
     if (hasDefence(state, 'parrillero') && Math.random() < defence('parrillero').stop) {
         state.stats.retenes += 1;
         return 'stopped';
@@ -81,7 +83,7 @@ export const sicarioMuzzle = (m) => ({ x: m.x - 5, y: ROAD_Y - 21 });
 export function stepSicarios(world, dt) {
     const { state } = world;
     const due = sicariosDue(state, dt);
-    if (due === 'stopped') world.events.push({ type: 'sicariosStopped' });
+    if (due === 'stopped' || due === 'muchachos') world.events.push({ type: 'sicariosStopped', by: due });
     else if (due && !world.sicarios && state.hens > 1) sendSicarios(world);
     const m = world.sicarios;
     if (!m) return;
@@ -225,7 +227,7 @@ export function sicariosAway(state, once) {
     const due = sicariosDue(state, 1);
     if (!due || once.has('sicarios')) return { stopped: 0, killed: 0 };
     once.add('sicarios');
-    if (due === 'stopped') return { stopped: 1, killed: 0 };
+    if (due === 'stopped' || due === 'muchachos') return { stopped: 1, killed: 0 };
     const share = hasDefence(state, 'policias') ? 1 - defence('policias').miss : 1;
     const killed = Math.min(state.hens - 1, Math.round(sicariosKills(state) * share));
     for (let k = 0; k < killed; k++) loseHen(state, Math.floor(Math.random() * state.hens), 20 + Math.random() * (AREA_W - 40));
