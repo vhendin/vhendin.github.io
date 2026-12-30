@@ -166,6 +166,19 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'tip card: a tip with no mood of its own (la ruleta) opens its card, and the farm goes on after it',
+        save: () => Object.assign(S.createState(), {
+            seenIntro: true, pesos: 60000, threatTimer: 500,
+            tips: ['firstHen', 'sell', 'tapEgg', 'homeless', 'oldHens', 'oldAge', 'incubator', 'basketRot', 'feedLow', 'upgrade', 'sobrino', 'perks', 'primo', 'tienda', 'feedOrder', 'rollout', 'belt', 'plantaAuto', 'plantaSell', 'area'],
+        }),
+        async run(t) {
+            await t.waitFor('.dialog.explain', 15000);
+            t.check(await t.farm((f) => f.frozen() && f.state.tips.includes('ruleta')), 'la ruleta\'s card, over the still farm');
+            await t.click(TEXT.explainOk);
+            t.check(await t.farm((f) => !f.frozen()), 'closed, the farm runs again');
+        },
+    },
+    {
         name: 'bendiciones: a farm after a sale shows its blessings and sells for more',
         save: () => Object.assign(endGame(), { bendiciones: { n: 12, fincas: 1, earned: 7.2e8 } }),
         async run(t) {
