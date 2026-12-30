@@ -133,6 +133,8 @@ Every threat has: a warning tell (a sprite or sound), an effect, and at least on
 | **La DIAN** (tax office) | Audit: lose a % of cash unless books are in order | Hire a *contador* |
 | **The politician** | Visits for a photo op, promises a road, eats your eggs | Nothing. Just endure it. |
 
+*Dropped:* gota a gota, apagón's solar panels, paro camionero, pico y placa, El Niño, la DIAN's audit (it's a slice of la ruleta instead) and the politician didn't seem fun, so they won't be built. The rest of the table is in the game.
+
 ### La escopeta (shotgun)
 A shop item: David's old shotgun, and the one countermeasure that needs the player's own aim.
 - While a threat is on screen, a shotgun button shows up. Tap it, then tap the target: **one shot** per threat, with ammo bought in the shop.
@@ -287,7 +289,7 @@ docs/CHICKEN-FARM.md
 - [x] More spins, for a game played in a day: la ruleta gives a free spin every 15 real minutes (time away counts), up to 3 saved, instead of one a calendar day; bought spins double until the next free one. Sim: about 8 free spins a 2 h run, net 15% of income, the Recogetrón at ~52 min, all targets met
 - [x] Disease with the gallinazo omen (`disease.js`): from 30 hens, every 20–30 game min a black vulture circles for 25 s; tap it to lime the coops (1 min of income, stops it 3 in 4). Otherwise gripe aviar breaks out: sick hens go grey, sway, stop laying and die in 30–45 s, passing it to a hen near them (at most a quarter of the flock). Tap a sick hen to cull her. *Vacunación (la de verdad)* under Defence (400k, then the vet's rounds at 1.000 a new hen): vaccinated hens never get sick. Away: 8% of the unvaccinated flock, once per absence. Sim: about 4 outbreaks a 2 h run, an attentive player loses about 2 hens each (6% of income with cal), the Recogetrón at ~56 min, all targets met
 - [x] Vacations pay for the hens they cost: before the trip spends the surplus, half the price of buying back the hens lost while away (zorro, gripe) quietly stays in the cash, as far as the surplus covers it (`OFFLINE.rebuy`; it shows in the net, not as a row). Sim: away still breaks even (0.01), all targets met
-- [ ] Sicarios (with La Gallera), apagón (with La Planta), and the rest of the threat table
+- [x] Sicarios (with La Gallera), apagón (with La Planta), and the rest of the threat table (the rest dropped after a look: gota a gota, paro camionero, pico y placa, El Niño, la DIAN's audit and the politician didn't seem fun; see the note under section 3's table)
   - [x] La gallera's tramposo: every rival walks up past the cages; 3 in 10 stop to pour (6 s): a tap catches him, else the next fighter's fuerza ×0,35 in that fight while the odds shown don't change (the roster marks him 🧪). Brayan, el cuidandero (6M), catches 3 in 4 at the cages. La escopeta can shoot a gallero (police). Sim: ≈ 2½ gallos poisoned a run
   - [x] Sicarios en moto: from the first win in the pit, every 15–25 min a moto with a parrillero rides along the road and shoots 8% of the flock (4–28) over the yard; one round in seven goes at a nephew (his mother comes for a colecta, a quarter, no penalty for a no) or the neighbour (she stays away), no police. Don Efraín shoots them first (the parrillero answers the tower); a dead parrillero has a minute of income on him; la escopeta blows the moto up. Policías acostados (4M: half speed, half the rounds miss), Ley del parrillero (12M, needs palanca: a checkpoint stops 6 in 10). Per visit: 10 hens with no tower, 6/4/under 2 by gun. Sim (buying the bumps, the palanca and the Ley after a first visit): ≈ 4½ visits a 600 min run, 6 more stopped at the checkpoint, 41 hens
   - [x] La oficina (late game, from la gallera): every 3 dead vacuna men a messenger brings a letter (indemnización → sufragio, twice the vacuna → el patrón's invitation). Accepted: no more vacuna, the camioneta buys eggs at 10.000 (Fiscalía raids, 12%: 10% of the cash). Refused or the camioneta blown up: la ruleta rusa, 1 in 6 permadeath (the save is wiped), else a fresh start and el patrón keeps something
@@ -333,7 +335,7 @@ docs/CHICKEN-FARM.md
 
 ### Phase 5 — Long game
 - [ ] Prestige (Bendiciones de la Abuela)
-- [ ] Gota a gota loans, DIAN, paro, El Niño
+- [x] ~~Gota a gota loans, DIAN, paro, El Niño~~ dropped: they didn't seem fun (la DIAN lives on as a slice of la ruleta)
 - [ ] Seasonal events
 - [x] Browser tests (`tools/egg-finca-e2e.mjs`): late-game scenarios in headless Chromium on saves built from the real modules, a `?test` handle (`window.farm`: advance game time, shoot), seeded `Math.random` with rigged rolls; la oficina's letters, messenger, deal, camioneta, la ruleta rusa (stings and death) and the Fiscalía away
 - [x] Pacing simulator (`tools/egg-finca-sim.mjs`): real game modules headless, a goal-following bot, Attentive and Check-in idler profiles, 20 seeds, milestones, income, losses and the section 5 targets; `--set` tries a balance change before it's made
