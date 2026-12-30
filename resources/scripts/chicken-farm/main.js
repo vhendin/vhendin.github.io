@@ -498,7 +498,7 @@ function startGame(audio) {
     }
 
     const scene = createScene(ui.sceneHost, sprites, world, { onTap });
-    const tips = createTips(state, ui, () => state.seenIntro, (...card) => explainFirst(...card));
+    const tips = createTips(state, ui, () => state.seenIntro, (id, text, mood, then) => explainFirst(id, text, mood, then, { wait: true }));
 
     /**
      * The first time something new happens on the farm (a zorro, the
@@ -508,10 +508,25 @@ function startGame(audio) {
      * TEXT.explainTitle; `then` runs when the card is closed. Cards that come
      * together wait their turn. Returns false, doing nothing, if it was
      * already explained: then the caller says the short line instead.
+     *
+     * What's happening right now gets its card at once. Advice and tips
+     * don't pile on: within CARD_GAP of play after a card, `wait` (a tip)
+     * returns false and is asked again later; `later` (advice) returns false
+     * too, so the caller says its line, and the card comes with the `later`
+     * text once the farm has been quiet that long (laterCard).
      */
+    const CARD_GAP = 30_000; // ms of play (farmTime)
+    let cardClosed = -Infinity; // farmTime the last card was closed
     const explainQueue = [];
-    function explainFirst(id, text, mood = 'surprised', then = null) {
-        if (state.tips.includes(id)) return false;
+    const laterCards = [];
+    function explainFirst(id, text, mood = 'surprised', then = null, { wait = false, later = null } = {}) {
+        if (state.tips.includes(id) || laterCards.some((c) => c.id === id)) return false;
+        const busy = explaining || farmTime - cardClosed < CARD_GAP;
+        if (busy && wait) return false;
+        if (busy && later) {
+            laterCards.push({ id, text: later, mood, then });
+            return false;
+        }
         state.tips.push(id);
         explainQueue.push({ id, text, mood, then });
         if (!explaining) explainNext();
@@ -523,9 +538,18 @@ function startGame(audio) {
         if (!next) return;
         ui.explain(TEXT.explainTitle[next.id], next.text, next.mood, () => {
             next.then?.();
+            cardClosed = farmTime;
             explainNext();
             persist();
         });
+    }
+    /** Advice that waited (explainFirst's `later`): its card, once the farm has been quiet for CARD_GAP. */
+    function laterCard() {
+        if (!laterCards.length || frozen() || farmTime - cardClosed < CARD_GAP) return;
+        const next = laterCards.shift();
+        state.tips.push(next.id);
+        explainQueue.push(next);
+        explainNext();
     }
 
     /** La escopeta: while aiming, the next tap on the farm is a shot. */
@@ -806,7 +830,7 @@ function startGame(audio) {
             const text = event.killed ? TEXT.henKilled(event.killed) : TEXT.eaten(event.eaten);
             const mood = event.killed ? 'sad' : 'worried';
             sfx(event.killed ? 'sad' : 'nope');
-            const advise = !state.defences.length && explainFirst('defence', `${text}\n\n${TEXT.tips.defence}`, mood, () => ui.highlight('defence'));
+            const advise = !state.defences.length && explainFirst('defence', `${text}\n\n${TEXT.tips.defence}`, mood, () => ui.highlight('defence'), { later: TEXT.tips.defence });
             if (!advise) ui.say(text, mood, 7000);
         }
     }
@@ -865,7 +889,7 @@ function startGame(audio) {
             // After the first deaths without the vaccine, David points at the Defence tab, on a card.
             const text = t.over(event.dead, event.culled);
             const advise = event.dead + event.culled > 0 && !S.hasDefence(state, 'vacunacion')
-                && explainFirst('vacunacion', `${text}\n\n${t.tip}`, 'sad', () => ui.highlight('defence'));
+                && explainFirst('vacunacion', `${text}\n\n${t.tip}`, 'sad', () => ui.highlight('defence'), { later: t.tip });
             if (!advise) ui.say(text, 'sad', 8000);
         }
         if (type === 'vetRound') scene.float(`${t.vetFloat} −${formatPesos(event.pesos)}`, 40, YARD.top, 'small');
@@ -1499,6 +1523,7 @@ function startGame(audio) {
         if (!frozen()) checkGoals();
         scene.draw(farmTime, dt / 1000); // real dt: panning still works while paused
         if (!celebrating && !reporting && !spinning && !roulette && !explaining) tips(paused ? 0 : dt / 1000); // no tip behind a popup, where it would be missed
+        laterCard();
         // La escopeta's button: up while there's something to shoot; aiming ends when the target is gone.
         const shootable = canShoot(world);
         audio.setMood(underAttack() ? 'tense' : 'calm');
@@ -1608,6 +1633,7 @@ function startGame(audio) {
             advance(seconds) {
                 for (let i = 0; i < Math.round((seconds * 1000) / TICK_MS); i++) {
                     if (frozen()) break;
+                    farmTime += TICK_MS; // as played: advice cards that wait (laterCard) see the time go by
                     stepWorld(world, TICK_MS / 1000);
                     handleEvents();
                 }
