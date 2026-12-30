@@ -166,6 +166,23 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'bendiciones: a farm after a sale shows its blessings and sells for more',
+        save: () => Object.assign(endGame(), { bendiciones: { n: 12, fincas: 1, earned: 7.2e8 } }),
+        async run(t) {
+            const chip = t.page.locator('.stat', { hasText: '🙏' });
+            t.check(await chip.isVisible(), 'the 🙏 shows in the top bar');
+            t.check((await chip.locator('.value').textContent()) === '12', 'with the blessings');
+            t.check((await chip.getAttribute('title')).includes('+120%'), 'and what they pay on its title');
+            const sale = await t.farm(async (f) => {
+                const S = await import('./resources/scripts/chicken-farm/state.js');
+                f.state.boosts.on = {}; // no aguardiente in the price
+                const { count, pesos } = S.sellToChannel(f.state, 'super');
+                return { count, pesos, price: S.channelDef('super').price };
+            });
+            t.check(sale.count > 0 && sale.pesos === Math.round(sale.count * sale.price * 2.2), `the súper pays ×2,2 (${sale.pesos} for ${sale.count})`);
+        },
+    },
+    {
         name: 'copy save: the pause menu hands over the save, with time played and goals',
         save: () => endGame(),
         async run(t) {
