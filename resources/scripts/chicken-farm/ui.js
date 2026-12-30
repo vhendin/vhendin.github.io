@@ -5,6 +5,7 @@
  */
 
 import { ADDONS, AREAS, BASKETS, BELT, BENDICIONES, BOOSTS, CHANNELS, COOP_LEVELS, DEFENCES, EGG, ESCOPETA, FEED_ORDER, GALLERA, GUARD, INCUBATOR, NEIGHBOUR, OLD_HENS, PERKS, PLANTA, RULETA, SHOP, TEXT, WORKERS } from './data.js';
+import { darkness } from './darkness.js';
 import { currentGoal, goalProgress } from './goals.js';
 import { davidQuip } from './quips.js';
 import { betBlock, canGuard, cuidadorBlock, guardCandidate, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, guardGallo, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
@@ -78,9 +79,12 @@ function setText(node, text) {
     if (node.textContent !== text) node.textContent = text;
 }
 
-/** Head-and-torso crop of a David frame, drawn into `canvas`. */
-function drawPortrait(canvas, sprites, frame) {
-    const img = sprites.david[frame];
+/** David's `frame` worn down to `wear` (darkness.js): 'idle' → 'idle3'. */
+const worn = (sprites, frame, wear) => sprites.david[`${frame}${wear || ''}`] || sprites.david[frame];
+
+/** Head-and-torso crop of a David frame (worn down to `wear`), drawn into `canvas`. */
+function drawPortrait(canvas, sprites, frame, wear = 0) {
+    const img = worn(sprites, frame, wear);
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -573,8 +577,9 @@ export function createUI(root, state, sprites, actions) {
     function animateFace(time) {
         if (message && time > message.until) hideBubble();
         const mood = message?.mood ?? baseMood;
-        // Happy David blinks now and then; other moods hold their face.
-        const frame = mood === 'happy' ? (time % 3200 < 140 ? 'blink' : 'idle') : mood;
+        // Happy David blinks now and then (worn right down, he stares); other moods hold their face.
+        const wear = darkness(state);
+        const frame = `${mood === 'happy' ? (time % 3200 < 140 ? 'blink' : 'idle') : mood}${wear || ''}`;
         if (frame !== shownFrame) {
             drawPortrait(portrait, sprites, frame);
             shownFrame = frame;
@@ -1355,7 +1360,7 @@ export function createUI(root, state, sprites, actions) {
         const backdrop = el('div', 'dialog-backdrop');
         const card = el('div', 'dialog card ask');
         const big = portraitCanvas();
-        drawPortrait(big, sprites, mood);
+        drawPortrait(big, sprites, mood, darkness(state));
         const buttons = el('div', 'ask-btns');
         const opened = performance.now();
         for (const choice of choices) {
@@ -1398,7 +1403,7 @@ export function createUI(root, state, sprites, actions) {
         const backdrop = el('div', 'dialog-backdrop');
         const card = el('div', 'dialog card ask explain');
         const big = portraitCanvas();
-        drawPortrait(big, sprites, mood);
+        drawPortrait(big, sprites, mood, darkness(state));
         const btn = el('button', 'btn btn-primary', TEXT.explainOk);
         btn.type = 'button';
         const opened = performance.now();
@@ -1427,7 +1432,7 @@ export function createUI(root, state, sprites, actions) {
         const backdrop = el('div', 'dialog-backdrop');
         const card = el('div', 'dialog card report');
         const big = portraitCanvas();
-        drawPortrait(big, sprites, mood);
+        drawPortrait(big, sprites, mood, darkness(state));
         const list = el('ul', 'report-rows');
         for (const row of rows) {
             const li = el('li', row.bad ? 'bad' : '');
@@ -1680,7 +1685,7 @@ export function createUI(root, state, sprites, actions) {
         const since = view === 'dead' ? now - deadAt : 0;
         // David: sitting up with the revolver, or (dead) fallen sideways onto the table.
         const face = view === 'click' ? 'surprised' : 'worried';
-        const img = sprites.david[face];
+        const img = worn(sprites, face, darkness(state));
         if (view !== 'dead') {
             const shake = view === 'tremble' ? Math.round(Math.sin(now / 37) * 0.8) : 0;
             ctx.drawImage(img, 0, 0, img.width, 28, 14 + shake, tableY - 24, img.width, 28);
@@ -1802,7 +1807,7 @@ export function createUI(root, state, sprites, actions) {
         const backdrop = el('div', 'dialog-backdrop celebrate');
         const card = el('div', 'dialog card goal-card');
         const big = portraitCanvas();
-        drawPortrait(big, sprites, 'surprised');
+        drawPortrait(big, sprites, 'surprised', darkness(state));
         const btn = el('button', 'btn btn-primary', TEXT.goal.collect(formatPesos(goal.reward)));
         btn.type = 'button';
         const opened = performance.now();
@@ -1889,7 +1894,7 @@ export function createUI(root, state, sprites, actions) {
         card.setAttribute('role', 'dialog');
         card.setAttribute('aria-label', t.title);
         const big = portraitCanvas();
-        drawPortrait(big, sprites, 'idle');
+        drawPortrait(big, sprites, 'idle', darkness(state));
         const button = (label, primary, run) => {
             const btn = el('button', `btn${primary ? ' btn-primary' : ''}`, label);
             btn.type = 'button';
@@ -1993,7 +1998,7 @@ export function createUI(root, state, sprites, actions) {
         const backdrop = el('div', 'dialog-backdrop');
         const card = el('div', 'dialog card');
         const big = portraitCanvas();
-        drawPortrait(big, sprites, 'idle');
+        drawPortrait(big, sprites, 'idle', darkness(state));
         const line = el('p');
         const next = el('button', 'btn btn-primary');
         next.type = 'button';

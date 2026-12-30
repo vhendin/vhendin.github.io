@@ -539,6 +539,19 @@ export const BENDICIONES = {
 };
 
 /**
+ * The darkness shows (darkness.js): a farm goes from 0 (bright) to 4, one
+ * step per act: la planta, la gallera, la oficina's notice (a letter, the
+ * sicarios or the Coliseo), Los Muchachos. People dead on the farm push it up
+ * to one step ahead of the story: 1 at `sins[0]` dead, 2 at `sins[1]`, and so on.
+ * What a step looks and sounds like is in sprites.js (David's face), the
+ * stylesheet (the colour) and audio.js (the radio).
+ */
+export const DARKNESS = {
+    max: 4,
+    sins: [3, 8, 15, 25],
+};
+
+/**
  * Boosts: now and then, while the farm is played, one turns up in the yard
  * for `lies` real seconds; tap it to use it. The first comes `first` game
  * seconds into the game (from `minHens` hens), then one every `every` game

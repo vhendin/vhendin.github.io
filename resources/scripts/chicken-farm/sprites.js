@@ -65,6 +65,7 @@ function paint(w, h) {
             rows.forEach((row, j) => [...row].forEach((c, i) => { if (c !== '.') api.px(x + i, y + j, c); }));
             return api;
         },
+        at: (x, y) => g[y]?.[x],
         rows: () => g.map((r) => r.join('')),
     };
     return api;
@@ -261,8 +262,12 @@ const coop = (() => {
 
 // mood: 'happy' (grin, eyes squint), 'worried' (brows up, frown), 'surprised' (wide eyes, O mouth),
 // 'sad' (worried, with a tear).
-function david({ blink = false, mood = 'happy' } = {}) {
-    if (mood === 'sad') return paint(30, 46).blit(0, 0, david({ mood: 'worried' })).px(11, 11, 's').px(11, 12, 's').rows();
+// wear: how far the darkness shows (darkness.js), 0–4. 1: stubble; 2: bags under
+// his eyes, the rosy cheeks gone; 3: grey temples, a smaller grin, a dirty shirt;
+// 4: the thousand-yard stare: a flat mouth, eyes that don't squint or blink,
+// a grey quiff, a lock fallen on his forehead and a spot of blood on the shirt.
+function david({ blink = false, mood = 'happy', wear = 0 } = {}) {
+    if (mood === 'sad') return paint(30, 46).blit(0, 0, david({ mood: 'worried', wear })).px(11, 11, 's').px(11, 12, 's').rows();
     const p = paint(30, 46);
     // Face (drawn first so the hair can overlap it).
     p.rect(9, 5, 12, 13, 'p');
@@ -292,8 +297,8 @@ function david({ blink = false, mood = 'happy' } = {}) {
             'd...d',
             '.knk.',
         ]);
-        if (blink) p.rect(x + 1, 10, 3, 1, 'k');
-        else if (mood === 'happy') p.px(x + 2, 9, 'k').px(x + 1, 10, 'k').px(x + 3, 10, 'k');
+        if (blink && wear < 4) p.rect(x + 1, 10, 3, 1, 'k');
+        else if (mood === 'happy' && wear < 4) p.px(x + 2, 9, 'k').px(x + 1, 10, 'k').px(x + 3, 10, 'k');
         else if (mood === 'surprised') p.rect(x + 2, 9, 1, 2, 'k');
         else p.px(x + 2, 10, 'k');
     }
@@ -302,14 +307,27 @@ function david({ blink = false, mood = 'happy' } = {}) {
     p.px(15, 12, 'P'); // nose
     // Light moustache, big toothy grin, stubble.
     p.rect(12, 13, 6, 1, 'P');
+    const grins = [['kWWWWWWk', '.kWWWWk.', '..kkkk..'], ['.kWWWWk.', '..kkkk..', '........'], ['........', '.kkkkkk.', '........']];
     const mouths = {
-        happy: ['kWWWWWWk', '.kWWWWk.', '..kkkk..'],
+        happy: grins[wear >= 4 ? 2 : wear >= 3 ? 1 : 0],
         worried: ['........', '..kkkk..', '.k....k.'],
         surprised: ['...kk...', '..kRRk..', '...kk...'],
     };
     p.blit(11, 14, mouths[mood]);
     p.rect(9, 16, 3, 1, 'P').rect(18, 16, 3, 1, 'P');
     p.rect(10, 17, 10, 1, 'P');
+    // The darkness on his face: stubble over the jaw (a beard by the end) and bags under the glasses.
+    if (wear >= 1) {
+        for (let y = 14; y < 18; y++) {
+            for (let x = 9; x < 21; x++) if (p.at(x, y) === 'p' && ((wear >= 4 && y >= 16) || (x + y) % 2)) p.px(x, y, 'P');
+        }
+    }
+    if (wear >= 2) for (const x of [9, 16]) p.rect(x + 1, 12, 3, 1, wear >= 4 ? 'F' : 'P');
+    if (wear >= 3) p.px(6, 5, 'a').px(7, 6, 'a').px(21, 6, 'a').px(22, 5, 'a');
+    if (wear >= 4) {
+        for (let y = 0; y < 4; y++) for (let x = 6; x < 24; x++) if (p.at(x, y) === 'D') p.px(x, y, 'a');
+        p.px(14, 5, 'd').px(13, 6, 'd');
+    }
     // Neck.
     p.rect(13, 18, 4, 2, 'p');
     p.rect(13, 18, 4, 1, 'P');
@@ -329,6 +347,8 @@ function david({ blink = false, mood = 'happy' } = {}) {
     p.rect(5, 21, 6, 1, 'W');
     for (let j = 22; j < 27; j++) p.rect(7, j, 3, 1, j % 2 ? 'W' : 'r');
     p.px(7, 27, 'r').px(9, 27, 'r'); // fringe
+    if (wear >= 3) p.px(12, 23, 'e').px(13, 25, 'e').px(20, 26, 'e'); // a dirty shirt (in the portrait's crop)
+    if (wear >= 4) p.px(20, 23, 'R').px(21, 23, 'R').px(21, 24, 'R').px(19, 25, 'R'); // not his
     // Belt and trousers.
     p.rect(8, 33, 14, 1, 'k');
     p.px(15, 33, 'y');
@@ -1897,15 +1917,16 @@ export const SPRITES = {
     noSignal: { outline: true, frames: { idle: noSignal } },
     moto: { outline: true, frames: { idle: moto(), bob: moto({ bob: true }) } },
     coldroom: { outline: true, frames: { idle: coldroom(false), b: coldroom(true) } },
+    // David's faces, then each again as the darkness wears him down: 'idle1' … 'sad4' (see david()).
     david: {
         outline: true,
-        frames: {
-            idle: david(),
-            blink: david({ blink: true }),
-            worried: david({ mood: 'worried' }),
-            surprised: david({ mood: 'surprised' }),
-            sad: david({ mood: 'sad' }),
-        },
+        frames: Object.fromEntries([0, 1, 2, 3, 4].flatMap((wear) => [
+            [`idle${wear || ''}`, david({ wear })],
+            [`blink${wear || ''}`, david({ blink: true, wear })],
+            [`worried${wear || ''}`, david({ mood: 'worried', wear })],
+            [`surprised${wear || ''}`, david({ mood: 'surprised', wear })],
+            [`sad${wear || ''}`, david({ mood: 'sad', wear })],
+        ])),
     },
     davidDead: { outline: true, frames: { idle: davidDead() } },
     fox: { outline: true, frames: { idle: fox(), run: fox({ run: true }) } },
