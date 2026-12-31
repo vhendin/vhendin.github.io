@@ -274,29 +274,57 @@ const SCENARIOS = [
         },
     },
     {
-        name: 'inspector: the carné, bought in la planta\'s panel, gets it through a roll it failed before',
+        name: 'inspector: the fake carné halves his odds, costs more each time he catches it, and goes in the drawer',
         save: () => endGame(),
         async run(t) {
-            const visit = async (roll) => {
-                await t.farm((f) => import(new URL('resources/scripts/chicken-farm/potrero.js', location.href)).then((P) => { f.world.inspector = null; P.sendInspector(f.world); f.world.inspector.x = 590; }));
+            // He arrives, and rolls `roll`: 0.4 fails the nuggets without the carné, 0.2 with it.
+            const visit = async (roll, boss = false) => {
+                await t.farm((f, b) => import(new URL('resources/scripts/chicken-farm/potrero.js', location.href)).then((P) => { f.world.inspectorLater = null; P.sendInspector(f.world, b); f.world.inspector.x = 590; }), boss);
                 await t.rig(roll);
                 await t.farm((f) => { for (let i = 0; i < 20 && f.world.inspector?.phase === 'coming'; i++) f.advance(0.05); });
                 await t.rig(null);
-                return t.farm((f) => f.world.inspector?.phase);
+                return t.farm((f) => ({ phase: f.world.inspector.phase, fine: f.world.inspector.demand?.fine, seen: f.state.planta.carneSeen }));
             };
-            t.check(await visit(0.3) === 'here', 'without it, a 0.3 fails the nuggets');
+            const pay = () => t.click('Pagar la multa');
+            const plain = await visit(0.3);
+            t.check(plain.phase === 'here', 'without it, a 0.3 fails the nuggets');
             t.check((await t.text(dialog)).includes(TEXT.inspector.hintCarne), 'and the question points at the carné');
-            await t.click('Pagar la multa');
-            await t.page.locator('.coop-chip', { hasText: 'Nuggets' }).click();
+            await pay();
             const row = t.page.locator('.shop-item', { hasText: PLANTA.carne.name }).first();
+            const panel = () => t.page.locator('.coop-chip', { hasText: 'Nuggets' }).click();
+            await panel();
             await row.locator('button').click();
-            t.check(await t.farm((f) => f.state.planta.carne === true), 'bought in the panel');
             await t.page.waitForTimeout(300); // the panel's next refresh
-            t.check((await row.textContent()).includes('On the wall'), 'and the row says so');
+            t.check(await t.farm((f) => f.state.planta.carne && f.state.planta.carneUp), 'bought in the panel, and up on the wall');
+            t.check((await row.textContent()).includes('×1,25'), 'the row says what a fake costs if he fails la planta');
             await t.page.keyboard.press('Escape');
-            t.check(await visit(0.3) === 'leaving' && await t.farm((f) => f.state.stats.carne === 1), 'the same 0.3 passes now, and it counts');
-            t.check(await visit(0.1) === 'here', 'a 0.1 still fails');
-            t.check(!(await t.text(dialog)).includes(TEXT.inspector.hintCarne), 'with no hint any more');
+            t.check((await visit(0.3)).phase === 'leaving' && await t.farm((f) => f.state.stats.carne === 1), 'the same 0.3 passes now, and it counts');
+            const times = [];
+            for (let i = 0; i < 4; i++) {
+                const v = await visit(0.1);
+                times.push(+(v.fine / plain.fine).toFixed(2));
+                if (!i) {
+                    const text = await t.text(dialog);
+                    t.check(TEXT.inspector.caught.some((c) => text.includes(c)), 'a 0.1 still fails, and he saw the stamps');
+                    await t.reloadKeepingState(); // while he waits: he walks up again, and hasn't seen it twice
+                    t.check(await t.farm((f) => f.state.planta.carneSeen === 1), 'a reload while he waits doesn\'t count as a visit');
+                    await visit(0.1);
+                }
+                await pay();
+            }
+            t.check(times.join() === '1.5,2,2.5,2.5', `the fine climbs every visit he sees it (×${times.join(', ×')})`);
+            const up = await visit(0.99, true);
+            t.check(up.fine / plain.fine === 5 && up.seen === 5, 'his jefe fails it whatever the roll, at double, fake and all');
+            await pay();
+            await panel();
+            await row.locator('button').click();
+            await t.page.waitForTimeout(300);
+            t.check((await row.textContent()).includes(TEXT.inspector.off), 'into the drawer');
+            await t.page.keyboard.press('Escape');
+            const down = await visit(0.3);
+            t.check(down.phase === 'here' && down.fine === plain.fine, 'in the drawer: the old odds, the old fine');
+            await pay();
+            t.check(await t.farm((f) => f.state.planta.carneSeen === 0), 'and he forgets about it');
         },
     },
     {
