@@ -279,21 +279,19 @@ const SCENARIOS = [
         async run(t) {
             const circling = () => t.farm((f) => import(new URL('resources/scripts/chicken-farm/disease.js', location.href)).then((D) => {
                 D.omen(f.world);
+                f.advance(0.05); // David's line about the omen comes on the next step: before the shot's
                 return { x: f.world.disease.x, y: f.world.disease.y };
-            })).then(async (at) => {
-                await t.page.waitForTimeout(150); // the omen's own line comes on the next frame: let it, so it doesn't cover the shot's
-                return at;
-            });
+            }));
             let at = await circling();
             await t.rig(0); // dead centre, and the cal's odds on our side
-            await t.farm((f, [x, y]) => f.shoot(x, y), [at.x, at.y]);
+            await t.farm((f, [x, y]) => { f.shoot(x, y); f.advance(0.05); }, [at.x, at.y]);
             await t.rig(null);
             t.check(await t.farm((f) => !f.world.disease && f.world.corpses.some((c) => c.kind === 'gallinazo')), 'down in the yard, the omen gone');
             t.check(await t.text('.bubble') === TEXT.escopeta.gallinazo, 'like a wet umbrella');
             await t.farm((f) => import(new URL('resources/scripts/chicken-farm/data.js', location.href)).then((D) => { D.DISEASE.calStops = 0; }));
             at = await circling();
             await t.rig(0);
-            await t.farm((f, [x, y]) => f.shoot(x, y), [at.x, at.y]);
+            await t.farm((f, [x, y]) => { f.shoot(x, y); f.advance(0.05); }, [at.x, at.y]);
             await t.rig(null);
             t.check(await t.farm((f) => f.world.disease?.phase === 'outbreak'), 'or it already knew: the outbreak comes now');
         },
