@@ -225,12 +225,17 @@ export const PLANTA = {
         desc: 'La abuela knits a tiny wool ruana for every naked hen, in red and mustard stripes. Warm hens lay like before. She hasn\'t spoken to David since.',
         cost: 15_000_000,
     },
-    // Against el inspector de sanidad (INSPECTOR), from the first level: his chance of failing la planta is multiplied by `fail`.
+    // Against el inspector de sanidad (INSPECTOR), from the first level: a fake.
+    // On the wall, his chance of failing la planta is multiplied by `fail`,
+    // but failed, the fine (and the mordida) is `caught[n]` times as high,
+    // n being the visits in a row he has seen it up before (the last one from
+    // there on). A visit with it in the drawer and he forgets.
     carne: {
         name: 'Carné de manipulación de alimentos',
-        desc: 'A food handling certificate, with David\'s photo and four stamps. The course is 10 hours; his cousin at the alcaldía did it in one phone call. The inspector fails la planta half as often. His jefe can\'t be fooled.',
-        cost: 1_000_000,
+        desc: 'A food handling certificate, with David\'s photo and four stamps. All fake: his cousin made it at the papelería. On the wall, the inspector fails la planta half as often. But if he does fail it, he has seen the stamps too, and the fine goes up. More every visit it hangs there. A visit in the drawer and he forgets.',
+        cost: 600_000,
         fail: 0.5,
+        caught: [1.25, 1.5, 2, 2.5],
     },
     // Against the meat thieves (LADRON), from the line up.
     candado: {
@@ -262,7 +267,8 @@ export const PLANTA = {
 /**
  * El inspector de sanidad walks up the road to la planta and fails it with
  * chance `fail[level]` (the stump under a tarp almost always, the salchichón
- * often: he finds a tail), times PLANTA.carne.fail once David has his carné.
+ * often: he finds a tail), times PLANTA.carne.fail with David's fake
+ * carné on the wall (and then a failure costs more: PLANTA.carne.caught).
  * Passed, he leaves. Failed, David answers at the
  * road: the fine (`fine` minutes), a mordida (`bribe` × the fine; with chance
  * `comeback` his jefe comes `back` game seconds later for `boss` × the fine
@@ -1887,20 +1893,39 @@ export const TEXT = {
             'A tail in the salchichón. A zorro\'s tail. He held it up so I could see.',
             'The smiling chicken on the box is misleading, he says. Also, a feather in a nugget.',
         ],
-        here: (found, pesos) => `"Buenas, don David. Inspección sanitaria." He looked around and wrote for a long time. "${found}" The fine: ${pesos}. Or he seals la planta.`,
-        boss: (pesos) => `The inspector is back, with his jefe. "We heard about the mordida." The jefe takes no mordida. The fine: ${pesos}. Or the seal.`,
+        // `stamp`: what gave the fake carné away, if it was on the wall (`caught`).
+        here: (found, pesos, stamp) => `"Buenas, don David. Inspección sanitaria." He looked around and wrote for a long time. "${found}" ${stamp}The fine: ${pesos}. Or he seals la planta.`,
+        boss: (pesos, stamp) => `The inspector is back, with his jefe. "We heard about the mordida." ${stamp}The jefe takes no mordida. The fine: ${pesos}. Or the seal.`,
         passed: [
             '"Todo en orden, don David." He signed, he left. I don\'t know what he saw. I\'m not asking.',
             'The inspector looked, sniffed, signed. "Aceptable." That\'s the best review la planta will ever get.',
         ],
-        // Passed with the carné on the wall.
+        // His jefe setting off up the road, after a mordida.
+        bossComing: 'The inspector again, and this time he brought his jefe. Somebody talked about the mordida, parce.',
+        bossCarne: 'He knows a fake when he sees one. The carné, into the drawer, quick!',
+        // David's fake carné (PLANTA.carne): passed with it on the wall.
         passedCarne: [
             'The inspector read my carné, all four stamps. "Todo en regla, don David." He didn\'t look at the floor. Thank you, cousin.',
-            'He asked for the carné, I pointed at the wall, he signed. Ten hours of course, parce. I could feel every one of them.',
+            'He asked for the carné, I pointed at the wall, he signed. A ten-hour course, parce, and I didn\'t miss one hour of it. There weren\'t any.',
+        ],
+        // Failed with it on the wall: he looked at it too.
+        caught: [
+            '"And this stamp, don David, says Alcaldía de Macondo."',
+            '"And this carné expires on the 31st of February."',
+            '"And in the photo on this carné you\'re making your first communion."',
+            '"And this stamp, don David. This is a potato."',
         ],
         hintCarne: 'A Carné de manipulación de alimentos would make him kinder: it\'s in la planta\'s panel.',
-        boughtCarne: 'I\'m a certified food handler, parce. My cousin says the exam went very well. I hung it where the inspector can see it.',
-        metaCarne: (n) => (n ? `Inspections it saved: ${n}` : 'The inspector hasn\'t needed it yet'),
+        boughtCarne: 'I\'m a certified food handler, parce! My cousin at the papelería says the exam went very well. It hangs where the inspector can see it. Not too often, or he\'ll start reading it.',
+        carneUp: 'Back on the wall. A little crooked, like the real ones.',
+        carneDown: 'Into the drawer, under the machete. What carné?',
+        on: '✓ On the wall',
+        off: 'In the drawer',
+        // His mood, by the visits in a row he has seen it.
+        mood: ['He hasn\'t seen it lately.', 'He read the stamps last time.', 'He took a photo of it last time.', 'He asked for my cousin\'s name last time.'],
+        metaUp: (mood, times) => `${mood} If he fails la planta: the fine ×${times}`,
+        metaDown: (seen) => (seen ? 'One visit without seeing it and he forgets about it.' : 'He has forgotten about it.'),
+        metaSaved: (n) => ` · Inspections it saved: ${n}`,
         fine: (pesos) => `Pagar la multa: ${pesos}`,
         bribe: (pesos) => `Mordida: ${pesos}`,
         seal: 'Que la selle: let him seal it',

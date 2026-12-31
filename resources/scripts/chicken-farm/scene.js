@@ -664,7 +664,7 @@ export function createScene(host, sprites, world, { onTap }) {
      * the corral; the corral with the hens waiting in it (the front fence
      * over them), and the hens on their way there. Its threats: the
      * dark in an apagón, its Planta eléctrica, the inspector's seal over it,
-     * the Candado on its cold room, David's carné on its wall, the inspector
+     * the Candado on its cold room, David's fake carné on its wall, the inspector
      * and the vegans on the road, the hens the vegans freed running off, and
      * a meat thief.
      */
@@ -698,7 +698,7 @@ export function createScene(host, sprites, world, { onTap }) {
             things.push([hen.y, (hen.broiler ? sprites.henWhite : hen.old ? sprites.henOld : sprites.hen).idle, hen.x, hen.y - bob, hen.flip]);
         }
         if (p.sealed > 0) things.push([PLANTA.y + 0.01, () => drawSeal(img)]);
-        if (p.carne) things.push([PLANTA.y + 0.005, () => drawCarne(img)]);
+        if (p.carne && p.carneUp) things.push([PLANTA.y + 0.005, () => drawCarne(img)]);
         if (p.candado && p.level >= 2) things.push([PLANTA.y + 0.005, drawCandado]);
         // A meat thief: crouched behind the back fence (a "!" over him), running, filling his sack, running off with it.
         const t = world.ladron;

@@ -11,7 +11,7 @@ import { davidQuip } from './quips.js';
 import { betBlock, canGuard, cuidadorBlock, guardCandidate, espuelaBlock, fighter, galleraBlock, galleraDef, galloBlock, galloCost, guardGallo, hasEspuela, nextGallera, restedIn, winChance, winnings } from './gallera.js';
 import {
     addonCost, boostDef, boostOn, defenceBlock, vaccinatedHens, guardGun, guardWage, nextGun, stopChance, basketCap, basketLife, eggsRottingSoon, beltBlock, trayCap, channelBlock, coopCost, coopSellValue, sellBlock, guardMode, deliveryCost, feedCost, feedSacks, coopRest, coopRoom, eggsPerSecond, feedPerSecond, henCost, housedHens, housing,
-    almohadasOpen, candadoBlock, generadorBlock, powerOut, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
+    almohadasOpen, candadoBlock, carneCaught, carneUp, generadorBlock, powerOut, engordeCost, engordeOpen, hasArea, nextPlanta, pieceWorth, plantaBlock, plantaDef, plantaQueue, sendableHens,
     fiadoOwed, freeSpins, repairCost, shellCost, ruletaOpen, incubatorDef, leavingHens, nextIncubator, pendingChicks, nextArea, nextBasket, oldHens, pastureBonus, sancochoPay, totalCapacity, upgradeBlock, upgradeCost, workerBlock, workerCost, workerCount, workerTitle,
 } from './state.js';
 
@@ -1072,13 +1072,19 @@ export function createUI(root, state, sprites, actions) {
                 price: () => PLANTA.ruanas.cost,
                 buy: actions.buyRuanas,
             });
-            // Against el inspector de sanidad.
+            // Against el inspector de sanidad: once bought, on the wall or in the drawer.
+            const carneMeta = () => {
+                const t = TEXT.inspector;
+                const seen = state.planta.carneSeen || 0;
+                const mood = carneUp(state) ? t.metaUp(t.mood[Math.min(seen, t.mood.length - 1)], String(carneCaught(state)).replace('.', ',')) : t.metaDown(seen);
+                return mood + (state.stats.carne ? t.metaSaved(state.stats.carne) : '');
+            };
             const carneRow = shopRow(rows, {
                 ...PLANTA.carne,
-                meta: () => (state.planta.carne ? TEXT.inspector.metaCarne(state.stats.carne) : ''),
-                blocked: () => (state.planta.carne ? '✓ On the wall' : ''),
+                meta: () => (state.planta.carne ? carneMeta() : ''),
+                label: () => (!state.planta.carne ? '' : carneUp(state) ? TEXT.inspector.on : TEXT.inspector.off),
                 price: () => PLANTA.carne.cost,
-                buy: actions.buyCarne,
+                buy: () => (state.planta.carne ? actions.toggleCarne() : actions.buyCarne()),
             });
             // Against the meat thieves, from the line up (shown locked before).
             const candadoRow = shopRow(rows, {

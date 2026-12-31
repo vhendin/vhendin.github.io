@@ -46,7 +46,7 @@ import { sicariosAway } from './sicarios.js';
 import { stepMuchachos } from './muchachos.js';
 import { TASER_MISS, tickTaser } from './taser.js';
 import {
-    candadoStops, startApagon, diseaseDue, freeCorral, meatStolen, stealMeat, inspectorDemand, inspectorFails, loseSickHen, payInspector, plantaThreatDue, processPlanta, tickPlanta, stepDown, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
+    candadoStops, carneUp, inspectorSaw, startApagon, diseaseDue, freeCorral, meatStolen, stealMeat, inspectorDemand, inspectorFails, loseSickHen, payInspector, plantaThreatDue, processPlanta, tickPlanta, stepDown, rebuyCost, vaccinatedHens, vetRound, ageBasket, ageMemorials, basketCap, chuchaEats, foxKills, loseHen, payVacuna, rollStopper, threatDue, vacunaDemand, vacunaDue, buyerWants, coopRest, deliverFeed, feedPerSecond, henFactor, henRate, housing, oldHens, putEggs, returnEggs, sellToBuyer, sellToChannel, takeEggs, trayCap, workerDef, workerStats,
 } from './state.js';
 
 /** Eggs per second the hired helpers pick up, phone breaks and perks included. */
@@ -258,7 +258,10 @@ function awayThreat(state, report) {
 function awayPlanta(state, report, once) {
     tickPlanta(state, 1);
     const due = (kind) => plantaThreatDue(state, kind, 1) && !once.has(kind) && once.add(kind);
-    if (due('inspector') && !state.planta.sealed && inspectorFails(state)) report.inspector = payInspector(state, inspectorDemand(state).fine);
+    if (due('inspector') && !state.planta.sealed) {
+        if (inspectorFails(state)) report.inspector = payInspector(state, inspectorDemand(state).fine);
+        inspectorSaw(state, carneUp(state));
+    }
     if (due('veganos')) report.freed = freeCorral(state);
     if (due('apagon') && !(state.planta.apagon > 0)) report.diesel = startApagon(state).diesel;
     if (due('ladron')) {

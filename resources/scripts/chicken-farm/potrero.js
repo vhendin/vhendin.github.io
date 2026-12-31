@@ -20,7 +20,7 @@
 
 import { AREA_W, AREAS, INSPECTOR, LADRON, PLANTA, ROAD_Y, VEGANOS } from './data.js';
 import { FENCE_Y } from './threats.js';
-import { candadoStops, startApagon, freeCorral, inspectorDemand, meatStolen, returnMeat, stealMeat, inspectorFails, payEmpanadas, payInspector, plantaSealed, plantaThreatDue, sealPlanta, tickPlanta } from './state.js';
+import { candadoStops, carneUp, inspectorSaw, startApagon, freeCorral, inspectorDemand, meatStolen, returnMeat, stealMeat, inspectorFails, payEmpanadas, payInspector, plantaSealed, plantaThreatDue, sealPlanta, tickPlanta } from './state.js';
 
 const rand = (min, max) => min + Math.random() * (max - min);
 const WORLD_W = AREAS.length * AREA_W;
@@ -65,7 +65,8 @@ function stepInspector(world, dt, real) {
         v.x = INSPECTOR.x;
         if (!inspectorFails(state, v.boss)) {
             v.phase = 'leaving';
-            world.events.push({ type: 'inspectorPassed' });
+            world.events.push({ type: 'inspectorPassed', carne: carneUp(state) });
+            inspectorSaw(state, carneUp(state));
             return;
         }
         v.phase = 'here';
@@ -92,6 +93,7 @@ export function answerInspector(world, how) {
     if (v?.phase !== 'here') return null;
     const { state } = world;
     v.phase = 'leaving';
+    if (!v.boss) inspectorSaw(state, v.demand.fake); // once answered, so a reload while he waits doesn't count twice
     if (how === 'seal') {
         sealPlanta(state);
         return { sealed: true };

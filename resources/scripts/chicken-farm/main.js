@@ -245,6 +245,11 @@ function startGame(audio) {
             sfx('buy');
             ui.say(TEXT.inspector.boughtCarne, 'happy', 7000);
         },
+        toggleCarne() {
+            if (!S.toggleCarne(state)) return;
+            sfx('pick');
+            ui.say(S.carneUp(state) ? TEXT.inspector.carneUp : TEXT.inspector.carneDown, 'happy', 4500);
+        },
         buyCandado() {
             if (!S.buyCandado(state)) return;
             sfx('buy');
@@ -1145,8 +1150,8 @@ function startGame(audio) {
     function onInspector(event) {
         const t = TEXT.inspector;
         const sealed = formatDuration(INSPECTOR.sealed);
-        if (event.type === 'inspectorComing' && !event.boss) ui.say(t.coming, 'worried', 6000);
-        if (event.type === 'inspectorPassed') routine('inspectorPassed', pick(state.planta.carne ? t.passedCarne : t.passed), 'happy', 6000);
+        if (event.type === 'inspectorComing') ui.say(event.boss ? `${t.bossComing}${S.carneUp(state) ? ` ${t.bossCarne}` : ''}` : t.coming, 'worried', event.boss ? 9000 : 6000);
+        if (event.type === 'inspectorPassed') routine('inspectorPassed', pick(event.carne ? t.passedCarne : t.passed), 'happy', 6000);
         if (event.type === 'inspectorIgnored') {
             closeInspector?.();
             ui.say(t.ignored(sealed), 'worried', 7000);
@@ -1155,7 +1160,7 @@ function startGame(audio) {
         if (event.type !== 'inspectorHere') return;
         sfx('ominous');
         scene.centerOn(PLANTA.x - 20); // la planta and the inspector on the road, behind the question
-        const { boss, level, fine, bribe } = event;
+        const { boss, level, fine, bribe, fake } = event;
         const choices = [{ label: t.fine(formatPesos(fine)), primary: true, run: () => {
             const r = answerInspector(world, 'fine');
             if (r) ui.say(t.paid(formatPesos(r.paid)), 'worried', 6000);
@@ -1167,7 +1172,9 @@ function startGame(audio) {
         choices.push({ label: t.seal, run: () => {
             if (answerInspector(world, 'seal')) ui.say(t.sealed(sealed), 'sad', 7000);
         } });
-        const text = boss ? t.boss(formatPesos(fine)) : `${t.here(t.found[level], formatPesos(fine))}${state.planta.carne ? '' : ` (${t.hintCarne})`}`;
+        const stamp = fake ? `${pick(t.caught)} ` : '';
+        const hint = boss || state.planta.carne ? '' : ` (${t.hintCarne})`;
+        const text = `${boss ? t.boss(formatPesos(fine), stamp) : t.here(t.found[level], formatPesos(fine), stamp)}${hint}`;
         closeInspector = ui.ask(text, choices, 'worried', () => (world.inspector?.phase === 'here' ? world.inspector.wait / world.inspector.waitFull : 0));
     }
 

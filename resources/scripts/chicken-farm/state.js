@@ -671,7 +671,8 @@ function addYoung(state, n) {
  * Its threats (potrero.js): `sealed` game seconds left under the
  * inspector's seal; `timers` game seconds to each threat's next visit, by
  * kind ('inspector', 'veganos', 'ladron', 'apagon'), missing until la planta
- * reaches its level. `carne`: David has his food handling certificate.
+ * reaches its level. `carne`: David has his fake food handling
+ * certificate, `carneUp` it's on the wall, `carneSeen` the inspector's visits in a row that found it there.
  * `candado`: the cold room's padlock is bought.
  * `generador`: the Planta eléctrica is bought. `apagon`: game seconds left
  * of a power cut, `dark` how long it's been on, `rot` the fraction of a
@@ -679,7 +680,7 @@ function addYoung(state, n) {
  */
 
 /** A new planta, at its first level. */
-const newPlanta = () => ({ level: 0, auto: false, queue: [], timer: PLANTA.levels[0].every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false, sealed: 0, carne: false, candado: false, generador: false, apagon: 0, dark: 0, rot: 0, lost: 0, lostWorth: 0, timers: {} });
+const newPlanta = () => ({ level: 0, auto: false, queue: [], timer: PLANTA.levels[0].every, stock: 0, worth: 0, refill: 0, plumas: 0, almohadas: false, sewTimer: 0, desplume: false, ruanas: false, sealed: 0, carne: false, carneUp: false, carneSeen: 0, candado: false, generador: false, apagon: 0, dark: 0, rot: 0, lost: 0, lostWorth: 0, timers: {} });
 
 export const plantaDef = (state) => (state.planta ? PLANTA.levels[state.planta.level] : null);
 export const nextPlanta = (state) => PLANTA.levels[state.planta ? state.planta.level + 1 : 0] || null;
@@ -821,10 +822,23 @@ export const plantaMinute = (state) => {
 /** `minutes` of la planta at full speed, rounded up to 1.000, at least `min`. */
 const plantaPrice = (state, minutes, min) => Math.max(min, Math.ceil((plantaMinute(state) * minutes) / 1_000) * 1_000);
 
-/** The inspector's fine (`boss`: his jefe's, after a mordida) and his mordida. */
+/** David's fake carné is on the wall, for the inspector to see. */
+export const carneUp = (state) => !!(state.planta?.carne && state.planta.carneUp);
+
+/** How many times the fine a failed inspection costs with the carné on the wall now: more every visit he has seen it there. */
+export const carneCaught = (state) => PLANTA.carne.caught[Math.min(state.planta.carneSeen || 0, PLANTA.carne.caught.length - 1)];
+
+/** The inspector leaves after a visit (not his jefe's), having seen the carné on the wall (`fake`) or not: then he forgets about it. */
+export function inspectorSaw(state, fake) {
+    state.planta.carneSeen = fake ? (state.planta.carneSeen || 0) + 1 : 0;
+}
+
+/** The inspector's fine (`boss`: his jefe's, after a mordida) and his mordida; `fake`: he saw through the carné on the wall, and it's in the price. */
 export function inspectorDemand(state, boss = false) {
-    const fine = plantaPrice(state, INSPECTOR.fine * (boss ? INSPECTOR.boss : 1), INSPECTOR.min);
-    return { fine, bribe: Math.max(1_000, Math.round((fine * INSPECTOR.bribe) / 1_000) * 1_000) };
+    const fake = carneUp(state);
+    const times = fake ? carneCaught(state) : 1;
+    const fine = plantaPrice(state, INSPECTOR.fine * (boss ? INSPECTOR.boss : 1) * times, INSPECTOR.min * times);
+    return { fake, fine, bribe: Math.max(1_000, Math.round((fine * INSPECTOR.bribe) / 1_000) * 1_000) };
 }
 
 /** Does la planta fail this inspection? (His jefe always finds something.) Counts the ones only the carné got it through. */
@@ -833,7 +847,7 @@ export function inspectorFails(state, boss = false) {
     const roll = Math.random();
     const fail = INSPECTOR.fail[state.planta.level];
     if (roll >= fail) return false;
-    if (!state.planta.carne || roll < fail * PLANTA.carne.fail) return true;
+    if (!carneUp(state) || roll < fail * PLANTA.carne.fail) return true;
     state.stats.carne = (state.stats.carne || 0) + 1;
     return false;
 }
@@ -842,6 +856,14 @@ export function inspectorFails(state, boss = false) {
 export function buyCarne(state) {
     if (!state.planta || state.planta.carne || !spend(state, PLANTA.carne.cost)) return false;
     state.planta.carne = true;
+    state.planta.carneUp = true;
+    return true;
+}
+
+/** The carné up on the wall, or into the drawer. */
+export function toggleCarne(state) {
+    if (!state.planta?.carne) return false;
+    state.planta.carneUp = !state.planta.carneUp;
     return true;
 }
 
