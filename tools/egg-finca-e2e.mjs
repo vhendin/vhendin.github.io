@@ -328,6 +328,37 @@ const SCENARIOS = [
         },
     },
     {
+        name: 'inspector: every answer and his timer fit on a phone, upright or sideways',
+        save: () => endGame(),
+        async run(t) {
+            for (const [width, height] of [[390, 664], [320, 568], [844, 390], [667, 331]]) {
+                await t.page.setViewportSize({ width, height });
+                await t.farm((f) => import(new URL('resources/scripts/chicken-farm/potrero.js', location.href)).then((P) => {
+                    Object.assign(f.state.planta, { carne: true, carneUp: true, carneSeen: 0 });
+                    f.world.inspectorLater = null;
+                    P.sendInspector(f.world, false);
+                    f.world.inspector.x = 590;
+                }));
+                await t.rig(0); // he fails it, and reads the stamps
+                await t.farm((f) => { for (let i = 0; i < 20 && f.world.inspector?.phase === 'coming'; i++) f.advance(0.05); });
+                await t.rig(null);
+                await t.waitFor(dialog);
+                await t.page.waitForTimeout(250); // the card's pop
+                const cut = await t.page.evaluate((d) => {
+                    const card = document.querySelector(d);
+                    const parts = [...card.querySelectorAll('p, button, .ask-timer')];
+                    const box = card.getBoundingClientRect();
+                    return parts.filter((e) => {
+                        const r = e.getBoundingClientRect();
+                        return r.top < Math.max(0, box.top) || r.bottom > Math.min(innerHeight, box.bottom) || r.left < 0 || r.right > innerWidth;
+                    }).map((e) => e.textContent.slice(0, 30) || e.className);
+                }, dialog);
+                t.check(!cut.length, `${width}×${height}: all of it on screen${cut.length ? `, but not: ${cut.join(' | ')}` : ''}`);
+                await t.click('Pagar la multa');
+            }
+        },
+    },
+    {
         name: 'gallinazo: shot down, it falls in the yard and takes its omen along, or the outbreak comes anyway',
         save: () => endGame(),
         async run(t) {
