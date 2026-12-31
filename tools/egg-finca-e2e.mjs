@@ -264,7 +264,10 @@ const SCENARIOS = [
             const circling = () => t.farm((f) => import(new URL('resources/scripts/chicken-farm/disease.js', location.href)).then((D) => {
                 D.omen(f.world);
                 return { x: f.world.disease.x, y: f.world.disease.y };
-            }));
+            })).then(async (at) => {
+                await t.page.waitForTimeout(150); // the omen's own line comes on the next frame: let it, so it doesn't cover the shot's
+                return at;
+            });
             let at = await circling();
             await t.rig(0); // dead centre, and the cal's odds on our side
             await t.farm((f, [x, y]) => f.shoot(x, y), [at.x, at.y]);
