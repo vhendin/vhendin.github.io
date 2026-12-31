@@ -225,6 +225,13 @@ export const PLANTA = {
         desc: 'La abuela knits a tiny wool ruana for every naked hen, in red and mustard stripes. Warm hens lay like before. She hasn\'t spoken to David since.',
         cost: 15_000_000,
     },
+    // Against el inspector de sanidad (INSPECTOR), from the first level: his chance of failing la planta is multiplied by `fail`.
+    carne: {
+        name: 'Carné de manipulación de alimentos',
+        desc: 'A food handling certificate, with David\'s photo and four stamps. The course is 10 hours; his cousin at the alcaldía did it in one phone call. The inspector fails la planta half as often. His jefe can\'t be fooled.',
+        cost: 1_000_000,
+        fail: 0.5,
+    },
     // Against the meat thieves (LADRON), from the line up.
     candado: {
         name: 'Candado',
@@ -255,7 +262,8 @@ export const PLANTA = {
 /**
  * El inspector de sanidad walks up the road to la planta and fails it with
  * chance `fail[level]` (the stump under a tarp almost always, the salchichón
- * often: he finds a tail). Passed, he leaves. Failed, David answers at the
+ * often: he finds a tail), times PLANTA.carne.fail once David has his carné.
+ * Passed, he leaves. Failed, David answers at the
  * road: the fine (`fine` minutes), a mordida (`bribe` × the fine; with chance
  * `comeback` his jefe comes `back` game seconds later for `boss` × the fine
  * and takes no mordida), or neither: la planta is sealed for `sealed` game
@@ -1885,6 +1893,14 @@ export const TEXT = {
             '"Todo en orden, don David." He signed, he left. I don\'t know what he saw. I\'m not asking.',
             'The inspector looked, sniffed, signed. "Aceptable." That\'s the best review la planta will ever get.',
         ],
+        // Passed with the carné on the wall.
+        passedCarne: [
+            'The inspector read my carné, all four stamps. "Todo en regla, don David." He didn\'t look at the floor. Thank you, cousin.',
+            'He asked for the carné, I pointed at the wall, he signed. Ten hours of course, parce. I could feel every one of them.',
+        ],
+        hintCarne: 'A Carné de manipulación de alimentos would make him kinder: it\'s in la planta\'s panel.',
+        boughtCarne: 'I\'m a certified food handler, parce. My cousin says the exam went very well. I hung it where the inspector can see it.',
+        metaCarne: (n) => (n ? `Inspections it saved: ${n}` : 'The inspector hasn\'t needed it yet'),
         fine: (pesos) => `Pagar la multa: ${pesos}`,
         bribe: (pesos) => `Mordida: ${pesos}`,
         seal: 'Que la selle: let him seal it',

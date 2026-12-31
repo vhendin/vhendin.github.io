@@ -240,6 +240,11 @@ function startGame(audio) {
             sfx('buy');
             ui.say(TEXT.apagon.bought, 'happy', 6000);
         },
+        buyCarne() {
+            if (!S.buyCarne(state)) return;
+            sfx('buy');
+            ui.say(TEXT.inspector.boughtCarne, 'happy', 7000);
+        },
         buyCandado() {
             if (!S.buyCandado(state)) return;
             sfx('buy');
@@ -1141,7 +1146,7 @@ function startGame(audio) {
         const t = TEXT.inspector;
         const sealed = formatDuration(INSPECTOR.sealed);
         if (event.type === 'inspectorComing' && !event.boss) ui.say(t.coming, 'worried', 6000);
-        if (event.type === 'inspectorPassed') routine('inspectorPassed', pick(t.passed), 'happy', 6000);
+        if (event.type === 'inspectorPassed') routine('inspectorPassed', pick(state.planta.carne ? t.passedCarne : t.passed), 'happy', 6000);
         if (event.type === 'inspectorIgnored') {
             closeInspector?.();
             ui.say(t.ignored(sealed), 'worried', 7000);
@@ -1162,7 +1167,7 @@ function startGame(audio) {
         choices.push({ label: t.seal, run: () => {
             if (answerInspector(world, 'seal')) ui.say(t.sealed(sealed), 'sad', 7000);
         } });
-        const text = boss ? t.boss(formatPesos(fine)) : t.here(t.found[level], formatPesos(fine));
+        const text = boss ? t.boss(formatPesos(fine)) : `${t.here(t.found[level], formatPesos(fine))}${state.planta.carne ? '' : ` (${t.hintCarne})`}`;
         closeInspector = ui.ask(text, choices, 'worried', () => (world.inspector?.phase === 'here' ? world.inspector.wait / world.inspector.waitFull : 0));
     }
 

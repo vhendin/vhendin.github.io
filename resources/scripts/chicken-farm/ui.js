@@ -1072,6 +1072,14 @@ export function createUI(root, state, sprites, actions) {
                 price: () => PLANTA.ruanas.cost,
                 buy: actions.buyRuanas,
             });
+            // Against el inspector de sanidad.
+            const carneRow = shopRow(rows, {
+                ...PLANTA.carne,
+                meta: () => (state.planta.carne ? TEXT.inspector.metaCarne(state.stats.carne) : ''),
+                blocked: () => (state.planta.carne ? '✓ On the wall' : ''),
+                price: () => PLANTA.carne.cost,
+                buy: actions.buyCarne,
+            });
             // Against the meat thieves, from the line up (shown locked before).
             const candadoRow = shopRow(rows, {
                 ...PLANTA.candado,
@@ -1112,6 +1120,7 @@ export function createUI(root, state, sprites, actions) {
                 desplumeRow.update();
                 desplumeRow.row.classList.toggle('owned', !!state.planta.desplume);
                 ruanasRow.update();
+                carneRow.update();
                 candadoRow.update();
                 generadorRow.update();
                 for (const btn of buttons) btn.disabled = spare < 1; // a big batch sends what there is
