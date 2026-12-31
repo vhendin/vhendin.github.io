@@ -76,9 +76,9 @@ export const HEN = {
     walkSpeed: 12, // px per second
     roam: 90, // how far (px) from her coop a hen forages; spread out, she's harder to guard
     pause: [1.5, 4], // seconds pecking at each spot before she walks on
-    oldAfter: 1_200, // game seconds a hen lays at full speed; then she's old
+    oldAfter: 900, // game seconds a hen lays at full speed; then she's old
     oldRate: 0.3, // an old hen's laying clock (with the walk and the sit, about 40% of the eggs); she eats as much as ever
-    dieAfter: 1_800, // game seconds of age from which a hen can die of old age (never the last hen)
+    dieAfter: 1_350, // game seconds of age from which a hen can die of old age (never the last hen)
     dieMean: 300, // then she lives this long more on average (a dt / dieMean chance per step), so a batch dies over minutes
     dieWarn: 120, // David's one-time tip comes this long before the oldest hen reaches dieAfter
 };
@@ -91,7 +91,7 @@ export const HEN = {
  */
 export const OLD_HENS = {
     name: 'Gallinas viejas',
-    desc: 'After 20 minutes a hen lays less than half as much, and still eats and keeps her seat. After 30 she can drop dead any minute, worth nothing. Retire her to the pasture (every retired hen: +0,5% laying for the flock, up to +15%) or make sancocho, the chicken soup (a few pesos per hen).',
+    desc: 'After 15 minutes a hen lays less than half as much, and still eats and keeps her seat. After 22 she can drop dead any minute, worth nothing. Retire her to the pasture (every retired hen: +0,5% laying for the flock, up to +15%) or make sancocho, the chicken soup (a few pesos per hen).',
     bonus: 0.005,
     maxBonus: 0.15,
     sancocho: 0.35,
