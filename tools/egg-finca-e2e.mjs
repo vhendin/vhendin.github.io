@@ -252,9 +252,25 @@ const SCENARIOS = [
                 await t.farm((f) => { f.world.events.push({ type: 'golden', egg: { x: 100, y: 120 } }); f.advance(0.05); });
                 said.push(await t.farm((f) => f.state.said.golden || 0));
             }
-            t.check(said.join() === '1,2,3,3,3,3', `the golden egg: said three times, then not (${said.join()})`);
+            t.check(said.join() === '1,2,2,2,2,2', `the golden egg: said twice, then not (${said.join()})`);
+            await t.rig(0); // every 'now and then' roll comes up
+            const paid = [];
+            for (let i = 0; i < 4; i++) {
+                await t.farm((f) => { f.world.events.push({ type: 'fiadoPaid', pesos: 5000 }); f.advance(0.05); });
+                paid.push(await t.farm((f) => f.state.said.fiadoPaid || 0));
+            }
+            t.check(paid.join() === '1,2,2,2', `getting paid: said twice, then just the coin (${paid.join()})`);
+            const spoiled = [];
+            for (let i = 0; i < 3; i++) {
+                await t.farm((f) => { f.world.events.push({ type: 'spoiled', egg: { x: 100, y: 120 } }); f.advance(0.05); });
+                spoiled.push(await t.farm((f) => f.state.said.spoiled || 0));
+            }
+            t.check(spoiled.join() === '1,1,1', `an egg gone bad: said once (${spoiled.join()})`);
+            const left = await t.farm((f) => { f.state.said.buyerLeft = 5; f.world.events.push({ type: 'buyerLeft', name: 'Doña Rosa' }); f.advance(0.05); return f.state.said.buyerLeft; });
+            t.check(left === 5, 'an everyday line keeps quiet right after another line');
+            await t.rig(null);
             await t.reloadKeepingState();
-            t.check(await t.farm((f) => f.state.said.golden === 3), 'and it stays said');
+            t.check(await t.farm((f) => f.state.said.golden === 2), 'and it stays said');
         },
     },
     {
