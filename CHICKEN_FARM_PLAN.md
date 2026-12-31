@@ -399,6 +399,7 @@ Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal 
 - [x] Tapping the 🎯 goal shows where it's bought (found in play: nobody could find *Línea y cuarto frío*, which lives in la planta's panel)
 - [x] La escopeta couldn't hit the gallinazo (found in play): it's a target now. Shot down, it falls into the yard, and with the cal's odds its omen goes with it; otherwise the outbreak comes at once
 - [x] Hens age faster (found in play: la planta sat waiting for old hens): old at 15 game minutes instead of 20, dying from 22.5 instead of 30. Killing healthy hens stays a loss on purpose (a piece is worth far less than her eggs and her replacement). Sim (Attentive, 180 min): Recogetrón 54.6 min (was 53.8), la planta 127 (was 125), ≈ 13% more hens sent to la planta
+- [x] David talks less again (found in play: the bubble kept covering the top of the farm, worst on a phone): everyday lines 2 times instead of 3, and never within a minute of another line; getting paid said twice and then never (the coin and the pesos float say it); an egg gone bad and the first renewed hens once ever; full basket, tray and yard as everyday lines
 
 ### Bugs
 
