@@ -676,6 +676,9 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from, bless
             } else if (e.type === 'henDiedSick' || e.type === 'henCulled') {
                 lastSick = t;
                 m.disease[e.type === 'henCulled' ? 'culled' : 'dead'] += 1;
+            } else if (e.type === 'inspectorComing') {
+                // The fake carné: up for two visits, down for the third, and never up for his jefe.
+                if (state.planta.carne) state.planta.carneUp = !e.boss && (state.planta.carneSeen || 0) < 2;
             } else if (e.type === 'inspectorHere') {
                 // A mordida, the cheapest answer; his jefe takes none, so the fine.
                 later(P.react, () => {
