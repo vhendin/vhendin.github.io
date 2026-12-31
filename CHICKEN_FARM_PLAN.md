@@ -398,6 +398,7 @@ Dropped: more countermeasures (floodlights, raised nests, coop locks), seasonal 
 - [x] David talks less: everyday lines are said 3 times, then only now and then (1 in 4, at most every 3 minutes per line); the golden egg 3 times and never again
 - [x] Tapping the 🎯 goal shows where it's bought (found in play: nobody could find *Línea y cuarto frío*, which lives in la planta's panel)
 - [x] La escopeta couldn't hit the gallinazo (found in play): it's a target now. Shot down, it falls into the yard, and with the cal's odds its omen goes with it; otherwise the outbreak comes at once
+- [x] Hens age faster (found in play: la planta sat waiting for old hens): old at 15 game minutes instead of 20, dying from 22.5 instead of 30. Killing healthy hens stays a loss on purpose (a piece is worth far less than her eggs and her replacement). Sim (Attentive, 180 min): Recogetrón 54.6 min (was 53.8), la planta 127 (was 125), ≈ 13% more hens sent to la planta
 
 ### Bugs
 
