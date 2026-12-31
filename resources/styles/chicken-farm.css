@@ -733,6 +733,8 @@ a {
 
 .dialog {
     max-width: 340px;
+    max-height: var(--dialog-max);
+    overflow-y: auto;
     text-align: center;
 }
 
@@ -910,6 +912,25 @@ a {
     margin: 0 auto 8px;
     background: var(--sky);
     border: var(--border);
+}
+
+/* A question on a short screen: a smaller David, so every answer fits. */
+@media (max-height: 700px) {
+    .ask .portrait {
+        width: 64px;
+        height: 56px;
+    }
+}
+
+/* A phone held sideways: no portrait, and a wide card. */
+@media (max-height: 500px) {
+    .ask .portrait {
+        display: none;
+    }
+
+    .dialog.ask {
+        max-width: 640px;
+    }
 }
 
 @media (max-width: 480px) {
