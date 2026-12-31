@@ -40,7 +40,7 @@ const GAME = join(ROOT, 'resources/scripts/chicken-farm');
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 const S = await import(join(GAME, 'state.js'));
 const GA = await import(join(GAME, 'gallera.js'));
-const { CHANNELS, GALLERA, OFICINA, ROAD_Y, SAVE_KEY, TEXT, YARD } = await import(join(GAME, 'data.js'));
+const { CHANNELS, GALLERA, OFICINA, PLANTA, ROAD_Y, SAVE_KEY, TEXT, YARD } = await import(join(GAME, 'data.js'));
 const T = TEXT.oficina;
 
 /* ---------- saves ---------- */
@@ -271,6 +271,32 @@ const SCENARIOS = [
             await t.rig(null);
             await t.reloadKeepingState();
             t.check(await t.farm((f) => f.state.said.golden === 2), 'and it stays said');
+        },
+    },
+    {
+        name: 'inspector: the carné, bought in la planta\'s panel, gets it through a roll it failed before',
+        save: () => endGame(),
+        async run(t) {
+            const visit = async (roll) => {
+                await t.farm((f) => import(new URL('resources/scripts/chicken-farm/potrero.js', location.href)).then((P) => { f.world.inspector = null; P.sendInspector(f.world); f.world.inspector.x = 590; }));
+                await t.rig(roll);
+                await t.farm((f) => { for (let i = 0; i < 20 && f.world.inspector?.phase === 'coming'; i++) f.advance(0.05); });
+                await t.rig(null);
+                return t.farm((f) => f.world.inspector?.phase);
+            };
+            t.check(await visit(0.3) === 'here', 'without it, a 0.3 fails the nuggets');
+            t.check((await t.text(dialog)).includes(TEXT.inspector.hintCarne), 'and the question points at the carné');
+            await t.click('Pagar la multa');
+            await t.page.locator('.coop-chip', { hasText: 'Nuggets' }).click();
+            const row = t.page.locator('.shop-item', { hasText: PLANTA.carne.name }).first();
+            await row.locator('button').click();
+            t.check(await t.farm((f) => f.state.planta.carne === true), 'bought in the panel');
+            await t.page.waitForTimeout(300); // the panel's next refresh
+            t.check((await row.textContent()).includes('On the wall'), 'and the row says so');
+            await t.page.keyboard.press('Escape');
+            t.check(await visit(0.3) === 'leaving' && await t.farm((f) => f.state.stats.carne === 1), 'the same 0.3 passes now, and it counts');
+            t.check(await visit(0.1) === 'here', 'a 0.1 still fails');
+            t.check(!(await t.text(dialog)).includes(TEXT.inspector.hintCarne), 'with no hint any more');
         },
     },
     {
