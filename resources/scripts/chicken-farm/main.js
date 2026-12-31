@@ -117,23 +117,26 @@ function startGame(audio) {
             paused = !paused;
         }
     });
-    const warned = { renewed: false, trayFull: false, hungry: false, yardFull: false, basketFull: false, spoiled: false, speedUp: false };
+    const warned = { trayFull: false, hungry: false, yardFull: false, basketFull: false, speedUp: false };
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
     const sfx = audio.play;
 
     /**
-     * An everyday line (ROUTINE): said the first few times under `key`, then
-     * only now and then (`odds`, ROUTINE's by default; 0: never again), and
-     * never twice within ROUTINE.quiet seconds.
+     * An everyday line (ROUTINE): said the first `always` times under `key`,
+     * then only now and then (`odds`, ROUTINE's by default; 0: never again),
+     * never twice within ROUTINE.quiet seconds and never right after another
+     * line of David's (ROUTINE.gap).
      */
+    const PAID = { always: ROUTINE.paid, odds: 0 }; // getting paid: news the first times, then just the coin
     const routineAt = {}; // key → performance.now() it was last said
-    function routine(key, text, mood = 'happy', ms = 4500, { odds = ROUTINE.odds } = {}) {
+    function routine(key, text, mood = 'happy', ms = 4500, { odds = ROUTINE.odds, always = ROUTINE.always } = {}) {
         const n = state.said[key] || 0;
         const now = performance.now();
-        if (n >= ROUTINE.always && (now - (routineAt[key] ?? -Infinity) < ROUTINE.quiet * 1000 || Math.random() >= odds)) return;
+        if (n >= always && (odds <= 0 || ui.sinceSaid() < ROUTINE.gap * 1000 || now - (routineAt[key] ?? -Infinity) < ROUTINE.quiet * 1000 || Math.random() >= odds)) return;
         state.said[key] = n + 1;
         routineAt[key] = now;
         ui.say(text, mood, ms);
+        return true;
     }
 
     const ui = createUI(root, state, sprites, withSounds({
@@ -149,7 +152,7 @@ function startGame(audio) {
             sfx('coin');
             warned.basketFull = false;
             if (broken) scene.float(TEXT.broke(broken), NEIGHBOUR.gateX, 126, 'small');
-            routine('sold', TEXT.sold(formatNumber(count - broken), buyer.name, formatPesos(pesos)));
+            routine('sold', TEXT.sold(formatNumber(count - broken), buyer.name, formatPesos(pesos)), 'happy', 4500, PAID);
         },
         buyBasket() {
             if (!S.buyBasket(state)) return;
@@ -654,8 +657,7 @@ function startGame(audio) {
                 sfx('nope');
                 if (!warned.basketFull) {
                     warned.basketFull = true;
-                    ui.say(TEXT.basketFull, 'worried', 6000);
-                    ui.highlight('basket');
+                    if (routine('basketFull', TEXT.basketFull, 'worried', 6000)) ui.highlight('basket');
                 }
                 return;
             }
@@ -723,7 +725,7 @@ function startGame(audio) {
             }
             if (event.type === 'trayFull' && !warned.trayFull) {
                 warned.trayFull = true;
-                ui.say(TEXT.trayFull, 'worried', 6000);
+                routine('trayFull', TEXT.trayFull, 'worried', 6000);
             }
             if (event.type === 'golden') {
                 sfx('sparkle');
@@ -745,10 +747,7 @@ function startGame(audio) {
             if (event.type === 'spoiled') {
                 scene.float('💨', event.egg.x, event.egg.y - 8, 'small');
                 sfx('spoil');
-                if (!warned.spoiled) {
-                    warned.spoiled = true;
-                    ui.say(TEXT.spoiled, 'worried', 7000);
-                }
+                routine('spoiled', TEXT.spoiled, 'worried', 7000, { always: 1, odds: 0 }); // once: after that the 💨 says it
             }
             if (event.type === 'channelSold') onChannelSold(event);
             if (event.type.startsWith('planta') || event.type === 'bodyCarted') onPlanta(event);
@@ -792,15 +791,12 @@ function startGame(audio) {
             }
             if (event.type === 'hensRenewed') {
                 scene.float(`🌿 ${event.count}`, 40, 110, 'small');
-                if (!warned.renewed) {
-                    warned.renewed = true;
-                    ui.say(TEXT.renewed(event.count), 'happy', 6000);
-                }
+                routine('renewed', TEXT.renewed(event.count), 'happy', 6000, { always: 1, odds: 0 });
             }
             if (event.type === 'channelSoon') ui.say(TEXT.superSoon(formatNumber(event.have), formatNumber(event.need)), 'worried', 6000);
             if (event.type === 'fiadoPaid') sfx('coin');
             if (event.type === 'fiadoLost') sfx('nope');
-            if (event.type === 'fiadoPaid') routine('fiadoPaid', TEXT.fiadoPaid(formatPesos(event.pesos)), 'surprised');
+            if (event.type === 'fiadoPaid') routine('fiadoPaid', TEXT.fiadoPaid(formatPesos(event.pesos)), 'surprised', 4500, PAID);
             if (event.type === 'fiadoLost') ui.say(pick(TEXT.fiadoLost)(formatPesos(event.pesos)), 'worried', 6000);
             if (event.type === 'chivaHonk') sfx('horn');
             if (event.type === 'chivaHonk') scene.float(TEXT.chivaHonk, S.channelDef('chiva').stopX, 118, 'small');
@@ -808,7 +804,7 @@ function startGame(audio) {
             if (event.type.startsWith('threat') || ['henKilled', 'eggEaten', 'vacunaHere', 'vacunaIgnored', 'hensTaken'].includes(event.type)) onThreat(event);
             if (event.type === 'yardFull' && !warned.yardFull) {
                 warned.yardFull = true;
-                ui.say(TEXT.yardFull, 'worried', 7000);
+                routine('yardFull', TEXT.yardFull, 'worried', 7000);
             }
         }
         world.events.length = 0;
@@ -1684,7 +1680,7 @@ function startGame(audio) {
                 sfx('coin');
                 warned.plantaFull = false;
                 scene.float(`+${formatPesos(pesos)}`, def.visit.stopX, 132, 'gold');
-                routine(`sold-${id}`, TEXT.meatSold[id](formatNumber(count), S.plantaDef(state).product[count === 1 ? 0 : 1], formatPesos(pesos)));
+                routine(`sold-${id}`, TEXT.meatSold[id](formatNumber(count), S.plantaDef(state).product[count === 1 ? 0 : 1], formatPesos(pesos)), 'happy', 4500, PAID);
             } else {
                 routine(`empty-${id}`, TEXT.meatEmpty(def.name), 'worried', 5000);
             }
@@ -1698,18 +1694,20 @@ function startGame(audio) {
             if (count) scene.float(`fiado ${formatPesos(pesos)}`, NEIGHBOUR.gateX, 132, 'small');
         } else if (id === 'chiva') {
             if (count) scene.float(`+${formatPesos(pesos)}`, S.channelDef('chiva').stopX, 118, 'gold');
-            routine(count ? 'sold-chiva' : 'empty-chiva', count ? TEXT.chivaSold(formatNumber(count), formatPesos(pesos)) : TEXT.chivaEmpty, count ? 'happy' : 'worried');
+            if (count) routine('sold-chiva', TEXT.chivaSold(formatNumber(count), formatPesos(pesos)), 'happy', 4500, PAID);
+            else routine('empty-chiva', TEXT.chivaEmpty, 'worried');
         } else if (id === 'super') {
             if (fine) ui.say(TEXT.superFined(formatNumber(S.channelDef('super').take - count), formatPesos(fine)), 'worried', 7000);
-            else routine('sold-super', TEXT.superSold(formatNumber(count), formatPesos(pesos)));
+            else routine('sold-super', TEXT.superSold(formatNumber(count), formatPesos(pesos)), 'happy', 4500, PAID);
         } else if (id === 'liquido' && count) {
-            routine('sold-liquido', TEXT.liquidoSold(formatNumber(count), formatPesos(pesos)));
+            routine('sold-liquido', TEXT.liquidoSold(formatNumber(count), formatPesos(pesos)), 'happy', 4500, PAID);
         } else if (id === 'lavado') {
             if (count) scene.float(`+${formatPesos(pesos)}`, def.visit.stopX, 132, 'gold');
             if (seized) {
                 setTimeout(() => sfx('whistle'), 400);
                 ui.say(TEXT.oficina.raid(formatPesos(seized)), 'surprised', 11000);
-            } else routine(count ? 'sold-lavado' : 'empty-lavado', count ? TEXT.oficina.lavadoSold(formatNumber(count), formatPesos(pesos)) : TEXT.oficina.lavadoEmpty, count ? 'happy' : 'worried', 6000);
+            } else if (count) routine('sold-lavado', TEXT.oficina.lavadoSold(formatNumber(count), formatPesos(pesos)), 'happy', 6000, PAID);
+            else routine('empty-lavado', TEXT.oficina.lavadoEmpty, 'worried', 6000);
         }
     }
 

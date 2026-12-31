@@ -557,6 +557,7 @@ export function createUI(root, state, sprites, actions) {
     const pauseMenu = createPauseMenu();
 
     let message = null; // { mood, until }
+    let saidAt = -Infinity; // performance.now() David last spoke
     let baseMood = 'happy';
     let shownFrame = '';
 
@@ -573,7 +574,11 @@ export function createUI(root, state, sprites, actions) {
         bubble.textContent = text;
         bubble.hidden = false;
         message = { mood, until: performance.now() + ms };
+        saidAt = performance.now();
     }
+
+    /** Real milliseconds since David last said anything. */
+    const sinceSaid = () => performance.now() - saidAt;
 
     /** Close the bubble if it still says `text` (and not something newer). */
     function unsay(text) {
@@ -2057,5 +2062,5 @@ export function createUI(root, state, sprites, actions) {
         next.focus();
     }
 
-    return { sceneHost, update, say, unsay, intro, ask, explain, celebrate, report, ruleta, ruletaRusa, openCoop, closePanel: () => panel?.close(), openTower, openPlanta, openGallera, openWorker, openIncubator, openBasket, highlight };
+    return { sceneHost, update, say, sinceSaid, unsay, intro, ask, explain, celebrate, report, ruleta, ruletaRusa, openCoop, closePanel: () => panel?.close(), openTower, openPlanta, openGallera, openWorker, openIncubator, openBasket, highlight };
 }

@@ -11,11 +11,14 @@ export const AUTOSAVE_MS = 10_000;
 /**
  * David's everyday lines (a sale, a golden egg, a fox shooed): each is said
  * the first `always` times, then only now and then, with chance `odds` and
- * at most once every `quiet` real seconds (main.js `routine`; the counts
- * live in state.said, so a reload or a new farm doesn't start them over).
- * Lines with news in them (a fine, a raid, a loss) aren't routine.
+ * at most once every `quiet` real seconds, and never within `gap` real
+ * seconds of any other line of David's (main.js `routine`; the counts live
+ * in state.said, so a reload or a new farm doesn't start them over). Getting
+ * paid is said the first `paid` times and then never: the coin and the
+ * floating pesos say it. Lines with news in them (a fine, a raid, a loss)
+ * aren't routine.
  */
-export const ROUTINE = { always: 3, odds: 0.25, quiet: 180 };
+export const ROUTINE = { always: 2, odds: 0.25, quiet: 180, gap: 60, paid: 2 };
 
 /**
  * Offline progress: time away (closed tab or a tab in the background) is
