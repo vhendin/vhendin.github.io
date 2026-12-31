@@ -482,6 +482,8 @@ async function runOne({ profile: profileId, seed, minutes, set, log, from, bless
             if (S.plantaQueue(state) > 40) list.push(plantaOption());
             // An apagón spoiled meat: the Planta eléctrica.
             if (m.potrero.lost && !state.planta.generador && !S.generadorBlock(state)) list.push({ label: 'generador', cost: D.PLANTA.generador.cost, run: () => S.buyGenerador(state) });
+            // The inspector took money: the carné.
+            if (m.potrero.inspector && !state.planta.carne) list.push({ label: 'carne', cost: D.PLANTA.carne.cost, run: () => S.buyCarne(state) });
             // A thief got away with meat: the Candado.
             if (m.potrero.stolen && !state.planta.candado && !S.candadoBlock(state)) list.push({ label: 'candado', cost: D.PLANTA.candado.cost, run: () => S.buyCandado(state) });
         }
